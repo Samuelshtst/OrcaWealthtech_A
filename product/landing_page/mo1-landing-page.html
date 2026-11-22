@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-01: Landing Page — Orca Wealthtech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="font-sans bg-[#F8FAFC] text-[#334155] antialiased scroll-smooth">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 44 46"><path fill="currentColor" d="M4 27C7 15 17 8 27 11c2-3 5-5 9-5-1 4-2 6-4 8 3 2 5 5 6 9-4-3-8-3-11-1-5 3-11 3-16 1-3-1-5-2-7 0z"/><circle cx="27" cy="16" r="1.4" fill="#48CFCB"/><path d="M3 34q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#1A5F7A" stroke-width="2.5" stroke-linecap="round"/><path d="M3 39q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/><path d="M3 44q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<div id="root"></div>
+
+<div class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="swp" class="hidden w-64 max-h-[70vh] overflow-y-auto rounded-2xl bg-white border border-[#CBD5E1] shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)] p-2"></div>
+  <button id="swb" type="button" class="min-h-[48px] px-4 rounded-xl bg-[#0B192C] text-white text-sm font-semibold flex items-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="sliders-horizontal" class="w-5 h-5"></i>State</button>
+</div>
+
+<script>
+const STATES={
+  default:{label:'Default'},
+  loading:{label:'Loading',load:1},
+  focus:{label:'Focus/Active',focus:1},
+  empty:{label:'Empty (FAQ)',empty:1},
+  af01:{label:'AF-01 FAQ Terbuka',open:0},
+  af02:{label:'AF-02 Masuk (Sukses)',toast:'Mengarahkan Anda ke halaman Masuk...'},
+  af03:{label:'AF-03 Daftar (Sukses)',toast:'Mengarahkan Anda ke halaman pendaftaran...'},
+  ef01:{label:'EF-01 Gagal Dimuat',fail:'Halaman belum dapat dimuat karena gangguan jaringan atau server. Silakan coba muat ulang.'},
+  menu:{label:'Responsif: Menu Mobile',menu:1}
+};
+const LINKS=[['Tentang','tentang'],['Karyawan','karyawan'],['Perusahaan','perusahaan'],['Customer Individu','individu'],['FAQ','faq']];
+const BEN=[['karyawan','briefcase','Karyawan','Ikuti program investasi berkala lewat perusahaan Anda yang berpartisipasi.'],['perusahaan','building-2','Perusahaan','Dukung program kesejahteraan finansial karyawan dengan ringkasan partisipasi secara agregat.'],['individu','user-check','Customer Individu','Lihat layanan yang tersedia untuk pengguna individu beserta batasan aksesnya.']];
+const WHY=[['shield-check','Terpercaya','Tampilan bersih dan standar keamanan finansial.'],['users','Mudah Dijangkau','Bahasa sederhana tanpa istilah rumit.'],['route','Ringkas','Alur terstruktur sesuai peran Anda.'],['eye','Transparan','Status dan proses tampil jelas.']];
+const FAQ=[['Apa itu Orca Wealthtech?','Orca Wealthtech adalah platform wealthtech B2B2C yang menghubungkan perusahaan, karyawan, dan investor individu dalam satu platform kesejahteraan finansial.'],['Siapa yang dapat bergabung?','Karyawan perusahaan mitra, perwakilan perusahaan, dan investor individu dapat bergabung sesuai jenis akun masing-masing.'],['Apa bedanya akun Karyawan, Perusahaan, dan Individu?','Karyawan mengikuti program investasi berkala lewat perusahaan. Perusahaan mendukung program kesejahteraan karyawan. Customer Individu berinvestasi pribadi tanpa kode perusahaan.'],['Apakah saya perlu masuk untuk melihat halaman ini?','Tidak perlu. Halaman ini hanya berisi informasi umum, bukan data pribadi atau portofolio Anda.']];
+
+const C='max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8';
+const BASE='min-h-[48px] rounded-xl font-semibold inline-flex items-center justify-center gap-2 border-[1.5px] transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 focus-visible:border-[#48CFCB]';
+const PB=BASE+' px-6 bg-[#0B192C] border-[#0B192C] text-white hover:bg-[#162B47]';
+const SB=BASE+' px-5 bg-white border-[#CBD5E1] text-[#0B192C] hover:border-[#0B192C]';
+const AB=BASE+' px-6 bg-[#48CFCB] border-[#48CFCB] text-[#0B192C] hover:bg-white';
+const OB=BASE+' px-6 border-white/60 text-white hover:border-white';
+const LK='min-h-[48px] px-3 inline-flex items-center rounded-lg text-sm font-semibold text-[#334155] hover:text-[#0B192C] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25';
+const FOC='!border-[#48CFCB] ring-4 ring-[#48CFCB]/25';
+const SH='shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)]';
+let S={...STATES.default},K='default',T;
+
+const logo=(r,pill=1)=>`<a href="#tentang" class="min-h-[48px] flex items-center gap-3" aria-label="Orca Wealthtech"><svg viewBox="0 0 44 46" class="w-11 h-11 ${r?'text-white':'text-[#0B192C]'}" aria-hidden="true"><use href="#orca"/></svg><span class="leading-none"><b class="block font-head font-extrabold text-[26px] ${r?'text-white':'text-[#0B192C]'}">orca</b><span class="block text-[9px] tracking-[.3em] font-semibold ${r?'text-[#CBD5E1]':'text-[#334155]'}">WEALTHTECH</span></span>${pill?'<span class="hidden sm:inline rounded-full bg-[#48CFCB] text-[#0B192C] text-xs font-semibold px-3 py-1">B2B2C</span>':''}</a>`;
+const bar=(i,h)=>{const x=10+i*52,y=160-i*16-12-h;return `<path d="M${x} ${y}l24-12 24 12-24 12z" fill="#48CFCB"/><path d="M${x} ${y}v${h}l24 12V${y+12}z" fill="#1A5F7A"/><path d="M${x+48} ${y}v${h}l-24 12V${y+12}z" fill="#FFFFFF"/>`};
+const sk=h=>`<div class="${h} rounded-2xl bg-[#E2E8F0] animate-pulse"></div>`;
+const ttl=t=>`<h2 class="font-head font-bold text-[20px] leading-7 sm:text-[24px] sm:leading-8 tracking-[-0.01em] text-[#0F172A] text-center">${t}</h2>`;
+
+const header=()=>`<header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E2E8F0]"><div class="${C} flex items-center justify-between gap-2 min-h-[64px]">${logo(0)}<nav class="hidden lg:flex items-center gap-1" aria-label="Navigasi utama">${LINKS.map(l=>`<a href="#${l[1]}" class="${LK}">${l[0]}</a>`).join('')}</nav><div class="flex items-center gap-2"><button data-a="masuk" class="${SB}">Masuk</button><button data-a="daftar" class="${PB} hidden sm:inline-flex">Daftar Gratis</button><button id="mb" aria-label="Menu" aria-expanded="${!!S.menu}" class="${SB} lg:hidden w-12 !px-0"><i data-lucide="${S.menu?'x':'menu'}" class="w-5 h-5"></i></button></div></div>${S.menu?`<div class="lg:hidden border-t border-[#E2E8F0] bg-white ${C} py-2 grid">${LINKS.map(l=>`<a href="#${l[1]}" class="${LK}">${l[0]}</a>`).join('')}<button data-a="daftar" class="${PB} my-2">Daftar Gratis</button></div>`:''}</header>`;
+
+const hero=()=>`<section id="tentang" class="scroll-mt-20 ${C} py-12 lg:py-16 grid lg:grid-cols-2 gap-8 items-center"><div><span class="inline-flex rounded-full bg-[#1A5F7A] text-white text-xs font-semibold px-3 py-1">Platform wealthtech B2B2C</span><h1 class="mt-4 font-head font-bold text-[28px] leading-9 sm:text-[36px] sm:leading-[44px] tracking-[-0.02em] text-[#0F172A]">Membangun Kesejahteraan Finansial Tanpa Friksi.</h1><p class="mt-4 text-base leading-6 max-w-[520px]">Orca menghubungkan perusahaan, karyawan, dan investor individu dalam satu platform kesejahteraan finansial.</p><div class="mt-6 flex flex-col sm:flex-row gap-3"><button id="cta1" data-a="daftar" class="${PB} ${S.focus?FOC:''}">Daftar Gratis</button><a href="#layanan" class="${SB}">Pelajari Layanan</a></div><p class="mt-3 text-xs text-[#64748B]">Jenis akun dipilih saat Anda mendaftar.</p></div><div class="rounded-2xl bg-[#0B192C] p-8 grid place-items-center ${SH}"><svg viewBox="0 0 170 175" class="w-full max-w-[240px]" aria-hidden="true">${bar(0,30)+bar(1,60)+bar(2,90)}</svg><p class="mt-4 text-sm text-center text-[#CBD5E1]">Pertumbuhan finansial lewat kolaborasi perusahaan dan karyawan.</p></div></section>`;
+
+const manfaat=()=>`<section class="${C} py-12 lg:py-16">${ttl('Satu Ekosistem, Manfaat untuk Semua')}<div class="mt-8 grid gap-4 md:grid-cols-3">${BEN.map(b=>`<article id="${b[0]}" class="scroll-mt-24 rounded-2xl bg-white border border-[#E2E8F0] ${SH} p-6"><span class="w-12 h-12 rounded-xl bg-[#F1F5F9] text-[#1A5F7A] grid place-items-center"><i data-lucide="${b[1]}" class="w-6 h-6"></i></span><h3 class="mt-4 font-head font-semibold text-[18px] leading-6 text-[#0F172A]">${b[2]}</h3><p class="mt-2 text-sm leading-5">${b[3]}</p></article>`).join('')}</div></section>`;
+
+const why=()=>`<section id="layanan" class="scroll-mt-20 bg-white border-y border-[#E2E8F0]"><div class="${C} py-12 lg:py-16">${ttl('Mengapa Orca Wealthtech?')}<div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">${WHY.map(w=>`<div class="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-6"><i data-lucide="${w[0]}" class="w-6 h-6 text-[#1A5F7A]"></i><h3 class="mt-3 font-head font-semibold text-[18px] leading-6 text-[#0F172A]">${w[1]}</h3><p class="mt-1 text-sm leading-5">${w[2]}</p></div>`).join('')}</div></div></section>`;
+
+const faq=()=>`<section id="faq" class="scroll-mt-20 ${C} py-12 lg:py-16">${ttl('Pertanyaan Umum')}<div class="mt-8">${S.empty
+ ?`<div class="max-w-[720px] mx-auto rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-8 text-center"><i data-lucide="circle-help" class="w-6 h-6 mx-auto text-[#1A5F7A]"></i><h3 class="mt-3 font-head font-semibold text-[18px] leading-6 text-[#0F172A]">Pertanyaan umum belum tersedia</h3><p class="mt-1 text-sm">Silakan kembali lagi nanti.</p><button data-a="daftar" class="${PB} mt-4">Daftar Gratis</button></div>`
+ :`<div class="grid gap-3 max-w-[720px] mx-auto">${FAQ.map((f,i)=>{const o=(S.open??-1)===i;return `<div class="rounded-xl border-[1.5px] bg-white ${o?'border-[#48CFCB]':'border-[#CBD5E1]'} focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25"><button data-f="${i}" aria-expanded="${o}" class="w-full min-h-[48px] px-4 py-3 flex items-center justify-between gap-3 text-left font-semibold text-[#0F172A] focus-visible:outline-none"><span>${f[0]}</span><i data-lucide="${o?'minus':'plus'}" class="w-5 h-5 shrink-0"></i></button>${o?`<p class="px-4 pb-4 text-sm leading-5">${f[1]}</p>`:''}</div>`}).join('')}</div>`}</div></section>`;
+
+const cta=()=>`<section class="bg-[#0B192C] text-white"><div class="${C} py-12 lg:py-16 text-center"><h2 class="font-head font-bold text-[24px] leading-8 tracking-[-0.01em]">Siap Mulai Bersama Orca?</h2><p class="mt-2 text-base text-[#CBD5E1]">Buat akun gratis atau masuk.</p><div class="mt-6 flex flex-col sm:flex-row gap-3 justify-center"><button data-a="daftar" class="${AB}">Daftar Gratis</button><button data-a="masuk" class="${OB}">Masuk</button></div></div></section>`;
+
+const footer=()=>`<footer class="bg-[#0B192C] border-t border-white/10 text-[#CBD5E1]"><div class="${C} py-8 grid gap-4 md:grid-cols-2 md:items-center">${logo(1)}<div class="flex flex-wrap md:justify-end gap-x-2"><a href="#tentang" class="${LK} !text-[#CBD5E1]">Tentang</a><a href="#layanan" class="${LK} !text-[#CBD5E1]">Layanan</a><a href="#faq" class="${LK} !text-[#CBD5E1]">FAQ</a><button data-a="masuk" class="${LK} !text-[#CBD5E1]">Masuk</button><button data-a="daftar" class="${LK} !text-[#CBD5E1]">Daftar Gratis</button></div><p class="text-xs md:col-span-2">&copy; 2026 Orca Wealthtech.</p></div></footer>`;
+
+const loading=()=>`<main class="${C} py-12 grid gap-6" aria-busy="true"><p class="flex items-center justify-center gap-2 text-sm text-[#64748B]"><i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>Memuat halaman...</p>${sk('h-72')}<div class="grid gap-4 md:grid-cols-3">${sk('h-44')+sk('h-44')+sk('h-44')}</div>${sk('h-40')}</main>`;
+
+const fail=()=>`<main class="min-h-screen grid place-items-center px-4"><div class="w-full max-w-md bg-white rounded-2xl border border-[#E2E8F0] ${SH} p-8 text-center"><div class="flex justify-center">${logo(0)}</div><i data-lucide="alert-circle" class="w-6 h-6 mx-auto mt-6 text-[#EF4444]"></i><h2 class="mt-2 font-head font-bold text-[20px] leading-7 text-[#0F172A]">Terjadi Gangguan</h2><p class="mt-2 text-sm rounded-xl border border-[#EF4444] bg-[#FEF2F2] p-3 text-[#334155]" role="alert">${S.fail}</p><button id="retry" class="${PB} w-full mt-6"><i data-lucide="refresh-cw" class="w-5 h-5"></i>Muat Ulang</button></div></main>`;
+
+const toast=()=>S.toast?`<div role="status" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-32px)] max-w-md flex items-start gap-3 rounded-xl border border-[#10B981] bg-[#ECFDF5] p-4 text-sm text-[#334155] shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)]"><i data-lucide="check-circle-2" class="w-5 h-5 shrink-0 text-[#10B981]"></i><p>${S.toast}</p></div>`:'';
+
+const root=document.getElementById('root');
+function render(){
+  root.innerHTML=S.fail?fail():header()+toast()+(S.load?loading():`<main>${hero()+manfaat()+why()+faq()}</main>${cta()}`)+(S.load?'':footer());
+  lucide.createIcons();
+  document.querySelectorAll('#swp button').forEach(x=>x.className=swc(x.dataset.k===K));
+}
+const swc=a=>`min-h-[48px] w-full text-left px-3 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 ${a?'bg-[#0B192C] text-white':'text-[#334155] hover:bg-[#F1F5F9]'}`;
+function setState(k){K=k;S={...STATES[k]};render();window.scrollTo({top:0})}
+
+root.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a],[data-f],#mb,#retry');
+  if(!t)return;
+  if(t.dataset.a){
+    S={...S,menu:0,toast:t.dataset.a==='masuk'?STATES.af02.toast:STATES.af03.toast};render();
+    clearTimeout(T);T=setTimeout(()=>{S={...S,toast:null};render()},3000);
+  }else if(t.dataset.f!==undefined){const i=+t.dataset.f;S={...S,open:(S.open??-1)===i?-1:i};render();root.querySelector(`[data-f="${i}"]`).focus()}
+  else if(t.id==='mb'){S={...S,menu:S.menu?0:1};render()}
+  else if(t.id==='retry'){S={load:1};render();setTimeout(()=>setState('default'),900)}
+});
+
+const swp=document.getElementById('swp');
+swp.innerHTML=Object.entries(STATES).map(([k,v])=>`<button type="button" data-k="${k}">${v.label}</button>`).join('');
+swp.addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k)setState(k)});
+document.getElementById('swb').addEventListener('click',()=>swp.classList.toggle('hidden'));
+if(innerWidth>=1024)swp.classList.remove('hidden');
+render();
+</script>
+</body>
+</html>

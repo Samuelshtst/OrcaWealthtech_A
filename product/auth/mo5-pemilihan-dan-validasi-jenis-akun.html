@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-05: Pemilihan Jenis Akun — Orca Wealthtech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="font-sans bg-[#F8FAFC] text-[#334155] antialiased">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 44 46"><path fill="currentColor" d="M4 27C7 15 17 8 27 11c2-3 5-5 9-5-1 4-2 6-4 8 3 2 5 5 6 9-4-3-8-3-11-1-5 3-11 3-16 1-3-1-5-2-7 0z"/><circle cx="27" cy="16" r="1.4" fill="#48CFCB"/><path d="M3 34q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#1A5F7A" stroke-width="2.5" stroke-linecap="round"/><path d="M3 39q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/><path d="M3 44q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<main class="min-h-screen lg:grid lg:grid-cols-[2fr_3fr]">
+  <aside class="hidden lg:flex flex-col justify-between bg-[#0B192C] p-12 text-white">
+    <div id="logoL"></div>
+    <div>
+      <svg id="ill" viewBox="0 0 170 175" class="w-full max-w-[280px] mb-8" aria-hidden="true"></svg>
+      <h2 class="font-head font-bold text-[28px] leading-9 tracking-[-0.015em]">Satu platform untuk karyawan, perusahaan, dan investor individu.</h2>
+      <p class="mt-4 text-base text-[#CBD5E1]">Pilih jenis akun yang tepat agar Anda langsung mendapat hak akses yang sesuai.</p>
+    </div>
+    <p class="flex items-center gap-2 text-sm text-[#CBD5E1]"><i data-lucide="shield-check" class="w-5 h-5 text-[#48CFCB]"></i>Data Anda aman.</p>
+  </aside>
+  <section class="flex flex-col items-center justify-center px-4 py-6 lg:px-8 lg:py-12">
+    <header id="logoM" class="lg:hidden w-full max-w-[520px] mb-6"></header>
+    <div class="w-full max-w-[560px] bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)] p-6 sm:p-8">
+      <div id="app"></div>
+    </div>
+  </section>
+</main>
+
+<div class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="swp" class="hidden w-64 max-h-[70vh] overflow-y-auto rounded-2xl bg-white border border-[#CBD5E1] shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)] p-2"></div>
+  <button id="swb" type="button" class="min-h-[48px] px-4 rounded-xl bg-[#0B192C] text-white text-sm font-semibold flex items-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="sliders-horizontal" class="w-5 h-5"></i>State</button>
+</div>
+
+<script>
+const TYPES={
+  employee:{ic:'briefcase',n:'Karyawan',d:'Untuk karyawan perusahaan mitra yang mengikuti program investasi potong gaji.',r:'Identitas perusahaan atau kode undangan dari HR.',go:'Mengarahkan Anda ke pendaftaran karyawan...'},
+  company_admin:{ic:'building-2',n:'Perusahaan',d:'Untuk perwakilan perusahaan (HR) yang mendaftarkan badan usaha dan mengelola program karyawan.',r:'Data badan usaha dan kontak perwakilan resmi.',go:'Mengarahkan Anda ke pendaftaran perusahaan...'},
+  individual:{ic:'user-check',n:'Customer Individu',d:'Untuk pekerja mandiri yang berinvestasi pribadi tanpa kantor.',r:'Tanpa kode perusahaan.',go:'Mengarahkan Anda ke pendaftaran customer individu. Kode perusahaan tidak diperlukan.'}
+};
+const STATES={
+  default:{label:'Default',sel:null},
+  loading:{label:'Loading',sel:null,load:1,busy:1},
+  empty:{label:'Empty',sel:null,empty:1},
+  active:{label:'Focus/Active (Karyawan)',sel:'employee'},
+  af02:{label:'AF-02 Ganti Pilihan',sel:'company_admin'},
+  ef01:{label:'EF-01 Belum Dipilih',sel:null,err:'Pilih salah satu jenis akun untuk melanjutkan.'},
+  ef02:{label:'EF-02 Pilihan Tidak Valid',sel:null,banner:{t:'error',m:'Pilihan jenis akun tidak valid. Silakan pilih ulang salah satu dari tiga jenis akun.'}},
+  ef03:{label:'EF-03 Gagal Dimuat',sel:null,fail:'Informasi jenis akun belum dapat dimuat. Periksa koneksi Anda, lalu coba lagi.'},
+  rt06:{label:'Sukses: Rute PB-06',sel:'employee',done:1},
+  rt07:{label:'Sukses: Rute PB-07',sel:'company_admin',done:1},
+  rt08:{label:'Sukses: Rute PB-08',sel:'individual',done:1}
+};
+const BAN={error:['alert-circle','#EF4444','bg-[#FEF2F2] border-[#EF4444]'],success:['check-circle-2','#10B981','bg-[#ECFDF5] border-[#10B981]']};
+let S={...STATES.default},K='default';
+
+const logo=r=>`<div class="flex items-center gap-3"><svg viewBox="0 0 44 46" class="w-11 h-11 ${r?'text-white':'text-[#0B192C]'}" aria-hidden="true"><use href="#orca"/></svg><div class="leading-none"><b class="block font-head font-extrabold text-[26px] ${r?'text-white':'text-[#0B192C]'}">orca</b><span class="block text-[9px] tracking-[.3em] font-semibold ${r?'text-[#CBD5E1]':'text-[#334155]'}">WEALTHTECH</span></div><span class="ml-1 rounded-full bg-[#48CFCB] text-[#0B192C] text-xs font-semibold px-3 py-1">B2B2C</span></div>`;
+const bar=(i,h)=>{const x=10+i*52,y=160-i*16-12-h;return `<path d="M${x} ${y}l24-12 24 12-24 12z" fill="#48CFCB"/><path d="M${x} ${y}v${h}l24 12V${y+12}z" fill="#1A5F7A"/><path d="M${x+48} ${y}v${h}l-24 12V${y+12}z" fill="#FFFFFF"/>`};
+document.getElementById('logoL').innerHTML=logo(1);
+document.getElementById('logoM').innerHTML=logo(0);
+document.getElementById('ill').innerHTML=bar(0,30)+bar(1,60)+bar(2,90);
+
+const app=document.getElementById('app');
+const card=(k,v)=>{const on=S.sel===k;return `<label class="relative flex gap-3 min-h-[48px] p-4 rounded-2xl bg-white cursor-pointer border-2 transition ${on?'border-[#48CFCB] bg-[#48CFCB]/10':S.err?'border-[#EF4444]':'border-[#CBD5E1]'} focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25"><input type="radio" name="akun" value="${k}" class="sr-only" ${on?'checked':''} ${S.done?'disabled':''}><span class="shrink-0 w-12 h-12 rounded-xl grid place-items-center ${on?'bg-[#0B192C] text-white':'bg-[#F1F5F9] text-[#1A5F7A]'}"><i data-lucide="${v.ic}" class="w-6 h-6"></i></span><span class="flex-1 min-w-0"><b class="block font-head font-semibold text-[18px] leading-6 text-[#0F172A]">${v.n}</b><span class="block text-sm leading-5 text-[#334155] mt-1">${v.d}</span><span class="flex items-start gap-1 text-xs leading-4 text-[#64748B] mt-2"><i data-lucide="key-round" class="w-4 h-4 shrink-0"></i>Syarat: ${v.r}</span></span>${on?'<i data-lucide="check-circle-2" class="w-5 h-5 shrink-0 text-[#10B981]"></i>':''}</label>`};
+const sk='<div class="h-[120px] rounded-2xl bg-[#E2E8F0] animate-pulse"></div>';
+
+function render(){
+  const t=TYPES[S.sel];
+  let ban='';
+  const b=S.done?{t:'success',m:t.go}:S.banner;
+  if(b){const[i,c,cl]=BAN[b.t];ban=`<div class="flex items-start gap-3 rounded-xl border p-4 text-sm text-[#334155] ${cl}"><i data-lucide="${i}" class="w-5 h-5 shrink-0" style="color:${c}"></i><p>${b.m}</p></div>`}
+  const list=S.fail
+    ?`<div class="rounded-2xl border-2 border-[#EF4444] bg-[#FEF2F2] p-6 text-center"><i data-lucide="alert-circle" class="w-6 h-6 mx-auto text-[#EF4444]"></i><p class="mt-2 text-sm text-[#334155]">${S.fail}</p><button id="retry" type="button" class="mt-4 min-h-[48px] px-6 rounded-xl border-[1.5px] border-[#0B192C] bg-white text-[#0B192C] font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25">Coba Lagi</button></div>`
+    :S.load?sk+sk+sk:Object.entries(TYPES).map(([k,v])=>card(k,v)).join('');
+  const sum=S.fail?'':S.load?'<div class="h-[104px] rounded-2xl bg-[#E2E8F0] animate-pulse"></div>'
+    :t?`<div class="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"><h3 class="font-head font-semibold text-[18px] leading-6 text-[#0F172A]">Ringkasan Pilihan</h3><p class="mt-2 text-sm"><span class="text-[#64748B]">Jenis akun:</span> <b class="text-[#0F172A]">${t.n}</b></p><p class="mt-1 text-sm"><span class="text-[#64748B]">Syarat awal:</span> ${t.r}</p><p class="mt-3 flex items-start gap-2 rounded-lg bg-[#F0F9FF] p-3 text-xs leading-4 text-[#0284C7]"><i data-lucide="info" class="w-4 h-4 shrink-0"></i>Memilih jenis akun belum membuat akun Anda.</p></div>`
+    :S.empty?`<div class="rounded-2xl border border-dashed border-[#CBD5E1] p-6 text-center"><i data-lucide="users" class="w-6 h-6 mx-auto text-[#1A5F7A]"></i><h3 class="mt-2 font-head font-semibold text-[18px] leading-6 text-[#0F172A]">Belum ada jenis akun dipilih</h3><p class="mt-1 text-sm">Pilih salah satu kartu di atas untuk melihat persyaratan awalnya.</p><button id="pick" type="button" class="mt-4 min-h-[48px] px-6 rounded-xl border-[1.5px] border-[#0B192C] bg-white text-[#0B192C] font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25">Pilih Jenis Akun</button></div>`
+    :'<div class="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm text-[#64748B]">Belum ada jenis akun dipilih. Pilih salah satu untuk melihat ringkasannya.</div>';
+  const off=S.busy||S.fail||S.done;
+  const bt=S.busy?'<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>Memproses...':S.done?'<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>Mengarahkan...':'Lanjutkan';
+  app.innerHTML=`<h2 class="font-head font-bold text-[20px] leading-7 sm:text-[24px] sm:leading-8 tracking-[-0.01em] text-[#0F172A]">Pilih Jenis Akun Anda</h2><p class="mt-1 text-sm text-[#334155]">Pilih jenis akun yang sesuai agar Anda mendapat hak akses yang tepat.</p>
+  <div aria-live="polite" class="${ban?'mt-4':''}">${ban}</div>
+  <div role="radiogroup" aria-label="Jenis akun" class="mt-4 grid gap-3">${list}</div>
+  ${S.err?`<p class="mt-2 flex items-center gap-1 text-xs leading-4 text-[#EF4444]" role="alert"><i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>${S.err}</p>`:''}
+  <div class="mt-6">${sum}</div>
+  <button id="go" type="button" ${off?'disabled':''} class="mt-6 w-full min-h-[48px] rounded-xl bg-[#0B192C] hover:bg-[#162B47] text-white text-base font-semibold flex items-center justify-center gap-2 disabled:bg-[#CBD5E1] disabled:text-[#64748B] disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25">${bt}</button>`;
+  lucide.createIcons();
+  document.querySelectorAll('#swp button').forEach(x=>x.className=swc(x.dataset.k===K));
+}
+const swc=a=>`min-h-[48px] w-full text-left px-3 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 ${a?'bg-[#0B192C] text-white':'text-[#334155] hover:bg-[#F1F5F9]'}`;
+function setState(k){K=k;S={...STATES[k]};render()}
+
+app.addEventListener('change',e=>{
+  if(e.target.name!=='akun')return;
+  const v=e.target.value;
+  if(!TYPES[v]){S={...S,sel:null,banner:{t:'error',m:STATES.ef02.banner.m}};render();return}
+  S={...S,sel:v,err:null,banner:null,empty:0};render();
+  document.querySelector(`input[value="${v}"]`).focus();
+});
+app.addEventListener('click',e=>{
+  if(e.target.closest('#pick'))document.querySelector('input[name=akun]').focus();
+  if(e.target.closest('#retry')){S={...STATES.default,load:1};render();setTimeout(()=>setState('default'),900)}
+  if(e.target.closest('#go')){
+    if(!S.sel){S={...S,err:STATES.ef01.err,banner:null};render();return}
+    S={...S,busy:1,err:null};render();
+    setTimeout(()=>{S={...S,busy:0,done:1};render()},900);
+  }
+});
+
+const swp=document.getElementById('swp');
+swp.innerHTML=Object.entries(STATES).map(([k,v])=>`<button type="button" data-k="${k}">${v.label}</button>`).join('');
+swp.addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k)setState(k)});
+document.getElementById('swb').addEventListener('click',()=>swp.classList.toggle('hidden'));
+if(innerWidth>=1024)swp.classList.remove('hidden');
+render();
+</script>
+</body>
+</html>

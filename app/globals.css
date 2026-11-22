@@ -1,0 +1,64 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Brand Colors */
+  --orca-primary: #0B192C;
+  --orca-primary-hover: #162B47;
+  --orca-secondary: #1A5F7A;
+  --orca-secondary-hover: #227B9B;
+  --orca-accent: #48CFCB;
+  --orca-accent-ring: rgba(72, 207, 203, 0.25);
+
+  /* Surface & Border */
+  --orca-bg-canvas: #F8FAFC;
+  --orca-bg-card: #FFFFFF;
+  --orca-bg-muted: #F1F5F9;
+  --orca-border: #CBD5E1;
+  --orca-divider: #E2E8F0;
+
+  /* Typography Ink */
+  --orca-ink-heading: #0F172A;
+  --orca-ink-body: #334155;
+  --orca-ink-muted: #64748B;
+
+  /* Semantic Status */
+  --orca-success: #10B981;
+  --orca-success-bg: #ECFDF5;
+  --orca-warning: #F59E0B;
+  --orca-warning-bg: #FFFBEB;
+  --orca-error: #EF4444;
+  --orca-error-bg: #FEF2F2;
+  --orca-info: #0284C7;
+  --orca-info-bg: #F0F9FF;
+}
+
+@layer base {
+  body {
+    background-color: var(--orca-bg-canvas);
+    color: var(--orca-ink-body);
+    font-family: var(--font-inter), 'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--orca-ink-heading);
+    font-family: var(--font-plus-jakarta-sans), 'Plus Jakarta Sans', sans-serif;
+  }
+}
+
+@layer utilities {
+  /* Standar Angka Finansial Selaras Vertikal */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Standar Sentuh Ergonomis Minimum 48px */
+  .touch-target {
+    min-height: 48px;
+  }
+}

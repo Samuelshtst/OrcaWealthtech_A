@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-07: Pendaftaran Perusahaan — Orca Wealthtech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="font-sans bg-[#F8FAFC] text-[#334155] antialiased">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 44 46"><path fill="currentColor" d="M4 27C7 15 17 8 27 11c2-3 5-5 9-5-1 4-2 6-4 8 3 2 5 5 6 9-4-3-8-3-11-1-5 3-11 3-16 1-3-1-5-2-7 0z"/><circle cx="27" cy="16" r="1.4" fill="#48CFCB"/><path d="M3 34q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#1A5F7A" stroke-width="2.5" stroke-linecap="round"/><path d="M3 39q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/><path d="M3 44q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<main class="min-h-screen lg:grid lg:grid-cols-[2fr_3fr]">
+  <aside class="hidden lg:flex flex-col justify-between bg-[#0B192C] p-12 text-white">
+    <div id="logoL"></div>
+    <div>
+      <svg id="ill" viewBox="0 0 170 175" class="w-full max-w-[280px] mb-8" aria-hidden="true"></svg>
+      <h2 class="font-head font-bold text-[28px] leading-9 tracking-[-0.015em]">Daftarkan perusahaan Anda untuk program kesejahteraan finansial karyawan.</h2>
+      <p class="mt-4 text-base text-[#CBD5E1]">Lengkapi data badan usaha dan kontak perwakilan. Tim Orca akan meninjau pengajuan Anda sebelum program aktif.</p>
+    </div>
+    <p class="flex items-center gap-2 text-sm text-[#CBD5E1]"><i data-lucide="shield-check" class="w-5 h-5 text-[#48CFCB]"></i>Data Anda aman.</p>
+  </aside>
+  <section class="flex flex-col items-center justify-center px-4 py-6 lg:px-8 lg:py-12">
+    <header id="logoM" class="lg:hidden w-full max-w-[520px] mb-6"></header>
+    <div class="w-full max-w-[560px] bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)] p-6 sm:p-8">
+      <div id="app"></div>
+    </div>
+  </section>
+</main>
+<div id="modal"></div>
+
+<div class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="swp" class="hidden w-64 max-h-[70vh] overflow-y-auto rounded-2xl bg-white border border-[#CBD5E1] shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)] p-2"></div>
+  <button id="swb" type="button" class="min-h-[48px] px-4 rounded-xl bg-[#0B192C] text-white text-sm font-semibold flex items-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="sliders-horizontal" class="w-5 h-5"></i>State</button>
+</div>
+
+<script>
+const FILLED={nama:'PT Contoh Sejahtera',nib:'1234567890123',alamat:'Jl. Jenderal Sudirman No. 10, Jakarta',email:'hr@contoh.co.id',kontak:'Sarah Wijaya',telp:'081234567890'};
+const EM='Format email belum sesuai. Contoh: nama@perusahaan.co.id',TM='Format nomor telepon belum sesuai. Contoh: 081234567890',AG='Centang pernyataan persetujuan untuk melanjutkan.';
+const STATES={
+  default:{label:'Default'},
+  focus:{label:'Focus/Active',focus:'nama'},
+  loading:{label:'Loading',busy:1,v:FILLED,agree:1},
+  empty:{label:'Empty (Belum Terisi)',banner:{t:'info',m:'Lengkapi seluruh kolom bertanda * sebelum mengajukan pendaftaran.'}},
+  af01:{label:'AF-01 Perbaiki Data',v:FILLED,agree:1,banner:{t:'info',m:'Periksa kembali data Anda, lalu perbarui kolom yang belum tepat.'}},
+  ef01:{label:'EF-01 Kosong/Format Salah',v:{nib:'123',alamat:'Jl. Jenderal Sudirman No. 10',kontak:'Sarah Wijaya',email:'hr@contoh',telp:'0812'},err:{nama:'Kolom ini wajib diisi.',email:EM,telp:TM,agree:AG}},
+  ef02:{label:'EF-02 Email Sudah Dipakai',v:{...FILLED,email:'dup@contoh.co.id'},agree:1,err:{email:'Email perusahaan sudah digunakan.'},banner:{t:'error',m:'Email perusahaan sudah digunakan. Periksa kembali email Anda atau hubungi pihak berwenang di perusahaan Anda.'}},
+  ef03:{label:'EF-03 Gangguan Layanan',v:{...FILLED,email:'gagal@contoh.co.id'},agree:1,retry:1,banner:{t:'error',m:'Layanan sedang mengalami gangguan. Pengajuan Anda belum tersimpan. Silakan coba lagi.'}},
+  ef04:{label:'EF-04 Modal Keluar',v:FILLED,agree:1,modal:1},
+  success:{label:'Sukses (AC-06)',v:FILLED,agree:1,done:1}
+};
+const FIELDS=[
+  {k:'nama',g:1,l:'Nama Legal Perusahaan',ph:'Contoh: PT Contoh Sejahtera',ic:'building-2'},
+  {k:'nib',g:1,l:'Nomor Registrasi Badan Usaha',ph:'Contoh: nomor NIB',ic:'file-text'},
+  {k:'alamat',g:1,l:'Alamat Badan Usaha',ph:'Alamat lengkap perusahaan',ic:'map-pin'},
+  {k:'email',g:2,l:'Email Perusahaan',ph:'nama@perusahaan.co.id',ic:'mail',t:'email',h:'Gunakan email resmi perusahaan.',re:/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,em:EM},
+  {k:'kontak',g:2,l:'Nama Kontak',ph:'Nama lengkap perwakilan',ic:'user',half:1},
+  {k:'telp',g:2,l:'Nomor Telepon',ph:'Contoh: 081234567890',ic:'phone',t:'tel',half:1,re:/^(\+62|0)8[0-9]{8,12}$/,em:TM}
+];
+const BAN={error:['alert-circle','#EF4444','bg-[#FEF2F2] border-[#EF4444]'],success:['check-circle-2','#10B981','bg-[#ECFDF5] border-[#10B981]'],info:['info','#0284C7','bg-[#F0F9FF] border-[#0284C7]']};
+const FOC='!border-[#48CFCB] ring-4 ring-[#48CFCB]/25';
+const BASE='min-h-[48px] w-full rounded-xl font-semibold inline-flex items-center justify-center gap-2 border-[1.5px] transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 focus-visible:border-[#48CFCB]';
+const PB=BASE+' px-6 text-base bg-[#0B192C] border-[#0B192C] text-white hover:bg-[#162B47] disabled:bg-[#CBD5E1] disabled:border-[#CBD5E1] disabled:text-[#64748B] disabled:cursor-not-allowed';
+const SB=BASE+' px-6 bg-white border-[#CBD5E1] text-[#0B192C] hover:border-[#0B192C] disabled:text-[#64748B] disabled:cursor-not-allowed';
+const DB=BASE+' px-6 bg-[#EF4444] border-[#EF4444] text-white';
+const H2='font-head font-bold text-[20px] leading-7 sm:text-[24px] sm:leading-8 tracking-[-0.01em] text-[#0F172A]';
+const H3='font-head font-semibold text-[18px] leading-6 text-[#0F172A]';
+let S,K='default',T;
+const fresh=k=>{const o=STATES[k];return{...o,v:{...(o.v||{})},err:{...(o.err||{})}}};
+S=fresh('default');
+
+const logo=r=>`<div class="flex items-center gap-3"><svg viewBox="0 0 44 46" class="w-11 h-11 ${r?'text-white':'text-[#0B192C]'}" aria-hidden="true"><use href="#orca"/></svg><div class="leading-none"><b class="block font-head font-extrabold text-[26px] ${r?'text-white':'text-[#0B192C]'}">orca</b><span class="block text-[9px] tracking-[.3em] font-semibold ${r?'text-[#CBD5E1]':'text-[#334155]'}">WEALTHTECH</span></div><span class="ml-1 rounded-full bg-[#48CFCB] text-[#0B192C] text-xs font-semibold px-3 py-1">B2B2C</span></div>`;
+const bar=(i,h)=>{const x=10+i*52,y=160-i*16-12-h;return `<path d="M${x} ${y}l24-12 24 12-24 12z" fill="#48CFCB"/><path d="M${x} ${y}v${h}l24 12V${y+12}z" fill="#1A5F7A"/><path d="M${x+48} ${y}v${h}l-24 12V${y+12}z" fill="#FFFFFF"/>`};
+document.getElementById('logoL').innerHTML=logo(1);
+document.getElementById('logoM').innerHTML=logo(0);
+document.getElementById('ill').innerHTML=bar(0,30)+bar(1,60)+bar(2,90);
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const errP=m=>`<p class="mt-1 flex items-start gap-1 text-xs leading-4 text-[#EF4444]" role="alert"><i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>${m}</p>`;
+
+const app=document.getElementById('app');
+function fld(f,off){
+  const e=S.err[f.k];
+  return `<div class="${f.half?'':'sm:col-span-2'}"><label for="f-${f.k}" class="block text-sm font-semibold text-[#0F172A]">${f.l} <span class="text-[#EF4444]">*</span></label><div class="mt-2 flex items-center gap-2 min-h-[48px] rounded-lg border-[1.5px] px-4 ${off?'bg-[#F1F5F9]':'bg-white'} ${e?'border-[#EF4444]':'border-[#CBD5E1]'} focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25 ${S.focus===f.k?FOC:''}"><i data-lucide="${f.ic}" class="w-5 h-5 shrink-0 text-[#64748B]"></i><input id="f-${f.k}" data-k="${f.k}" type="${f.t||'text'}" value="${esc(S.v[f.k])}" placeholder="${f.ph}" autocomplete="off" aria-invalid="${!!e}" ${off?'disabled':''} class="flex-1 min-w-0 min-h-[48px] bg-transparent outline-none text-base text-[#0F172A] placeholder:text-[#64748B]"></div>${e?errP(e):f.h?`<p class="mt-1 text-xs leading-4 text-[#64748B]">${f.h}</p>`:''}</div>`;
+}
+const group=(n,t,g,off)=>`<h3 class="${H3} mt-6 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-[#0B192C] text-white text-xs grid place-items-center">${n}</span>${t}</h3><div class="mt-3 grid gap-4 sm:grid-cols-2">${FIELDS.filter(f=>f.g===g).map(f=>fld(f,off)).join('')}</div>`;
+
+function doneView(){
+  return `<div class="text-center"><span class="w-12 h-12 mx-auto rounded-full bg-[#ECFDF5] grid place-items-center"><i data-lucide="check-circle-2" class="w-6 h-6 text-[#10B981]"></i></span><h2 class="${H2} mt-4">Pengajuan Diterima</h2><span class="mt-3 inline-flex items-center gap-1 rounded-full bg-[#FFFBEB] px-3 py-1 text-xs font-semibold text-[#334155]"><i data-lucide="clock" class="w-4 h-4 text-[#F59E0B]"></i>Menunggu Verifikasi</span><p class="mt-4 text-sm leading-5">Pengajuan perusahaan Anda telah diterima dan sedang menunggu verifikasi. Kami akan menghubungi Anda setelah peninjauan.</p></div>
+  <div class="mt-6 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm"><h3 class="${H3}">Ringkasan Pengajuan</h3><p class="mt-2"><span class="text-[#64748B]">Perusahaan:</span> <b class="text-[#0F172A]">${esc(S.v.nama)}</b></p><p class="mt-1"><span class="text-[#64748B]">Email:</span> ${esc(S.v.email)}</p></div>
+  <p class="mt-4 flex items-start gap-2 rounded-lg bg-[#F0F9FF] p-3 text-xs leading-4 text-[#0284C7]"><i data-lucide="info" class="w-4 h-4 shrink-0"></i>Program perusahaan baru aktif setelah verifikasi selesai.</p>`;
+}
+
+function render(){
+  const id=document.activeElement?.id,pos=document.activeElement?.selectionStart;
+  const off=S.busy;
+  if(S.done){app.innerHTML=doneView()}
+  else{
+    let ban='';
+    if(S.banner){const[i,c,cl]=BAN[S.banner.t];ban=`<div class="mt-4 flex items-start gap-3 rounded-xl border p-4 text-sm text-[#334155] ${cl}" role="${S.banner.t==='error'?'alert':'status'}"><i data-lucide="${i}" class="w-5 h-5 shrink-0" style="color:${c}"></i><div class="flex-1"><p>${S.banner.m}</p>${S.retry?`<button id="retry" type="button" class="${SB} mt-3">Coba Lagi</button>`:''}</div></div>`}
+    const bt=off?'<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>Mengirim Pengajuan...':'Ajukan Pendaftaran';
+    app.innerHTML=`<h2 class="${H2}">Daftarkan Perusahaan Anda</h2><p class="mt-1 text-sm">Isi data badan usaha dan kontak perwakilan perusahaan Anda.</p>
+    <div aria-live="polite">${ban}</div>
+    <form id="fm" novalidate onsubmit="return false">${group(1,'Data Badan Usaha',1,off)}${group(2,'Data Kontak Perwakilan',2,off)}
+    <label class="mt-6 flex items-start gap-3 min-h-[48px] rounded-lg border-[1.5px] p-4 cursor-pointer ${S.err.agree?'border-[#EF4444]':'border-[#CBD5E1]'} focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25"><input id="agree" type="checkbox" ${S.agree?'checked':''} ${off?'disabled':''} class="mt-0.5 w-5 h-5 shrink-0 accent-[#0B192C]"><span class="text-sm leading-5">Saya berwenang mengajukan pendaftaran ini dan menyetujui Ketentuan Layanan serta Kebijakan Privasi.</span></label>${S.err.agree?errP(S.err.agree):''}
+    <p class="mt-4 flex items-start gap-2 rounded-lg bg-[#F0F9FF] p-3 text-xs leading-4 text-[#0284C7]"><i data-lucide="info" class="w-4 h-4 shrink-0"></i>Pengajuan Anda akan ditinjau sebelum program aktif.</p>
+    <button id="go" type="button" ${off?'disabled':''} class="${PB} mt-6">${bt}</button>
+    <button id="back" type="button" ${off?'disabled':''} class="${SB} mt-3"><i data-lucide="arrow-left" class="w-5 h-5"></i>Kembali</button></form>`;
+  }
+  document.getElementById('modal').innerHTML=S.modal?`<div class="fixed inset-0 z-[60] grid place-items-center p-4 bg-[#0B192C]/55" role="dialog" aria-modal="true"><div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)]"><i data-lucide="alert-triangle" class="w-6 h-6 text-[#F59E0B]"></i><h3 class="mt-2 ${H3}">Keluar dari pendaftaran?</h3><p class="mt-1 text-sm">Data yang sudah Anda isi belum disimpan dan akan hilang.</p><div class="mt-6 grid gap-3"><button id="stay" type="button" class="${SB}">Tetap di Sini</button><button id="leave" type="button" class="${DB}">Ya, Keluar</button></div></div></div>`:'';
+  lucide.createIcons();
+  if(S.modal)document.getElementById('stay').focus();
+  else if(id&&id.startsWith('f-')){const f=document.getElementById(id);if(f){f.focus();f.setSelectionRange(pos,pos)}}
+  document.querySelectorAll('#swp button').forEach(x=>x.className=swc(x.dataset.k===K));
+}
+const swc=a=>`min-h-[48px] w-full text-left px-3 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 ${a?'bg-[#0B192C] text-white':'text-[#334155] hover:bg-[#F1F5F9]'}`;
+function setState(k){K=k;S=fresh(k);render();window.scrollTo({top:0})}
+
+function submit(){
+  const e={},v=S.v;
+  FIELDS.forEach(f=>{const x=(v[f.k]||'').trim();if(!x)e[f.k]='Kolom ini wajib diisi.';else if(f.re&&!f.re.test(x))e[f.k]=f.em});
+  if(!S.agree)e.agree=AG;
+  if(Object.keys(e).length){S={...S,err:e,banner:null,retry:0,focus:null};render();const f=FIELDS.find(f=>e[f.k]);if(f)document.getElementById('f-'+f.k).focus();return}
+  S={...S,busy:1,err:{},banner:null,retry:0,focus:null};render();
+  clearTimeout(T);T=setTimeout(()=>{
+    const m=(v.email||'').trim().toLowerCase();
+    if(m==='dup@contoh.co.id')S={...S,busy:0,err:{email:'Email perusahaan sudah digunakan.'},banner:STATES.ef02.banner};
+    else if(m==='gagal@contoh.co.id')S={...S,busy:0,retry:1,banner:STATES.ef03.banner};
+    else S={...S,busy:0,done:1};
+    render();
+  },900);
+}
+const dirty=()=>S.agree||Object.values(S.v).some(x=>(x||'').trim());
+const leave=()=>{S={...fresh('default'),banner:{t:'info',m:'Pendaftaran dibatalkan. Mengarahkan Anda kembali ke pemilihan jenis akun...'}};render()};
+
+app.addEventListener('input',e=>{
+  const k=e.target.dataset.k;if(!k)return;
+  S.v[k]=e.target.value;
+  if(S.err[k]){const x={...S.err};delete x[k];S={...S,err:x};render()}
+});
+app.addEventListener('change',e=>{if(e.target.id==='agree'){const x={...S.err};delete x.agree;S={...S,agree:e.target.checked,err:x};render();document.getElementById('agree').focus()}});
+app.addEventListener('click',e=>{
+  const t=e.target.closest('#go,#back,#retry');if(!t)return;
+  if(t.id==='back'){if(dirty()){S={...S,modal:1};render()}else leave()}
+  else submit();
+});
+document.getElementById('modal').addEventListener('click',e=>{
+  if(e.target.closest('#stay')){S={...S,modal:0};render()}
+  if(e.target.closest('#leave'))leave();
+});
+
+const swp=document.getElementById('swp');
+swp.innerHTML=Object.entries(STATES).map(([k,v])=>`<button type="button" data-k="${k}">${v.label}</button>`).join('');
+swp.addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k)setState(k)});
+document.getElementById('swb').addEventListener('click',()=>swp.classList.toggle('hidden'));
+if(innerWidth>=1024)swp.classList.remove('hidden');
+render();
+</script>
+</body>
+</html>
