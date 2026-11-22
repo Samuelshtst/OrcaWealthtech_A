@@ -19,7 +19,7 @@ export function CTASection() {
         {/* Tombol Aksi */}
         <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
           {/* Tombol Aksen Teal (Daftar Gratis) */}
-          <Link href="/auth/register" className="w-full sm:w-auto">
+          <Link href="/register" className="w-full sm:w-auto">
             <button
               type="button"
               className="inline-flex min-h-[48px] w-full min-w-[160px] items-center justify-center rounded-orca-btn border-[1.5px] border-orca-accent bg-orca-accent px-6 py-3 font-sans text-[16px] font-semibold text-orca-primary transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto active:scale-[0.99]"
@@ -29,7 +29,7 @@ export function CTASection() {
           </Link>
 
           {/* Tombol Outline Putih (Masuk) */}
-          <Link href="/auth/login" className="w-full sm:w-auto">
+          <Link href="/login" className="w-full sm:w-auto">
             <button
               type="button"
               className="inline-flex min-h-[48px] w-full min-w-[160px] items-center justify-center rounded-orca-btn border-[1.5px] border-white/60 bg-transparent px-6 py-3 font-sans text-[16px] font-semibold text-white transition-colors hover:border-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto active:scale-[0.99]"

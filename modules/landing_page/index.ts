@@ -6,6 +6,5 @@ export * from './components/why-section';
 export * from './components/faq-section';
 export * from './components/cta-section';
 export * from './components/landing-footer';
-export * from './components/orca-logo';
 export * from './types';
 export * from './constants/landing-data';

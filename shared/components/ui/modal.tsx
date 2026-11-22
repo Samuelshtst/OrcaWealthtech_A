@@ -11,6 +11,7 @@ export interface ModalProps {
   children?: React.ReactNode;
   confirmText?: string;
   cancelText?: string;
+  loadingText?: string;
   onConfirm?: () => void;
   isDestructive?: boolean;
   isLoading?: boolean;
@@ -25,15 +26,22 @@ export function Modal({
   children,
   confirmText,
   cancelText = 'Batal',
+  loadingText,
   onConfirm,
   isDestructive = false,
   isLoading = false,
   icon,
 }: ModalProps) {
+  const handleClose = React.useCallback(() => {
+    if (!isLoading) {
+      onClose();
+    }
+  }, [isLoading, onClose]);
+
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
-        onClose();
+        handleClose();
       }
     };
     if (isOpen) {
@@ -44,35 +52,42 @@ export function Modal({
       document.body.style.overflow = 'unset';
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, handleClose]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-busy={isLoading}
+    >
       {/* Overlay Scrim gelap transparan 55% */}
       <div
         className="fixed inset-0 bg-[#0B192C]/55 backdrop-blur-[2px] transition-opacity animate-in fade-in"
-        onClick={onClose}
+        onClick={handleClose}
         aria-hidden="true"
       />
 
       {/* Modal Card */}
       <div className="relative z-50 w-full max-w-lg rounded-orca-card border border-orca-border-subtle bg-orca-surface-card p-6 shadow-orca-modal animate-in zoom-in-95 duration-200">
         <button
-          onClick={onClose}
-          className="absolute right-4 top-4 rounded-lg p-2 text-orca-ink-muted hover:bg-orca-surface-muted hover:text-orca-ink-heading"
+          type="button"
+          onClick={handleClose}
+          disabled={isLoading}
+          className="absolute right-4 top-4 rounded-lg p-2 text-orca-ink-muted hover:bg-orca-surface-muted hover:text-orca-ink-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent disabled:cursor-not-allowed disabled:opacity-50"
           aria-label="Tutup dialog"
         >
-          <X className="h-5 w-5" />
+          <X className="h-5 w-5" strokeWidth={2} />
         </button>
 
-        <div className="flex items-start gap-4">
+        <div className="flex items-start gap-4 pr-8">
           {icon ? (
             <div className="flex-shrink-0">{icon}</div>
           ) : isDestructive ? (
             <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-orca-status-error-bg text-orca-status-error">
-              <AlertTriangle className="h-6 w-6" />
+              <AlertTriangle className="h-6 w-6" strokeWidth={2} />
             </div>
           ) : null}
 
@@ -94,7 +109,7 @@ export function Modal({
               <Button
                 type="button"
                 variant="secondary"
-                onClick={onClose}
+                onClick={handleClose}
                 disabled={isLoading}
                 className="w-full sm:w-auto"
               >
@@ -107,6 +122,7 @@ export function Modal({
                 variant={isDestructive ? 'destructive' : 'primary'}
                 onClick={onConfirm}
                 isLoading={isLoading}
+                loadingText={loadingText}
                 className="w-full sm:w-auto"
               >
                 {confirmText}

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
-import { OrcaLogo } from './orca-logo';
+import { OrcaLogo } from '@/shared/components/brand/orca-logo';
 import { NAV_LINKS } from '../constants/landing-data';
 import { Button } from '@/shared/components/ui/button';
 
@@ -32,14 +32,14 @@ export function LandingHeader() {
         {/* Desktop & Mobile Action Buttons */}
         <div className="flex items-center gap-2">
           {/* Tombol Masuk */}
-          <Link href="/auth/login">
+          <Link href="/login">
             <Button variant="secondary" size="default" className="text-sm">
               Masuk
             </Button>
           </Link>
 
           {/* Tombol Daftar Gratis (Desktop / Tablet) */}
-          <Link href="/auth/register" className="hidden sm:inline-flex">
+          <Link href="/register" className="hidden sm:inline-flex">
             <Button variant="primary" size="default" className="text-sm">
               Daftar Gratis
             </Button>
@@ -75,7 +75,7 @@ export function LandingHeader() {
           </nav>
 
           <div className="mt-4 flex flex-col space-y-2 pt-2 border-t border-orca-border-subtle sm:hidden">
-            <Link href="/auth/register" onClick={() => setIsMobileMenuOpen(false)} className="w-full">
+            <Link href="/register" onClick={() => setIsMobileMenuOpen(false)} className="w-full">
               <Button variant="primary" size="default" className="w-full">
                 Daftar Gratis
               </Button>

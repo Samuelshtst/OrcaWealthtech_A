@@ -30,7 +30,7 @@ export function HeroSection() {
 
           {/* Tombol Aksi Hero */}
           <div className="mt-6 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <Link href="/auth/register" className="w-full sm:w-auto">
+            <Link href="/register" className="w-full sm:w-auto">
               <Button
                 variant="primary"
                 size="default"

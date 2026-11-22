@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { OrcaLogo } from './orca-logo';
+import { OrcaLogo } from '@/shared/components/brand/orca-logo';
 
 export function LandingFooter() {
   return (
@@ -33,13 +33,13 @@ export function LandingFooter() {
               FAQ
             </a>
             <Link
-              href="/auth/login"
+              href="/login"
               className="inline-flex min-h-[48px] items-center rounded-lg px-3 text-sm font-semibold text-orca-border transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent"
             >
               Masuk
             </Link>
             <Link
-              href="/auth/register"
+              href="/register"
               className="inline-flex min-h-[48px] items-center rounded-lg px-3 text-sm font-semibold text-orca-border transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent"
             >
               Daftar Gratis
