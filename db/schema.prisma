@@ -45,9 +45,16 @@ model User {
   individualDetail            IndividualRegistrationDetail?
   customerProfile             CustomerProfile?
   companyRegistrationRequests CompanyRegistrationRequest[]
-  registeredCompanies         Company[]                     @relation("CompanyRegisteredBy")
-  companyProfiles             CompanyProfile[]              @relation("CompanyProfileRegisteredBy")
-  profileChangeRequests       ProfileChangeRequest[]
+  registeredCompanies             Company[]                     @relation("CompanyRegisteredBy")
+  companyProfiles                 CompanyProfile[]              @relation("CompanyProfileRegisteredBy")
+  profileChangeRequests           ProfileChangeRequest[]
+  companyAdmins                   CompanyAdmin[]                @relation("CompanyAdminUser")
+  assignedCompanyAdmins           CompanyAdmin[]                @relation("CompanyAdminAssignedBy")
+  revokedCompanyAdmins            CompanyAdmin[]                @relation("CompanyAdminRevokedBy")
+  sentCompanyAdminInvitations     CompanyAdminInvitation[]      @relation("CompanyAdminInvitedBy")
+  acceptedCompanyAdminInvitations CompanyAdminInvitation[]      @relation("CompanyAdminAcceptedBy")
+  revokedCompanyAdminInvitations  CompanyAdminInvitation[]      @relation("CompanyAdminInvitationRevokedBy")
+  auditLogs                       AuditLog[]                    @relation("AuditLogActor")
 
   @@index([accountType])
   @@map("users")
@@ -163,6 +170,9 @@ model Company {
   employeeDetails      EmployeeRegistrationDetail[]
   employeeProfiles     EmployeeProfile[]
   invitations          CompanyInvitation[]
+  admins               CompanyAdmin[]
+  adminInvitations     CompanyAdminInvitation[]
+  auditLogs            AuditLog[]
 
   @@index([registeredByUserId])
   @@index([registrationStatus])
@@ -291,4 +301,98 @@ model ProfileChangeRequest {
 
   @@index([userId, fieldName, status])
   @@map("profile_change_requests")
+}
+
+// -----------------------------------------------------------------------------
+// DASHBOARD / ORG: PB-12 Pengelolaan Organisasi & Admin Perusahaan (+ Audit PB-25)
+// -----------------------------------------------------------------------------
+
+/// Relasi kewenangan admin perusahaan terhadap organisasi (sumber otorisasi bersama PB-11 & PB-12).
+model CompanyAdmin {
+  id               String    @id @default(uuid())
+  companyId        String
+  userId           String
+  /// primary_admin | admin
+  adminRole        String    @default("admin")
+  /// active | revoked
+  status           String    @default("active")
+  assignedByUserId String?
+  assignedAt       DateTime  @default(now())
+  revokedByUserId  String?
+  revokedAt        DateTime?
+  revokeReason     String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  company    Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user       User    @relation("CompanyAdminUser", fields: [userId], references: [id], onDelete: Cascade)
+  assignedBy User?   @relation("CompanyAdminAssignedBy", fields: [assignedByUserId], references: [id], onDelete: SetNull)
+  revokedBy  User?   @relation("CompanyAdminRevokedBy", fields: [revokedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, userId])
+  @@index([companyId, status])
+  @@index([userId, status])
+  @@map("company_admins")
+}
+
+/// Undangan penetapan admin perusahaan berbatas masa berlaku (PB-12: AC-3, AF-06, EF-02, EF-03).
+model CompanyAdminInvitation {
+  id               String    @id @default(uuid())
+  companyId        String
+  invitedByUserId  String?
+  inviteeName      String
+  /// Email calon admin ternormalisasi (trim + lowercase)
+  inviteeEmail     String
+  /// primary_admin | admin
+  adminRole        String    @default("admin")
+  /// Hash SHA-256 token undangan (token mentah tidak disimpan di DB)
+  tokenHash        String    @unique
+  /// pending | accepted | expired | revoked
+  status           String    @default("pending")
+  /// pending | sent | failed (mendukung EF-02: gagal terkirim + kirim ulang)
+  deliveryStatus   String    @default("pending")
+  deliveryError    String?
+  expiresAt        DateTime
+  lastSentAt       DateTime?
+  acceptedAt       DateTime?
+  acceptedByUserId String?
+  revokedAt        DateTime?
+  revokedByUserId  String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  company    Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  invitedBy  User?   @relation("CompanyAdminInvitedBy", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  acceptedBy User?   @relation("CompanyAdminAcceptedBy", fields: [acceptedByUserId], references: [id], onDelete: SetNull)
+  revokedBy  User?   @relation("CompanyAdminInvitationRevokedBy", fields: [revokedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status])
+  @@index([companyId, inviteeEmail, status])
+  @@index([expiresAt])
+  @@map("company_admin_invitations")
+}
+
+/// Pencatatan aktivitas audit bersama (fondasi PB-25; dipakai PB-12 tanpa membuat log duplikat).
+model AuditLog {
+  id           String   @id @default(uuid())
+  actorUserId  String?
+  companyId    String?
+  /// Contoh: company.profile.updated | company.admin.invited | company.admin.assigned | company.admin.revoked
+  action       String
+  /// Contoh: company_profile | company_admin | company_admin_invitation
+  entityType   String
+  entityId     String
+  /// Ringkasan perubahan dalam JSON tanpa menyimpan rahasia/token mentah
+  metadataJson String?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  actor   User?    @relation("AuditLogActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
 }

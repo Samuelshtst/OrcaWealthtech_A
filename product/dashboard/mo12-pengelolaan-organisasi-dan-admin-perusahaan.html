@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-12: Pengelolaan Organisasi dan Admin Perusahaan — Orca Wealthtech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="font-sans bg-[#F8FAFC] text-[#334155] antialiased">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 44 46"><path fill="currentColor" d="M4 27C7 15 17 8 27 11c2-3 5-5 9-5-1 4-2 6-4 8 3 2 5 5 6 9-4-3-8-3-11-1-5 3-11 3-16 1-3-1-5-2-7 0z"/><circle cx="27" cy="16" r="1.4" fill="#48CFCB"/><path d="M3 34q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#1A5F7A" stroke-width="2.5" stroke-linecap="round"/><path d="M3 39q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/><path d="M3 44q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<aside class="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col justify-between bg-[#0B192C] p-6 text-white">
+  <div>
+    <div id="logoL"></div>
+    <nav class="mt-8 grid gap-2" aria-label="Navigasi utama">
+      <a href="#" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-transparent px-4 text-sm font-semibold text-[#CBD5E1] hover:bg-white/10 focus-visible:outline-none focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+      <a href="#" aria-current="page" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-[#48CFCB] bg-white/10 px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="building-2" class="w-5 h-5"></i>Organisasi</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-transparent px-4 text-sm font-semibold text-[#CBD5E1] hover:bg-white/10 focus-visible:outline-none focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="user" class="w-5 h-5"></i>Profil Saya</a>
+    </nav>
+  </div>
+  <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-full bg-[#1A5F7A] grid place-items-center text-sm font-semibold">SW</span><span class="leading-tight"><b class="block text-sm">Sarah Wijaya</b><span class="text-xs text-[#CBD5E1]">Admin Perusahaan</span></span></div>
+</aside>
+
+<header class="lg:hidden sticky top-0 z-30 bg-white border-b border-[#E2E8F0] px-4 min-h-[64px] flex items-center justify-between"><div id="logoM"></div><span class="w-10 h-10 rounded-full bg-[#1A5F7A] text-white grid place-items-center text-sm font-semibold">SW</span></header>
+
+<main class="lg:ml-60 pb-28 lg:pb-8"><div id="app" class="max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8"></div></main>
+
+<nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] px-4 py-2 grid grid-cols-3 gap-2" aria-label="Navigasi bawah">
+  <a href="#" class="min-h-[48px] flex flex-col items-center justify-center text-xs font-semibold text-[#64748B] rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+  <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center text-xs font-semibold text-[#0B192C] rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="building-2" class="w-5 h-5"></i>Organisasi</a>
+  <a href="#" class="min-h-[48px] flex flex-col items-center justify-center text-xs font-semibold text-[#64748B] rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="user" class="w-5 h-5"></i>Profil</a>
+</nav>
+
+<div class="fixed bottom-24 lg:bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="swp" class="hidden w-64 max-h-[60vh] overflow-y-auto rounded-2xl bg-white border border-[#CBD5E1] shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)] p-2"></div>
+  <button id="swb" type="button" class="min-h-[48px] px-4 rounded-xl bg-[#0B192C] text-white text-sm font-semibold flex items-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="sliders-horizontal" class="w-5 h-5"></i>State</button>
+</div>
+
+<script>
+const ORG={nama:'PT Contoh Sejahtera',nib:'1234567890123',alamat:'Jl. Jend. Sudirman No. 10, Jakarta',email:'hr@contoh.co.id',telp:'0211234567'};
+const ME={n:'Sarah Wijaya (Anda)',e:'sarah@contoh.co.id',st:'aktif'},RINA={n:'Rina Pratama',e:'rina@contoh.co.id'};
+const REQ='Kolom ini wajib diisi.',EM='Format belum sesuai. Contoh email: nama@perusahaan.co.id.',TM='Format nomor telepon belum sesuai. Contoh: 0211234567';
+const OKB={t:'success',m:'Profil organisasi berhasil diperbarui.'},INVB={t:'success',m:'Undangan admin berhasil dibuat. Undangan memiliki masa berlaku.'};
+const STATES={
+  default:{label:'Default',view:'main'},
+  focus:{label:'Focus/Active',view:'main',focus:1},
+  loadmuat:{label:'Loading Muat Data',load:1},
+  loadsimpan:{label:'Loading Simpan',view:'edit',busy:'save'},
+  loadkirim:{label:'Loading Kirim Undangan',view:'invite',busy:'send',iv:{inama:'Rina Pratama',iemail:'rina@contoh.co.id'}},
+  empty:{label:'Empty (Belum Ada Admin Lain)',view:'main',alone:1},
+  locked:{label:'Terkunci [Lock]',view:'edit',lockhl:1},
+  sukses:{label:'Sukses Ubah Profil',view:'main',banner:OKB},
+  af06:{label:'AF-06 Undangan Dibuat',view:'main',admins:[ME,{...RINA,st:'menunggu'}],banner:INVB},
+  af01:{label:'AF-01 Sesi Berakhir',session:1},
+  af02:{label:'AF-02 Bukan Admin Aktif',noadmin:1},
+  af03:{label:'AF-03 Tanpa Kewenangan',forbid:1},
+  af04:{label:'AF-04 Data Tidak Valid',view:'edit',d:{alamat:'',email:'hr@contoh',telp:'021'},err:{alamat:REQ,email:EM,telp:TM}},
+  af05:{label:'AF-05 Field Terlarang',view:'edit',banner:{t:'error',m:'Perubahan pada data ini tidak diizinkan. Data organisasi tidak berubah.'}},
+  ef01:{label:'EF-01 Gangguan Layanan',view:'edit',retry:1,banner:{t:'error',m:'Proses belum berhasil karena gangguan layanan. Perubahan Anda belum tersimpan. Silakan coba lagi.'}},
+  ef02:{label:'EF-02 Pengiriman Gagal',view:'main',admins:[ME,{...RINA,st:'gagal'}],banner:{t:'warning',m:'Undangan sudah dibuat, tetapi pengiriman belum berhasil. Kami belum dapat memastikan undangan diterima calon admin.'}},
+  ef03:{label:'EF-03 Undangan Kedaluwarsa',expired:1}
+};
+const F={
+  alamat:{s:'d',l:'Alamat Badan Usaha',ph:'Alamat lengkap perusahaan',ic:'map-pin'},
+  email:{s:'d',l:'Email Kontak',ph:'nama@perusahaan.co.id',ic:'mail',im:'email',re:/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,em:EM},
+  telp:{s:'d',l:'Nomor Telepon',ph:'Contoh: 0211234567',ic:'phone',im:'tel',re:/^(\+62|0)[0-9]{8,13}$/,em:TM},
+  inama:{s:'iv',l:'Nama Calon Admin',ph:'Nama lengkap',ic:'user'},
+  iemail:{s:'iv',l:'Email Calon Admin',ph:'nama@perusahaan.co.id',ic:'mail',im:'email',re:/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,em:EM}
+};
+const BAN={error:['alert-circle','#EF4444','bg-[#FEF2F2] border-[#EF4444]'],success:['check-circle-2','#10B981','bg-[#ECFDF5] border-[#10B981]'],info:['info','#0284C7','bg-[#F0F9FF] border-[#0284C7]'],warning:['alert-triangle','#F59E0B','bg-[#FFFBEB] border-[#F59E0B]']};
+const FOC='!border-[#48CFCB] ring-4 ring-[#48CFCB]/25';
+const BASE='min-h-[48px] rounded-xl font-semibold inline-flex items-center justify-center gap-2 border-[1.5px] px-6 transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 focus-visible:border-[#48CFCB]';
+const PB=BASE+' w-full sm:w-auto bg-[#0B192C] border-[#0B192C] text-white hover:bg-[#162B47] disabled:bg-[#CBD5E1] disabled:border-[#CBD5E1] disabled:text-[#64748B] disabled:cursor-not-allowed';
+const SB=BASE+' w-full sm:w-auto bg-white border-[#CBD5E1] text-[#0B192C] hover:border-[#0B192C] disabled:text-[#64748B] disabled:cursor-not-allowed';
+const H1='font-head font-bold text-[24px] leading-8 lg:text-[28px] lg:leading-9 tracking-[-0.015em] text-[#0F172A]';
+const H3='font-head font-semibold text-[18px] leading-6 text-[#0F172A]';
+const CARD='rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)] p-6';
+let S,K='default',T;
+const fresh=k=>{const o=STATES[k];return{...o,d:{...ORG,...(o.d||{})},iv:{inama:'',iemail:'',...(o.iv||{})},err:{...(o.err||{})},admins:o.admins||(o.alone||!o.view?[ME]:[ME,{...RINA,st:'menunggu'}])}};
+S=fresh('default');
+
+const logo=r=>`<div class="flex items-center gap-3"><svg viewBox="0 0 44 46" class="w-11 h-11 ${r?'text-white':'text-[#0B192C]'}" aria-hidden="true"><use href="#orca"/></svg><div class="leading-none"><b class="block font-head font-extrabold text-[26px] ${r?'text-white':'text-[#0B192C]'}">orca</b><span class="block text-[9px] tracking-[.3em] font-semibold ${r?'text-[#CBD5E1]':'text-[#334155]'}">WEALTHTECH</span></div>${r?'<span class="ml-1 rounded-full bg-[#48CFCB] text-[#0B192C] text-xs font-semibold px-3 py-1">B2B2C</span>':''}</div>`;
+document.getElementById('logoL').innerHTML=logo(1);
+document.getElementById('logoM').innerHTML=logo(0);
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pill=(ic,c,bg,t)=>`<span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-[#334155] ${bg}"><i data-lucide="${ic}" class="w-4 h-4" style="color:${c}"></i>${t}</span>`;
+const PILL={aktif:pill('check-circle-2','#10B981','bg-[#ECFDF5]','Aktif'),menunggu:pill('clock','#F59E0B','bg-[#FFFBEB]','Menunggu'),gagal:pill('alert-circle','#EF4444','bg-[#FEF2F2]','Gagal Terkirim')};
+const lock=`<i data-lucide="lock" class="w-4 h-4 shrink-0 text-[#64748B]" aria-label="Data ini tidak dapat diubah" title="Data ini tidak dapat diubah"></i>`;
+const errP=m=>`<p class="mt-1 flex items-start gap-1 text-xs leading-4 text-[#EF4444]" role="alert"><i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>${m}</p>`;
+const sk=h=>`<div class="${h} rounded-2xl bg-[#E2E8F0] animate-pulse"></div>`;
+
+function banner(){
+  if(!S.banner)return'';
+  const[i,c,cl]=BAN[S.banner.t];
+  return `<div class="mt-4 flex items-start gap-3 rounded-xl border p-4 text-sm text-[#334155] ${cl}" role="${S.banner.t==='error'?'alert':'status'}"><i data-lucide="${i}" class="w-5 h-5 shrink-0" style="color:${c}"></i><div class="flex-1"><p>${S.banner.m}</p>${S.retry?`<button id="retry" type="button" class="${SB} mt-3">Coba Lagi</button>`:''}</div></div>`;
+}
+const item=(l,v,lk)=>`<div><dt class="text-xs text-[#64748B]">${l}</dt><dd class="mt-1 flex items-center gap-2 text-base text-[#0F172A]">${esc(v)}${lk?lock:''}</dd></div>`;
+function mainView(){
+  const rows=S.admins.map((a,i)=>`<li class="flex flex-wrap items-center justify-between gap-3 py-3 ${i?'border-t border-[#E2E8F0]':''}"><div class="min-w-0"><p class="text-base text-[#0F172A]">${esc(a.n)}</p><p class="text-sm text-[#64748B] break-all">${esc(a.e)}</p></div><div class="flex items-center gap-2">${PILL[a.st]}${a.st==='gagal'?`<button id="resend" type="button" class="${SB} !px-4 w-auto">Kirim Ulang</button>`:''}</div></li>`).join('');
+  return `<h1 class="${H1}">Pengaturan Organisasi</h1><p class="mt-1 text-sm">Kelola profil organisasi dan admin perusahaan Anda.</p>${banner()}
+  <section class="${CARD} mt-6"><h2 class="${H3}">Profil Organisasi</h2><dl class="mt-4 grid gap-4 sm:grid-cols-2">${item('Nama Legal Perusahaan',ORG.nama,1)}${item('Nomor Registrasi',ORG.nib,1)}${item('Alamat Badan Usaha',S.d.alamat)}${item('Email Kontak',S.d.email)}${item('Nomor Telepon',S.d.telp)}</dl><button id="edit" type="button" class="${PB} mt-6 ${S.focus?FOC:''}"><i data-lucide="pencil" class="w-5 h-5"></i>Ubah Profil</button></section>
+  <section class="${CARD} mt-4"><h2 class="${H3}">Admin Perusahaan</h2><ul class="mt-2">${rows}</ul>${S.alone?`<div class="mt-2 rounded-xl border border-dashed border-[#CBD5E1] p-4 text-center"><i data-lucide="users" class="w-6 h-6 mx-auto text-[#1A5F7A]"></i><p class="mt-2 text-sm">Belum ada admin lain. Undang admin untuk membantu mengelola program.</p></div>`:''}<button id="invite" type="button" class="${SB} mt-4"><i data-lucide="user-plus" class="w-5 h-5"></i>Undang Admin</button></section>`;
+}
+function fld(k,off){
+  const f=F[k],e=S.err[k],v=S[f.s][k]||'';
+  return `<div class="mt-4"><label for="f-${k}" class="block text-sm font-semibold text-[#0F172A]">${f.l} <span class="text-[#EF4444]">*</span></label><div class="mt-2 flex items-center min-h-[48px] rounded-lg border-[1.5px] px-4 ${off?'bg-[#F1F5F9]':'bg-white'} ${e?'border-[#EF4444]':'border-[#CBD5E1]'} focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25"><i data-lucide="${f.ic}" class="w-5 h-5 shrink-0 mr-2 text-[#64748B]"></i><input id="f-${k}" data-k="${k}" type="text" inputmode="${f.im||'text'}" value="${esc(v)}" placeholder="${f.ph}" autocomplete="off" aria-invalid="${!!e}" ${off?'disabled':''} class="flex-1 min-w-0 min-h-[48px] bg-transparent outline-none text-base text-[#0F172A] placeholder:text-[#64748B]"></div>${e?errP(e):''}</div>`;
+}
+const lockedF=(l,v)=>`<div class="mt-4"><label class="block text-sm font-semibold text-[#0F172A]">${l}</label><div class="mt-2 flex items-center justify-between gap-2 min-h-[48px] rounded-lg border-[1.5px] border-[#CBD5E1] bg-[#F1F5F9] px-4 text-base text-[#64748B] ${S.lockhl?FOC:''}" tabindex="0" role="textbox" aria-readonly="true"><span>${v}</span>${lock}</div><p class="mt-1 text-xs leading-4 text-[#64748B]">Data ini tidak dapat diubah.</p></div>`;
+function editView(){
+  const off=!!S.busy;
+  return `<h1 class="${H1}">Ubah Profil Organisasi</h1><p class="mt-1 text-sm">Ubah data yang diizinkan, lalu simpan.</p>${banner()}
+  <form class="${CARD} mt-6" novalidate onsubmit="return false">${fld('alamat',off)}${fld('email',off)}${fld('telp',off)}${lockedF('Nama Legal Perusahaan',ORG.nama)}${lockedF('Nomor Registrasi',ORG.nib)}
+  <div class="mt-6 flex flex-col-reverse sm:flex-row gap-3 sm:justify-end"><button id="cancel" type="button" ${off?'disabled':''} class="${SB}">Batal</button><button id="save" type="button" ${off?'disabled':''} class="${PB}">${off?'<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>Menyimpan...':'Simpan Perubahan'}</button></div></form>`;
+}
+function inviteView(){
+  const off=!!S.busy;
+  return `<h1 class="${H1}">Undang Admin Perusahaan</h1><p class="mt-1 text-sm">Calon admin akan menerima undangan yang memiliki masa berlaku.</p>${banner()}
+  <form class="${CARD} mt-6" novalidate onsubmit="return false">${fld('inama',off)}${fld('iemail',off)}
+  <p class="mt-4 flex items-start gap-2 rounded-lg bg-[#F0F9FF] p-3 text-xs leading-4 text-[#0284C7]"><i data-lucide="clock" class="w-4 h-4 shrink-0"></i>Undangan memiliki masa berlaku dan dapat kedaluwarsa.</p>
+  <div class="mt-6 flex flex-col-reverse sm:flex-row gap-3 sm:justify-end"><button id="cancel" type="button" ${off?'disabled':''} class="${SB}">Batal</button><button id="send" type="button" ${off?'disabled':''} class="${PB}">${off?'<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>Mengirim Undangan...':'Kirim Undangan'}</button></div></form>`;
+}
+const loadHtml=()=>`<h1 class="${H1}">Pengaturan Organisasi</h1><p class="mt-3 flex items-center gap-2 text-sm text-[#64748B]"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>Memuat data organisasi...</p><div class="mt-6 grid gap-4" aria-busy="true">${sk('h-64')+sk('h-40')}</div>`;
+const msgView=(ic,c,bg,bd,title,msg,id,btn)=>`<div class="${CARD} text-center max-w-[560px] mx-auto mt-6"><span class="w-12 h-12 mx-auto rounded-full grid place-items-center ${bg}"><i data-lucide="${ic}" class="w-6 h-6" style="color:${c}"></i></span><h2 class="${H3} mt-3">${title}</h2><p class="mt-3 rounded-xl border ${bd} ${bg} p-4 text-sm leading-5 text-left" role="alert">${msg}</p>${S.toast?`<p class="mt-3 text-sm text-[#0284C7]" role="status">${S.toast}</p>`:''}<button id="${id}" type="button" class="${PB} mt-6">${btn}</button></div>`;
+const ER=['alert-circle','#EF4444','bg-[#FEF2F2]','border-[#EF4444]'],WR=['alert-triangle','#F59E0B','bg-[#FFFBEB]','border-[#F59E0B]'];
+
+const app=document.getElementById('app');
+function render(){
+  const a=document.activeElement,id=a?.id,pos=a?.selectionStart;
+  app.innerHTML=S.load?loadHtml()
+   :S.session?msgView(...WR,'Sesi Berakhir','Sesi Anda telah berakhir. Silakan masuk kembali.','login','Masuk')
+   :S.noadmin?msgView('lock',...ER.slice(1),'Akses Ditolak','Pengaturan organisasi hanya dapat dibuka oleh admin perusahaan yang aktif.','profil','Lihat Profil Saya')
+   :S.forbid?msgView('lock',...ER.slice(1),'Akses Ditolak','Anda tidak memiliki kewenangan atas organisasi ini. Anda hanya dapat mengelola organisasi Anda sendiri.','home','Kembali ke Organisasi Saya')
+   :S.expired?msgView(...ER,'Undangan Kedaluwarsa','Undangan ini sudah kedaluwarsa. Minta admin perusahaan Anda membuat undangan baru.','home','Kembali')
+   :S.view==='edit'?editView():S.view==='invite'?inviteView():mainView();
+  lucide.createIcons();
+  if(id&&id.startsWith('f-')){const f=document.getElementById(id);if(f){f.focus();try{if(pos!=null)f.setSelectionRange(pos,pos)}catch(_){}}}
+  document.querySelectorAll('#swp button').forEach(x=>x.className=swc(x.dataset.k===K));
+}
+const swc=a=>`min-h-[48px] w-full text-left px-3 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 ${a?'bg-[#0B192C] text-white':'text-[#334155] hover:bg-[#F1F5F9]'}`;
+function setState(k){clearTimeout(T);K=k;S=fresh(k);render();window.scrollTo({top:0})}
+
+function validate(keys){
+  const e={};
+  keys.forEach(k=>{const f=F[k],x=(S[f.s][k]||'').trim();if(!x)e[k]=REQ;else if(f.re&&!f.re.test(x))e[k]=f.em});
+  return e;
+}
+function fail(e,keys){S={...S,err:e,banner:null,retry:0};render();const k=keys.find(k=>e[k]);document.getElementById('f-'+k).focus()}
+function save(){
+  const keys=['alamat','email','telp'],e=validate(keys);
+  if(Object.keys(e).length)return fail(e,keys);
+  S={...S,busy:'save',err:{},banner:null,retry:0};render();
+  clearTimeout(T);T=setTimeout(()=>{
+    if(/gagal/i.test(S.d.alamat)){S={...S,busy:0,retry:1,banner:STATES.ef01.banner};render();return}
+    S={...S,busy:0,view:'main',banner:OKB,base:{...S.d}};render();window.scrollTo({top:0});
+  },900);
+}
+function send(){
+  const keys=['inama','iemail'],e=validate(keys);
+  if(Object.keys(e).length)return fail(e,keys);
+  S={...S,busy:'send',err:{},banner:null};render();
+  clearTimeout(T);T=setTimeout(()=>{
+    const bad=/^gagal@/i.test(S.iv.iemail.trim()),adm=[...S.admins.filter(x=>x.e!==S.iv.iemail.trim()),{n:S.iv.inama.trim(),e:S.iv.iemail.trim(),st:bad?'gagal':'menunggu'}];
+    S={...S,busy:0,view:'main',alone:0,admins:adm,iv:{inama:'',iemail:''},banner:bad?STATES.ef02.banner:INVB};render();window.scrollTo({top:0});
+  },900);
+}
+
+app.addEventListener('input',e=>{
+  const k=e.target.dataset.k;if(!k)return;
+  S[F[k].s][k]=e.target.value;
+  if(S.err[k]){const x={...S.err};delete x[k];S={...S,err:x};render()}
+});
+app.addEventListener('click',e=>{
+  const t=e.target.closest('#edit,#invite,#cancel,#save,#send,#retry,#resend,#login,#profil,#home');if(!t)return;
+  switch(t.id){
+    case 'edit':S={...S,view:'edit',banner:null,err:{},focus:0};render();document.getElementById('f-alamat').focus();break;
+    case 'invite':S={...S,view:'invite',banner:null,err:{},focus:0};render();document.getElementById('f-inama').focus();break;
+    case 'cancel':S={...S,view:'main',banner:null,err:{},retry:0,d:{...(S.base||ORG)}};render();break;
+    case 'save':save();break;
+    case 'send':send();break;
+    case 'retry':S.view==='invite'?send():save();break;
+    case 'resend':S={...S,banner:{t:'info',m:'Mengirim ulang undangan...'}};render();clearTimeout(T);T=setTimeout(()=>{S={...S,admins:S.admins.map(a=>a.st==='gagal'?{...a,st:'menunggu'}:a),banner:INVB};render()},900);break;
+    case 'login':S={...S,toast:'Mengarahkan Anda ke halaman Masuk...'};render();break;
+    case 'profil':S={...S,toast:'Membuka Profil Saya...'};render();break;
+    case 'home':setState('default');break;
+  }
+});
+
+const swp=document.getElementById('swp');
+swp.innerHTML=Object.entries(STATES).map(([k,v])=>`<button type="button" data-k="${k}">${v.label}</button>`).join('');
+swp.addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k)setState(k)});
+document.getElementById('swb').addEventListener('click',()=>swp.classList.toggle('hidden'));
+if(innerWidth>=1024)swp.classList.remove('hidden');
+render();
+</script>
+</body>
+</html>

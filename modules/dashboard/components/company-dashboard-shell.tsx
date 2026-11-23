@@ -1,0 +1,188 @@
+'use client';
+
+import * as React from 'react';
+import Link from 'next/link';
+import { Building2, LayoutDashboard, LogOut, User } from 'lucide-react';
+import { LogoutConfirmModal } from '@/modules/auth/components/logout-button';
+import { UserProfileMenu } from '@/modules/auth/components/user-profile-menu';
+import { LOGOUT_COPY } from '@/modules/auth/constants/login';
+import { ACCOUNT_TYPE_DISPLAY_LABELS } from '@/modules/auth/constants/profile';
+import type { AuthSessionUser } from '@/modules/auth/types/login';
+import { OrcaLogo } from '@/shared/components/brand/orca-logo';
+import { cn } from '@/shared/lib/utils';
+import {
+  COMPANY_DASHBOARD_PATH,
+  COMPANY_PROFILE_PATH,
+} from '../constants/company-dashboard';
+import { getUserInitials } from '../constants/employee-dashboard';
+import { ORGANIZATION_SETTINGS_PATH } from '../constants/organization-management';
+
+export type CompanyShellActiveNav = 'dashboard' | 'organization';
+
+interface CompanyDashboardShellProps {
+  user: Pick<AuthSessionUser, 'fullName' | 'email' | 'accountType'>;
+  activeNav?: CompanyShellActiveNav;
+  children: React.ReactNode;
+}
+
+/**
+ * Tata letak Pola B untuk area Perusahaan (PB-11 Dashboard Perusahaan & PB-12 Pengaturan Organisasi):
+ * - Desktop (>=1024px): fixed left sidebar 240px (#0B192C) + konten utama maks 1000px
+ * - Mobile (<1024px): sticky top header 64px + fixed bottom navigation bar 48px (3 menu sesuai wf12 & mo12)
+ */
+export function CompanyDashboardShell({
+  user,
+  activeNav = 'dashboard',
+  children,
+}: CompanyDashboardShellProps) {
+  const [isLogoutOpen, setIsLogoutOpen] = React.useState(false);
+
+  const initials = getUserInitials(user.fullName);
+  const roleLabel = ACCOUNT_TYPE_DISPLAY_LABELS[user.accountType];
+
+  const navLinkClass = (isActive: boolean) =>
+    cn(
+      'flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25',
+      isActive
+        ? 'border-orca-accent bg-white/10 text-white'
+        : 'border-transparent text-orca-border hover:bg-white/10 hover:text-white focus-visible:border-orca-accent'
+    );
+
+  const bottomLinkClass = (isActive: boolean) =>
+    cn(
+      'flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25',
+      isActive
+        ? 'bg-orca-surface-muted/70 text-orca-primary'
+        : 'text-orca-ink-muted hover:text-orca-primary'
+    );
+
+  return (
+    <div className="min-h-screen bg-orca-surface-canvas text-orca-ink-body">
+      {/* Sidebar Desktop (240px, #0B192C) */}
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col justify-between bg-orca-primary p-6 text-white lg:flex">
+        <div>
+          <OrcaLogo variant="dark" href={COMPANY_DASHBOARD_PATH} showBadge />
+          <nav className="mt-8 grid gap-2" aria-label="Navigasi utama">
+            <Link
+              href={COMPANY_DASHBOARD_PATH}
+              aria-current={activeNav === 'dashboard' ? 'page' : undefined}
+              className={navLinkClass(activeNav === 'dashboard')}
+            >
+              <LayoutDashboard
+                className={cn(
+                  'h-5 w-5 shrink-0',
+                  activeNav === 'dashboard' && 'text-orca-accent'
+                )}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Dashboard</span>
+            </Link>
+            <Link
+              href={ORGANIZATION_SETTINGS_PATH}
+              aria-current={activeNav === 'organization' ? 'page' : undefined}
+              className={navLinkClass(activeNav === 'organization')}
+            >
+              <Building2
+                className={cn(
+                  'h-5 w-5 shrink-0',
+                  activeNav === 'organization' && 'text-orca-accent'
+                )}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Organisasi</span>
+            </Link>
+            <Link href={COMPANY_PROFILE_PATH} className={navLinkClass(false)}>
+              <User className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Profil Saya</span>
+            </Link>
+          </nav>
+        </div>
+
+        <div className="space-y-3 border-t border-white/10 pt-4">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-orca-secondary text-sm font-semibold text-white"
+            >
+              {initials}
+            </span>
+            <span className="min-w-0 leading-tight">
+              <b className="block truncate text-sm font-semibold text-white">{user.fullName}</b>
+              <span className="block truncate text-xs text-orca-border">{roleLabel}</span>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsLogoutOpen(true)}
+            className="flex min-h-[48px] w-full items-center gap-2.5 rounded-orca-btn px-3 text-left text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+          >
+            <LogOut
+              className="h-5 w-5 shrink-0 text-orca-status-error"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            <span>{LOGOUT_COPY.triggerLabel}</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Header Mobile (<1024px) */}
+      <header className="sticky top-0 z-30 flex min-h-[64px] items-center justify-between border-b border-orca-border-subtle bg-white px-4 lg:hidden">
+        <OrcaLogo href={COMPANY_DASHBOARD_PATH} showBadge={false} />
+        <UserProfileMenu user={user} />
+      </header>
+
+      {/* Konten Utama */}
+      <main className="pb-28 lg:ml-60 lg:pb-8">
+        <div className="mx-auto max-w-[1000px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {children}
+        </div>
+      </main>
+
+      {/* Navigasi Bawah Mobile (<1024px) */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 gap-2 border-t border-orca-border-subtle bg-white px-4 py-2 lg:hidden"
+        aria-label="Navigasi bawah"
+      >
+        <Link
+          href={COMPANY_DASHBOARD_PATH}
+          aria-current={activeNav === 'dashboard' ? 'page' : undefined}
+          className={bottomLinkClass(activeNav === 'dashboard')}
+        >
+          <LayoutDashboard
+            className={cn(
+              'h-5 w-5',
+              activeNav === 'dashboard' && 'text-orca-secondary'
+            )}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          <span className="mt-0.5">Dashboard</span>
+        </Link>
+        <Link
+          href={ORGANIZATION_SETTINGS_PATH}
+          aria-current={activeNav === 'organization' ? 'page' : undefined}
+          className={bottomLinkClass(activeNav === 'organization')}
+        >
+          <Building2
+            className={cn(
+              'h-5 w-5',
+              activeNav === 'organization' && 'text-orca-secondary'
+            )}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          <span className="mt-0.5">Organisasi</span>
+        </Link>
+        <Link href={COMPANY_PROFILE_PATH} className={bottomLinkClass(false)}>
+          <User className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          <span className="mt-0.5">Profil</span>
+        </Link>
+      </nav>
+
+      <LogoutConfirmModal isOpen={isLogoutOpen} onClose={() => setIsLogoutOpen(false)} />
+    </div>
+  );
+}

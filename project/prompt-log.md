@@ -4,6 +4,193 @@ Format pencatatan sesi untuk menjamin transparansi perubahan arsitektur, basis k
 
 ---
 
+## Sesi 10B (Tahap 10B): 2026-11-23 — Antarmuka Pengelolaan Organisasi & Manajemen Admin Perusahaan (PB-12)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, logika server action organisasi yang sudah dibuat di modules/dashboard/, serta @product/dashboard/wf12-pengelolaan-organisasi-admin-perusahaan.md dan @product/dashboard/mo12-pengelolaan-organisasi-dan-admin-perusahaan.html.
+>
+> Bangun antarmuka pengelolaan profil organisasi dan manajemen admin perusahaan di modules/dashboard/, hubungkan ke rute di app/ dan server action yang sudah tersedia, uji skenario tambah/hapus admin, lalu catat ke project/prompt-log.md
+
+### 2. Perubahan yang Dilakukan
+
+**1. Sinkronisasi Navigasi Pola B (`modules/dashboard/` & `modules/auth/`)**
+- `modules/dashboard/components/company-dashboard-shell.tsx`: Menambahkan prop `activeNav?: 'dashboard' | 'organization'` dan tautan menu `Organisasi` (`/organisasi`, ikon `Building2` stroke 2px, `min-h-[48px]`) pada sidebar desktop `240px` (`#0B192C`) serta bottom navigation mobile 3-kolom (`Dashboard`, `Organisasi`, `Profil`) sesuai `wf12` & `mo12`.
+- `modules/auth/components/profile-shell.tsx`: Menambahkan tautan `Organisasi` (`/organisasi`) khusus untuk peran `company_admin` agar navigasi lintas halaman (`Dashboard` ↔ `Organisasi` ↔ `Profil Saya`) konsisten.
+
+**2. Komponen & View PB-12 (`modules/dashboard/`)**
+- `types/organization-management.ts` & `server/organization-management-service.ts`: Menambahkan tipe `OrganizationSettingsInitialState`, `InvitationInspectResult`, serta fungsi server `inspectCompanyAdminInvitationByToken()` untuk pemeriksaan token & kedaluwarsa undangan (EF-03) pada SSR tanpa mengonsumsi token.
+- `components/organization-profile-card.tsx`: Kartu `Profil Organisasi` (mode lihat) dengan 2 field terkunci berikon `Lock` (`Nama Legal Perusahaan`, `Nomor Registrasi`), 3 field editable (`Alamat Badan Usaha`, `Email Kontak`, `Nomor Telepon`), serta tombol `Ubah Profil` (`min-h-[48px]`).
+- `components/organization-profile-edit-form.tsx`: Formulir `Ubah Profil Organisasi` dengan validasi inline (`AF-04`), area sentuh minimum `48px`, fokus ring `#48CFCB`, 2 field terkunci `aria-readonly="true"`, serta tombol `Batal` & `Simpan Perubahan` (`Menyimpan...`).
+- `components/organization-admin-list-card.tsx`: Kartu `Admin Perusahaan` menampilkan daftar admin aktif (penanda `(Anda)`, peran, pil `Aktif`, tombol `Cabut Akses` `min-h-[48px]` jika diizinkan oleh *last-active-admin guard* & hirarki `primary_admin`), daftar undangan admin (`Menunggu`, `Gagal Terkirim` + `Kirim Ulang` EF-02, `Kedaluwarsa` + `Kirim Ulang` EF-03, `Batalkan`), empty state dashed bila belum ada admin lain, tombol `Undang Admin`, serta riwayat akses yang dicabut (`Dicabut`).
+- `components/organization-invite-admin-form.tsx`: Formulir `Undang Admin Perusahaan` (`Nama Calon Admin *`, `Email Calon Admin *`, pemilih peran khusus `Admin Utama`, callout masa berlaku `Clock`, tombol `Batal` & `Kirim Undangan` / `Mengirim Undangan...`).
+- `components/organization-revoke-admin-modal.tsx`: Dialog modal konfirmasi destruktif `OrganizationRevokeAdminModal` (pencabutan kewenangan admin dengan alasan opsional) dan `OrganizationRevokeInvitationModal` (pembatalan undangan admin) berbasis `@/shared/components/ui/modal`.
+- `components/organization-status-screen.tsx`: `OrganizationLoadingSkeleton` (`Memuat data organisasi...`) dan layar status penuh untuk AF-01 (`Sesi Berakhir`), AF-02 (`Akses Ditolak` non-admin), AF-03 (`Akses Ditolak` lintas organisasi), EF-03 (`Undangan Kedaluwarsa`), undangan tidak tersedia, dan EF-01 (`Coba Lagi`).
+- `views/organization-settings-view.tsx`, `views/organization-invitation-accept-view.tsx`, `views/organization-settings-loading.tsx`, dan `index.ts`: Orkestrator client state PB-12 yang terhubung ke seluruh Server Actions (`loadOrganizationSettingsAction`, `updateOrganizationProfileAction`, `inviteCompanyAdminAction`, `resendCompanyAdminInvitationAction`, `revokeCompanyAdminInvitationAction`, `acceptCompanyAdminInvitationAction`, `revokeCompanyAdminAction`), pemilih organisasi bila admin memiliki >1 organisasi, banner status (`success`/`error`/`warning`/`info` + tombol `Coba Lagi`), dan barrel export client-safe.
+
+**3. Thin Routes (`app/organisasi/`)**
+- `app/organisasi/page.tsx`: Rute tipis utama PB-12 dengan validasi sesi JWT (`getCurrentSession()`), pembatasan khusus peran `company_admin` (AF-02), pemeriksaan query `?companyId`/`?orgId` (AF-03), dan delegasi penuh ke `<OrganizationSettingsView />`.
+- `app/organisasi/[companyId]/page.tsx`: Rute tipis pelindung akses lintas organisasi berbasis path (AF-03) tanpa pernah membocorkan data organisasi lain.
+- `app/organisasi/undangan/[token]/page.tsx`: Rute tipis penerimaan undangan admin berbatas masa berlaku (EF-03) yang mendelegasikan tampilan ke `<OrganizationInvitationAcceptView />`.
+
+### 3. Status Verifikasi
+- `npm run type-check`: ✅ Lolos (`tsc --noEmit` exit code 0).
+- `npm run build`: ✅ Lolos (Next.js 14.2.24 berhasil mengompilasi seluruh 19 rute termasuk `/organisasi`, `/organisasi/[companyId]`, dan `/organisasi/undangan/[token]` sebagai dynamic route).
+- Uji HTTP End-to-End Skenario Tambah & Cabut Admin (`run-pb12-e2e.mjs` / `verify-pb12-e2e.mjs` terhadap `next start`): ✅ Seluruh 7 skenario lolos (`ALL_PB12_UI_ADD_REVOKE_ADMIN_E2E_TESTS_PASSED`):
+  - **AF-01**: Tanpa sesi → HTTP `307` redirect ke `/login?reason=auth_required`.
+  - **AF-02**: Pengguna non-admin (`employee`) → HTTP `200 OK` layar `Akses Ditolak` tanpa membocorkan data organisasi.
+  - **AC-1 & Empty State**: Admin utama membuka `/organisasi` → menampilkan profil organisasinya saja, empty state belum ada admin lain, tanpa tombol `Cabut Akses` karena hanya 1 admin aktif, tanpa kebocoran organisasi lain.
+  - **AF-03**: Akses lintas organisasi via `?companyId=<OrgB>` & `/organisasi/<OrgB>` → layar `Akses Ditolak` lintas organisasi tanpa kebocoran data target.
+  - **Tambah Admin (AC-3, EF-02, EF-03, & Penerimaan Undangan)**: Undangan kedaluwarsa di `/organisasi/undangan/<token>` menampilkan layar `Undangan Kedaluwarsa`; undangan gagal kirim menampilkan badge `Gagal Terkirim` + tombol `Kirim Ulang`; undangan valid menampilkan tombol `Terima Undangan Admin`, dan setelah diterima, Admin 2 aktif (`2 admin aktif`) dan langsung dapat mengakses `/organisasi` serta `/dashboard/perusahaan` milik Organisasi A.
+  - **Hapus / Cabut Admin (`revokeCompanyAdmin`)**: Setelah Admin 1 mencabut akses Admin 2, Admin 2 langsung ditolak (`Akses Ditolak`) di `/organisasi` maupun `/dashboard/perusahaan`, sementara `/organisasi` Admin 1 kembali ke `1 admin aktif` (tombol `Cabut Akses` tersembunyi oleh *last-active-admin guard*) dan menampilkan Admin 2 di `Riwayat Akses Dicabut` (`Dicabut`).
+  - Seluruh data uji dibersihkan otomatis dari SQLite.
+
+---
+
+## Sesi 10A (Tahap 10A): 2026-11-23 — Skema Database, Validasi Zod, dan Server Actions Pengelolaan Organisasi & Admin Perusahaan (PB-12)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, serta spesifikasi bisnis dan alur di @product/dashboard/us12-pengelolaan-organisasi-admin-perusahaan.md dan @product/dashboard/uf12-pengelolaan-organisasi-admin-perusahaan.md.
+>
+> Tugas:
+> Rancang pembaruan relasi tabel di db/schema.prisma untuk pengelolaan profil organisasi dan penetapan/pencabutan admin perusahaan yang berwenang (pastikan tidak merusak tabel eksisting) beserta perintah migrasi Prisma-nya.
+>
+> Rancang daftar server action dan validasi Zod di modules/dashboard/.
+>
+> Tampilkan rencana perubahan skema Prisma dan daftar file terlebih dahulu. Jangan baca file .html dulu agar konteks hemat.
+>
+> *(Dilanjutkan persetujuan eksekusi: "Go ahead")*
+
+### 2. Perubahan yang Dilakukan
+
+**1. Database Layer & Audit Bersama (`db/schema.prisma`, `shared/lib/audit-log.ts`)**
+- Menambahkan 3 model baru tanpa mengubah kolom SQL pada tabel eksisting (`users`, `companies`, `company_profiles`, `company_invitations`, dll. tetap backward-compatible penuh):
+  - `CompanyAdmin` (`company_admins`): relasi many-to-many ternormalisasi kewenangan admin perusahaan (`companyId`, `userId`, `adminRole` [`primary_admin | admin`], `status` [`active | revoked`], `assignedByUserId`, `assignedAt`, `revokedByUserId`, `revokedAt`, `revokeReason`, unique `[companyId, userId]`, indeks `[companyId, status]` & `[userId, status]`).
+  - `CompanyAdminInvitation` (`company_admin_invitations`): undangan personal berbatas masa berlaku untuk calon admin (`companyId`, `invitedByUserId`, `inviteeName`, `inviteeEmail`, `adminRole`, `tokenHash` SHA-256 unik, `status` [`pending | accepted | expired | revoked`], `deliveryStatus` [`pending | sent | failed`], `deliveryError`, `expiresAt`, `lastSentAt`, `acceptedAt`, `acceptedByUserId`, `revokedAt`, `revokedByUserId`).
+  - `AuditLog` (`audit_logs`): fondasi tabel pencatatan aktivitas audit bersama lintas fitur (PB-25) yang digunakan PB-12 tanpa membuat log audit duplikat.
+- Menambahkan relasi balik virtual di model `User` dan `Company`.
+- Menjalankan migrasi `npx prisma migrate dev --name add-organization-admin-management` → menerapkan `db/migrations/20261123075130_add_organization_admin_management/migration.sql` dan meng-generate Prisma Client v6.19.3.
+- Membuat `shared/lib/audit-log.ts`: helper `recordAuditEvent()` dengan sanitasi metadata sensitif dan dukungan eksekusi atomik dalam Prisma TransactionClient (`tx`).
+
+**2. Modul Pengelolaan Organisasi & Admin Perusahaan PB-12 (`modules/dashboard/`)**
+- `types/organization-management.ts`: Definisi tipe domain `CompanyAdminRole`, `CompanyAdminStatus`, `CompanyAdminInvitationStatus`, `CompanyAdminDeliveryStatus`, `OrganizationProfileData`, `OrganizationAdminItem`, `OrganizationAdminInvitationItem`, `OrganizationSettingsData`, dan 8 kontrak hasil Server Action.
+- `constants/organization-management.ts`: Konstanta rute (`/organisasi`, `/organisasi/undangan`), masa berlaku undangan 7 hari (`ADMIN_INVITATION_TTL_MS`), daftar field editable vs terkunci (`FORBIDDEN_ORGANIZATION_PROFILE_FIELDS`), regex email & nomor telepon kantor/seluler Indonesia + normalisasi E.164 (`normalizeOrganizationPhone` & `formatOrganizationPhoneForDisplay`), kode aksi audit (`AUDIT_ACTIONS`), serta seluruh microcopy Bahasa Indonesia baku selaras `wf12`.
+- `schemas/organization-management-schema.ts`: 8 skema Zod (`organizationQuerySchema`, `updateOrganizationProfileSchema` dengan `.strict()`, `inviteCompanyAdminSchema`, `resendAdminInvitationSchema`, `revokeAdminInvitationSchema`, `acceptAdminInvitationSchema`, `assignCompanyAdminSchema`, `revokeCompanyAdminSchema`), detektor field terlarang `detectForbiddenOrganizationFields()` (AF-05), dan pemeta field errors.
+- `server/company-admin-auth.ts` & sinkronisasi `server/company-dashboard-service.ts`: Menyatukan sumber otorisasi admin-organisasi PB-11 dan PB-12 pada `company_admins` (dengan blokir tegas saat status `revoked` dan kompatibilitas mundur + backfill idempotent `ensureExplicitCompanyAdminRecord()` untuk pendaftar awal PB-07).
+- `server/organization-invitation-delivery.ts`: Adapter pengiriman undangan admin terisolasi untuk penanganan jujur status `sent`/`failed` (EF-02).
+- `server/organization-management-service.ts`: Implementasi layanan `server-only` untuk 8 operasi bisnis PB-12 (load sesuai kewenangan AC-1/AF-01..AF-03, update profil atomik + audit AC-2/AF-04/AF-05/EF-01, undang & kirim ulang admin bertoken SHA-256 AC-3/AF-06/EF-02, pembatalan & penerimaan undangan bervalidasi kedaluwarsa EF-03, serta penetapan & pencabutan admin perusahaan dengan *last-active-admin guard* dan hirarki `primary_admin`).
+- `actions/organization-management-action.ts`: 8 Server Actions Next.js terproteksi `getCurrentSession()`, ekstraksi IP/User-Agent, validasi Zod, dan `revalidatePath('/organisasi')` + `revalidatePath('/dashboard/perusahaan')`.
+- `index.ts`: Menambahkan barrel export client-safe untuk tipe, konstanta, dan skema PB-12.
+
+### 3. Status Verifikasi
+- `npx prisma migrate dev --name add-organization-admin-management`: ✅ Sukses (migrasi `20261123075130_add_organization_admin_management` diterapkan, Prisma Client v6.19.3 ter-generate).
+- `npx prisma migrate status`: ✅ Lolos (`7 migrations found`, `Database schema is up to date!`).
+- `npm run type-check`: ✅ Lolos (`tsc --noEmit` exit code 0).
+- `npm run build`: ✅ Lolos (Next.js 14.2.24 berhasil mengompilasi seluruh 16 rute tanpa galat).
+- Uji integrasi skema & relasi database (`verify-pb12-schema.mjs`): ✅ Lolos (`ALL_PB12_SCHEMA_AND_DB_RELATION_TESTS_PASSED`) — memverifikasi pembuatan `CompanyAdmin`, constraint unik `[companyId, userId]`, transaksi atomik pembaruan `CompanyProfile` + `Company.companyEmail` + `AuditLog`, siklus `CompanyAdminInvitation` (`failed` EF-02 → rotasi token `sent` → `accepted`), pencabutan admin (`revoked` + `AuditLog`), serta pembersihan data uji otomatis.
+
+---
+
+## Sesi 9B (Tahap 9B): 2026-11-23 — Implementasi Dashboard Perusahaan (PB-11)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, struktur kode di modules/dashboard/ sebagai referensi pola, serta dokumen dashboard perusahaan di @product/dashboard/ (us11-dashboard-perusahaan.md, uf11-dashboard-perusahaan.md, wf11-dashboard-perusahaan.md, mo11-dashboard-perusahaan.html).
+>
+> Bangun halaman dan komponen dashboard perusahaan di modules/dashboard/, hubungkan rutenya secara tipis di app/ dengan validasi sesi JWT khusus role perusahaan, lalu catat aktivitas tahap 9A dan 9B ke project/prompt-log.md
+
+### 2. Perubahan yang Dilakukan
+
+**1. Database Layer (Tanpa Migrasi Baru)**
+- Sesuai `us11` dan `uf11`, Dashboard Perusahaan tidak membuat tabel baru ataupun menduplikasi data keanggotaan/transaksi. Otorisasi admin organisasi serta agregasi partisipasi karyawan dibaca langsung dari tabel eksisting di `db/schema.prisma` (`users`, `companies`, `company_profiles`, `company_registration_requests`, `employee_profiles`, dan `employee_registration_details`).
+
+**2. Modul Dashboard Perusahaan PB-11 (`modules/dashboard/`)**
+- `types/company-dashboard.ts`: Definisi tipe domain `CompanyVerificationStatus`, `CompanyDivisionStatus`, `CompanyOrganizationSummary`, `CompanyParticipationMetrics`, `CompanyDivisionParticipationItem`, `CompanyDivisionSummary`, `CompanyDashboardData`, `LoadCompanyDashboardResult`, `CompanyDashboardInitialState`, dan `ReloadCompanyDivisionsResult`.
+- `constants/company-dashboard.ts`: Konstanta rute resmi (`/dashboard/perusahaan`, `/profil`), ambang minimum privasi kelompok kecil (`DEFAULT_MIN_DIVISION_PRIVACY_THRESHOLD = 5` & `resolvePrivacyThreshold`), label gabungan `Lainnya*`, daftar kueri terlarang untuk proteksi data individu (EF-02), pemetaan badge status program (`Aktif`, `Belum Tersedia`, `Ditangguhkan`), serta seluruh microcopy Bahasa Indonesia baku sesuai `wf11` & `mo11`.
+- `schemas/company-dashboard-schema.ts`: Skema Zod (`companyDashboardQuerySchema`, `companyIndividualAccessProbeSchema`) dan helper `hasForbiddenIndividualDataRequest()` untuk mendeteksi upaya permintaan saldo/portofolio/data individu karyawan.
+- `server/company-dashboard-service.ts`: Layanan data fetcher `server-only` (`getCompanyDashboardBySession`, `reloadCompanyDivisionsBySession`, `aggregateCompanyDivisionsWithPrivacy`, `fetchCompanyDivisionParticipation`):
+  - Membaca identitas admin eksklusif dari sesi JWT terautentikasi (`sessionUser.id`) dan memvalidasi peran `company_admin`, status akun aktif, serta verifikasi organisasi dari DB (AF-02).
+  - Menolak akses lintas organisasi secara independen dari parameter browser (EF-03 / AC-1).
+  - Menghitung metrik agregat (`Peserta Aktif` & `Menunggu Verifikasi`) dengan deduplikasi per `userId` di sisi server tanpa pernah mengembalikan identitas, saldo, atau portofolio individu karyawan (AC-2 / AC-4 / EF-02), serta menangani keadaan kosong secara jujur (AF-04).
+  - Menerapkan perlindungan kelompok kecil per divisi (`AC-3` / `AF-03`): menggabungkan divisi di bawah ambang privasi ke `Lainnya*` atau menyembunyikan rincian jika total kelompok kecil masih di bawah ambang agar tidak dapat diidentifikasi.
+  - Mengisolasi kegagalan pemuatan divisi agar kartu `Status Program` dan metrik agregat tetap tersedia (EF-01).
+- `actions/company-dashboard-action.ts`: Server Actions Next.js (`reloadCompanyDashboardAction`, `reloadCompanyDivisionsAction`, `rejectIndividualInvestmentAccessAction`) dengan verifikasi sesi `getCurrentSession()` dan validasi ulang Zod.
+- `components/company-dashboard-shell.tsx`: Tata letak Pola B responsif (sidebar desktop `240px` `#0B192C` + navigasi aktif berbatas `#48CFCB` + `LogoutConfirmModal`; header mobile `64px` dengan `UserProfileMenu` + bottom nav `48px`; konten utama maks `1000px`).
+- `components/company-program-status-card.tsx`: Kartu `Status Program` (nama perusahaan, pil status program, waktu pembaruan WIB via `formatWibDateTime()`, tombol `Muat Ulang` `min-h-[48px]`).
+- `components/company-metrics-grid.tsx`: Grid kartu metrik `Peserta Aktif` dan `Menunggu Verifikasi` (`.tabular-nums`, `font-heading`) serta tampilan empty state AF-04 (`Data program belum tersedia`).
+- `components/company-division-card.tsx`: Kartu `Partisipasi per Divisi` dengan bar proporsional, ikon `Lock` untuk kelompok gabungan `Lainnya*` (AF-03), tampilan privasi tersembunyi penuh (`suppressed_all`), dan alert kegagalan parsial + tombol `Muat Ulang` lokal (EF-01).
+- `components/company-dashboard-status-screen.tsx`: `CompanyDashboardLoadingSkeleton` (`Memuat dashboard perusahaan...`) dan layar status penuh AF-01 (`Sesi Berakhir`), AF-02 (`Akses Ditolak` tidak terverifikasi/tidak berwenang), EF-03 (`Akses Ditolak` lintas organisasi), dan gangguan layanan.
+- `views/company-dashboard-view.tsx`, `views/company-dashboard-loading.tsx`, dan `index.ts`: Orkestrator client view PB-11 (termasuk banner info AF-03, banner error EF-02, catatan privasi `ShieldCheck`) dan barrel export client-safe.
+
+**3. Thin Routes & Sinkronisasi Rute (`app/` & `modules/auth/`)**
+- `app/dashboard/perusahaan/page.tsx`: Rute tipis utama PB-11 dengan pengecekan sesi JWT (`getCurrentSession()`), pembatasan khusus peran `company_admin`, penolakan query lintas organisasi (`?companyId`/`?orgId`) dan data individu (`?view=portfolio|balance`, `?employeeId`/`?userId`), serta delegasi penuh ke `<CompanyDashboardView />`.
+- `app/dashboard/perusahaan/[companyId]/page.tsx`: Rute tipis pelindung akses lintas organisasi berbasis path (EF-03) — mengarahkan `companyId` milik kewenangan sendiri ke `/dashboard/perusahaan` dan menolak organisasi lain tanpa membaca/membocorkan data target.
+- `modules/auth/constants/login.ts`: Menyelaraskan `DASHBOARD_ROUTES.company_admin` ke `/dashboard/perusahaan` dengan dukungan slug `perusahaan` dan `company`.
+- `app/dashboard/[role]/page.tsx`: Menambahkan redirect kompatibilitas mundur dari `/dashboard/company` ke `/dashboard/perusahaan`.
+
+### 3. Status Verifikasi
+- `npm run type-check`: ✅ Lolos (`tsc --noEmit` exit code 0).
+- `npm run build`: ✅ Lolos (Next.js 14.2.24 mengompilasi 16 rute termasuk `/dashboard/perusahaan` dan `/dashboard/perusahaan/[companyId]` sebagai dynamic route).
+- Uji HTTP & Sesi JWT End-to-End (`verify-dashboard-perusahaan.mjs` terhadap `next start`): ✅ Seluruh 9 skenario lolos (`ALL_PB11_DASHBOARD_PERUSAHAAN_TESTS_PASSED`):
+  - AF-01: Tanpa sesi, token JWT palsu, dan sesi yang dicabut (`revokedAt`) → HTTP `307` redirect ke `/login?reason=auth_required`.
+  - Kompatibilitas: `/dashboard/company` → HTTP `307` redirect ke `/dashboard/perusahaan`.
+  - AC-1, AC-2, AC-3, AF-03: Admin perusahaan terverifikasi → HTTP `200 OK`, menampilkan nama organisasinya saja, metrik agregat `Peserta Aktif` & `Menunggu Verifikasi`, divisi besar (`Operasional`), penggabungan kelompok kecil `< 5` ke `Lainnya*` + banner privasi, catatan privasi bawah, tanpa membocorkan nama divisi kecil, nama karyawan, maupun nama perusahaan lain.
+  - AF-04: Perusahaan tanpa data partisipasi → HTTP `200 OK` menampilkan empty state jujur `Data program belum tersedia`.
+  - AF-02: Admin perusahaan dengan organisasi berstatus `pending_verification` serta pengguna non-perusahaan (`employee` & `individual`) → HTTP `200 OK` layar `Akses Ditolak` tanpa membocorkan data organisasi.
+  - EF-03: Percobaan akses lintas organisasi via `?companyId=<org-lain>` dan `/dashboard/perusahaan/<org-lain>` → layar `Akses Ditolak` lintas organisasi tanpa kebocoran data; `/dashboard/perusahaan/<org-sendiri>` diarahkan `307` ke `/dashboard/perusahaan`.
+  - EF-02 / AC-4: Permintaan `?view=portfolio&employeeId=<id>` → ditolak dengan banner error `Informasi saldo dan portofolio karyawan tidak dapat diakses dari dashboard perusahaan.` tanpa membocorkan data karyawan.
+  - Seluruh data uji dibersihkan otomatis dari database SQLite.
+
+---
+
+## Sesi 9A (Tahap 9A): 2026-11-23 — Implementasi Dashboard Karyawan (PB-10)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan dokumen dashboard karyawan di @product/dashboard/ (us10-dashboard-karyawan.md, uf10-dashboard-karyawan.md, wf10-dashboard-karyawan.md, mo10-dashboard-karyawan.html).
+>
+> Tugas:
+> Bangun komponen UI dan data fetcher dashboard karyawan di modules/dashboard/ sesuai wireframe dan mockup.
+> Buat rute tipis di app/dashboard/karyawan/page.tsx (atau rute yang ditentukan di uf10) dengan pengecekan sesi JWT agar hanya user ber-role karyawan yang dapat mengaksesnya.
+> Tampilkan rencana struktur file dan rute terlebih dahulu sebelum menulis kode
+
+### 2. Perubahan yang Dilakukan
+
+**1. Database Layer (Tanpa Migrasi Baru)**
+- Sesuai `us10` dan `uf10`, PB-10 tidak membuat master keanggotaan/perusahaan maupun ledger kontribusi baru; seluruh status keanggotaan & program dibaca dari tabel `users`, `employee_profiles`, `employee_registration_details`, dan `companies` yang sudah ada di `db/schema.prisma`.
+
+**2. Modul Dashboard Karyawan PB-10 (`modules/dashboard/`)**
+- `types/employee-dashboard.ts`: Definisi tipe domain `EmployeeMembershipStatus`, `CompanyProgramStatus`, `ContributionSummaryStatus`, `EmployeeMembershipSummary`, `EmployeeContributionSummary`, `DashboardShortcutItem`, `EmployeeDashboardData`, `EmployeeDashboardInitialState`, serta kontrak hasil data fetcher & server action.
+- `constants/employee-dashboard.ts`: Konstanta rute (`/dashboard/karyawan`, `/daftar/karyawan`, `/profil`), 3 pintasan resmi (`Profil Saya`, `Riwayat Transaksi`, `Portofolio`), seluruh microcopy Bahasa Indonesia baku sesuai `wf10` & `mo10`, pemetaan lencana status, serta utilitas deterministik `formatWibDateTime()`, `extractFirstName()`, dan `getUserInitials()`.
+- `schemas/employee-dashboard-schema.ts`: Skema validasi Zod `employeeShortcutCheckSchema` untuk verifikasi input pengecekan hak akses pintasan di server.
+- `server/contribution-source.ts`: Adapter read-only `server-only` untuk sumber ringkasan kontribusi resmi (`fetchOfficialContributionSummary`, `normalizeContributionSnapshot`, `createEmptyContributionSummary`, `createUnavailableContributionSummary`) yang terisolasi guna mendukung empty state jujur (AF-02), penanda data belum diperbarui >24 jam (AF-03), dan kegagalan parsial tanpa menjatuhkan bagian lain (AF-04).
+- `server/employee-dashboard-service.ts`: Layanan data fetcher `server-only` (`getEmployeeDashboardBySession`, `reloadEmployeeContributionBySession`, `verifyEmployeeShortcutAccess`) yang membaca identitas eksklusif dari sesi JWT terautentikasi (`sessionUser.id`), memvalidasi peran `employee` sebelum query (EF-02), menolak akses data karyawan lain (EF-03 / AC-4), memetakan status keanggotaan & program (AC-1 / AF-01), mengisolasi kegagalan sumber kontribusi (AF-04), serta menangani gangguan database secara aman (EF-04).
+- `actions/employee-dashboard-action.ts`: Server Actions Next.js (`reloadEmployeeDashboardAction`, `reloadContributionSummaryAction`, `checkEmployeeShortcutAccessAction`) dengan verifikasi sesi `getCurrentSession()` dan validasi ulang Zod.
+- `components/employee-dashboard-shell.tsx`: Tata letak Pola B responsif (sidebar desktop `240px` `#0B192C` + navigasi aktif berbatas `#48CFCB` + `LogoutConfirmModal`; header mobile `64px` dengan `UserProfileMenu` + bottom nav `48px`).
+- `components/membership-status-card.tsx`: Kartu `Status Keanggotaan` dengan lencana semantik (`Aktif` / `Menunggu Verifikasi` / `Belum Tersedia` / `Ditolak`) dan callout AF-01 + tombol `Selesaikan Penghubungan` menuju `/daftar/karyawan`.
+- `components/contribution-summary-card.tsx`: Kartu `Ringkasan Kontribusi` menggunakan `formatRupiah()` + `.tabular-nums`, waktu pembaruan WIB + pil `Belum diperbarui` (AF-03), empty state dashed + tombol `Lihat Langkah Awal` (AF-02), serta error parsial + tombol `Muat Ulang` dengan skeleton lokal (AF-04).
+- `components/dashboard-shortcuts.tsx`: Grid 3 kartu pintasan (`min-h-[48px]`, focus/active border `#48CFCB`) dengan pengecekan hak akses sisi server.
+- `components/dashboard-banner.tsx` & `components/dashboard-status-screen.tsx`: Banner status (AF-03, pintasan ditolak, langkah awal), `DashboardLoadingSkeleton`, dan layar penuh EF-01 (`Sesi Berakhir`), EF-02 (`Halaman Khusus Karyawan`), EF-03 (`Akses Ditolak`), dan EF-04 (`Dashboard Tidak Dapat Dimuat` + `Coba Lagi`).
+- `views/employee-dashboard-view.tsx`, `views/employee-dashboard-loading.tsx`, dan `index.ts`: Orkestrator client view PB-10 dan barrel export client-safe.
+
+**3. Thin Routes & Sinkronisasi Rute (`app/` & `modules/auth/`)**
+- `app/dashboard/karyawan/page.tsx`: Rute tipis utama PB-10 dengan pengecekan sesi JWT (`getCurrentSession()`), pembatasan eksklusif peran `employee` (EF-02), penolakan query lintas akun `?userId` / `?employeeId` (EF-03), dan delegasi penuh ke `<EmployeeDashboardView />`.
+- `app/dashboard/karyawan/[userId]/page.tsx`: Rute tipis pelindung akses berbasis path (EF-03) — mengarahkan ID sendiri ke `/dashboard/karyawan` dan menolak ID pengguna lain tanpa membaca data target.
+- `modules/auth/constants/login.ts`: Menyelaraskan `DASHBOARD_ROUTES.employee` ke `/dashboard/karyawan` agar login (PB-02) dan navigasi profil (PB-09) menuju rute resmi `wf10`.
+- `app/dashboard/[role]/page.tsx`: Menambahkan redirect kompatibilitas mundur dari `/dashboard/employee` ke `/dashboard/karyawan`.
+
+### 3. Status Verifikasi
+- `npm run type-check`: ✅ Lolos (`tsc --noEmit` exit code 0).
+- `npm run build`: ✅ Lolos (Next.js 14.2.24 mengompilasi 14 rute termasuk `/dashboard/karyawan` dan `/dashboard/karyawan/[userId]` sebagai dynamic route).
+- Uji HTTP & Sesi JWT End-to-End (`verify-dashboard-karyawan.mjs` terhadap `next start`): ✅ Seluruh 9 skenario lolos (`ALL_PB10_DASHBOARD_KARYAWAN_TESTS_PASSED`):
+  - EF-01: Tanpa sesi & token JWT palsu → HTTP `307` redirect ke `/login?reason=auth_required`.
+  - EF-01: Setelah sesi dicabut (`revokedAt`) → HTTP `307` redirect ke `/login?reason=auth_required`.
+  - Kompatibilitas: `/dashboard/employee` → HTTP `307` redirect ke `/dashboard/karyawan`.
+  - AC-1 & AC-2: Karyawan aktif terhubung perusahaan → HTTP `200 OK`, menampilkan sapaan nama depan, nama perusahaan, `Status Keanggotaan`, `Ringkasan Kontribusi` empty state (`Belum ada kontribusi investasi`), dan 3 pintasan tanpa kebocoran data karyawan lain.
+  - AF-01: Karyawan belum terhubung → HTTP `200 OK`, menampilkan `Menunggu Verifikasi`, `Belum Tersedia`, tombol `Selesaikan Penghubungan` ke `/daftar/karyawan`, tanpa kartu `Ringkasan Kontribusi` dan tanpa nama perusahaan lain.
+  - EF-02: Peran `company_admin` & `individual` → HTTP `200 OK` menampilkan layar `Halaman Khusus Karyawan` dengan tombol `Lanjutkan` ke `/dashboard/company` / `/dashboard/individual` tanpa membocorkan data karyawan.
+  - EF-03 / AC-4: Akses lintas akun via `?userId=<id-lain>` & `/dashboard/karyawan/<id-lain>` → layar `Akses Ditolak` tanpa kebocoran data; `/dashboard/karyawan/<id-sendiri>` diarahkan `307` ke `/dashboard/karyawan`.
+  - Seluruh data uji dibersihkan otomatis dari database SQLite.
+
+---
+
 ## Sesi 8: 2026-11-23 — Implementasi Profil dan Pengaturan Akun (PB-09)
 
 ### 1. Perintah Pengguna

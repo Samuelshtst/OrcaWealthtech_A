@@ -8,19 +8,19 @@ import type {
 export const REGISTER_PATH = '/register';
 export const HELP_PATH = '/bantuan';
 
-/** Peta tujuan dashboard otoritatif berdasarkan accountType (PB-02). */
+/** Peta tujuan dashboard otoritatif berdasarkan accountType (PB-02, PB-10, & PB-11). */
 export const DASHBOARD_ROUTES: Record<
   AccountType,
-  { slug: 'employee' | 'company' | 'individual'; path: string; label: string }
+  { slug: 'karyawan' | 'perusahaan' | 'individual'; path: string; label: string }
 > = {
   employee: {
-    slug: 'employee',
-    path: '/dashboard/employee',
+    slug: 'karyawan',
+    path: '/dashboard/karyawan',
     label: 'Dashboard Karyawan',
   },
   company_admin: {
-    slug: 'company',
-    path: '/dashboard/company',
+    slug: 'perusahaan',
+    path: '/dashboard/perusahaan',
     label: 'Dashboard Perusahaan',
   },
   individual: {
@@ -32,8 +32,10 @@ export const DASHBOARD_ROUTES: Record<
 
 export function getAccountTypeByDashboardSlug(slug: string): AccountType | null {
   switch (slug) {
+    case 'karyawan':
     case 'employee':
       return 'employee';
+    case 'perusahaan':
     case 'company':
       return 'company_admin';
     case 'individual':

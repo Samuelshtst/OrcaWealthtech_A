@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { DashboardPreviewView } from '@/modules/auth';
-import { getAccountTypeByDashboardSlug } from '@/modules/auth/constants/login';
+import {
+  DASHBOARD_ROUTES,
+  getAccountTypeByDashboardSlug,
+} from '@/modules/auth/constants/login';
 import { requireSession } from '@/modules/auth/server/session';
 
 export const metadata: Metadata = {
@@ -14,6 +17,14 @@ interface DashboardRouteProps {
 }
 
 export default async function RoleDashboardPage({ params }: DashboardRouteProps) {
+  // Kompatibilitas mundur: tautan lama diarahkan ke rute resmi PB-10 & PB-11.
+  if (params.role === 'employee') {
+    redirect(DASHBOARD_ROUTES.employee.path);
+  }
+  if (params.role === 'company') {
+    redirect(DASHBOARD_ROUTES.company_admin.path);
+  }
+
   const expectedRole = getAccountTypeByDashboardSlug(params.role);
   if (!expectedRole) {
     notFound();
