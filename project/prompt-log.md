@@ -4,6 +4,118 @@ Format pencatatan sesi untuk menjamin transparansi perubahan arsitektur, basis k
 
 ---
 
+## Sesi 12B (Tahap 12B): 2026-11-25 — Implementasi Perubahan, Penonaktifan, dan Pembatalan Instruksi Investasi Berkala (PB-18)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan implementasi PB17 di @modules/investment/.
+> Kemudian baca seluruh dokumen PB18 di @product/investment/:
+> us18-...md, uf18-...md, wf18-...md, dan mo18-...html.
+>
+> Tugas:
+> Kembangkan fitur PB18 di modules/investment/:
+> - Skema validasi Zod untuk pembaruan nominal/persentase/jadwal, alasan/konfirmasi penonaktifan sementara (pause), serta konfirmasi pembatalan permanen (cancel) sesuai spesifikasi uf18 dan wf18.
+> - Server Actions yang memvalidasi kepemilikan instruksi oleh user yang login, memperbarui status/nilai instruksi di database, dan mencatat setiap aksi (ubah, nonaktifkan, aktifkan kembali, batalkan) ke log riwayat perubahan lengkap dengan timestamp.
+> - Antarmuka pengelolaan, modal/dialog konfirmasi penonaktifan dan pembatalan, serta tampilan status terkini sesuai wf18 dan mo18 menggunakan komponen shared/.
+> - Hubungkan ke rute tipis di app/ (atau integrasikan ke halaman manajemen instruksi/dashboard karyawan sesuai rute di uf18) dengan proteksi sesi JWT.
+> - Jalankan npm run build di lokal untuk memastikan seluruh proyek dari PB01 hingga PB18 lolos kompilasi tanpa error, lalu catat ke project/prompt-log.md.
+> - Tampilkan rencana alur state transition dan daftar file terlebih dahulu sebelum menulis kode
+>
+> *(Dilanjutkan persetujuan eksekusi: "Sesuai!")*
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel atau migrasi Prisma baru karena model `InvestmentInstruction`, `InvestmentInstructionHistory`, dan `AuditLog` pada `db/schema.prisma` telah mendukung penuh seluruh kebutuhan PB-18 (siklus hidup `ACTIVE | PAUSED | CANCELED`, status pemrosesan terpisah, versi, snapshot sebelum & sesudah, `pausedAt`, `canceledAt`, `statusReason`, `reason`, `effectiveDate`, `cutoffDate`, `requestStatus`, dan `idempotencyKey`).
+
+**2. Modul Fitur Investasi PB-18 (`modules/investment/`)**
+- `types/orca-stream-manage.ts`: Tipe domain PB-18 (`PauseReasonCategory`, `CancelReasonCategory`, `OrcaStreamManageCutoffSchedule`, `OrcaStreamManageCapabilities`, `OrcaStreamInstructionHistoryDetail`, `OrcaStreamManageWorkspaceData`, `OrcaStreamManageInitialState`, kontrak payload & hasil 5 Server Actions).
+- `constants/orca-stream-manage.ts`: Konstanta rute `/orca-stream/instruksi/[id]`, daftar tanggal potongan `1..28`, opsi alasan penonaktifan sementara & pembatalan permanen, utilitas kalkulasi cut-off & periode efektif WIB `computeManageCutoffSchedule()` (mendukung AF-05 & EF-05), pemetaan label status permintaan, serta seluruh microcopy Bahasa Indonesia baku (sapaan "Anda") selaras `wf18` & `mo18`.
+- `schemas/orca-stream-manage-schema.ts`: Skema validasi Zod (`buildUpdateOrcaStreamInstructionSchema`, `updateOrcaStreamInstructionSchema`, `pauseOrcaStreamInstructionSchema`, `resumeOrcaStreamInstructionSchema`, `cancelOrcaStreamInstructionSchema`, `toOrcaStreamManageFieldErrors`) untuk batas nominal/persentase dinamis program, frekuensi, tanggal potongan `1..28`, alasan kondisional (`lainnya` wajib ≥ 5 karakter), konfirmasi eksplisit `confirmPause: true` & `confirmPermanentCancel: true`, `expectedVersion`, `expectedEffectiveDate`, dan `idempotencyKey`.
+- `server/orca-stream-manage-service.ts` & `actions/orca-stream-manage-action.ts`: Layanan `server-only` dan 5 Server Actions terproteksi sesi JWT (`loadOrcaStreamInstructionDetailAction`, `updateOrcaStreamInstructionAction`, `pauseOrcaStreamInstructionAction`, `resumeOrcaStreamInstructionAction`, `cancelOrcaStreamInstructionAction`) dengan:
+  - Validasi ketat kepemilikan instruksi (`instruction.userId === session.user.id`, AF-02 tanpa kebocoran data) dan peran khusus karyawan aktif (AF-01).
+  - Transisi status terkontrol: `ACTIVE → UPDATED` (tetap `ACTIVE`), `ACTIVE → PAUSED`, `PAUSED → RESUMED` (`ACTIVE`, validasi ulang PB-16 & produk), `ACTIVE | PAUSED → CANCELED` (status terminal AF-03), serta pemblokiran saat sedang diproses (`SUBMITTED_SANDBOX`).
+  - Deteksi konflik versi (`VERSION_CONFLICT`), pergeseran cut-off saat konfirmasi (`CUTOFF_CHANGED` / EF-05), deduplikasi `idempotencyKey` (EF-04), serta status pemrosesan jujur (`PENDING_PROCESSING` / `UNCONFIRMED_INTEGRATION`, tidak mengklaim sukses sebelum konfirmasi partner AC-5/EF-03).
+  - Transaksi atomik (`prisma.$transaction`) yang memperbarui `investment_instructions`, menambahkan baris immutabel pada `investment_instruction_histories` (`UPDATED | PAUSED | RESUMED | CANCELED`, snapshot sebelum & sesudah, `changeRequestRef` `ORH-YYYY-NNNNNN`, timestamp `createdAt`), dan mencatat `audit_logs`.
+- Komponen UI & Views berbasis `@/shared/components/ui` (`min-h-[48px]`, `.tabular-nums`, `lucide-react` stroke 2px):
+  - `components/orca-stream-manage-status-screen.tsx`: Skeleton (`Memuat instruksi Anda...`) dan layar penuh AF-01, AF-02 (`Akses Ditolak`), `not_found`, & gagal muat EF-01.
+  - `components/orca-stream-current-card.tsx`: Kartu **Instruksi Saat Ini** (status siklus hidup & pemrosesan terpisah, nominal/jadwal, tanggal efektif, versi, info cut-off, serta tombol aksi kontekstual).
+  - `components/orca-stream-edit-form.tsx`: Kartu **Ubah Instruksi** (toggle Nominal/Persentase, input validasi inline AF-04, select frekuensi & tanggal `1..28`, banner cut-off AF-05, kartu **Ringkasan Perubahan** nilai lama → baru AC-1, tombol Simpan & Batalkan).
+  - `components/orca-stream-manage-modals.tsx`: 5 dialog konfirmasi berbasis `shared/components/ui/Modal` (`PauseInstructionModal` dengan info dampak EF-06, `ResumeInstructionModal`, `CancelInstructionModal` permanen, `DiscardChangesModal` AF-06, dan `CutoffChangedModal` EF-05).
+  - `components/orca-stream-history-timeline.tsx`: Timeline kronologis **Riwayat Perubahan Instruksi** lengkap dengan versi, transisi status, status permintaan, referensi `ORH-...`, periode efektif, alasan, dan timestamp WIB.
+  - `views/orca-stream-manage-view.tsx`, `views/orca-stream-manage-loading.tsx`, dan pembaruan ekspor `modules/investment/index.ts`.
+
+**3. Rute Tipis & Integrasi Navigasi (`app/orca-stream/instruksi/[id]/`, `modules/investment/`)**
+- `app/orca-stream/instruksi/[id]/page.tsx` & `app/orca-stream/instruksi/[id]/loading.tsx`: Rute tipis PB-18 (`/orca-stream/instruksi/[id]`) berproteksi sesi JWT (`getCurrentSession()`, redirect `/login?reason=auth_required` jika tanpa sesi) yang mendelegasikan tampilan ke `<OrcaStreamManageView />`.
+- `modules/investment/components/orca-stream-instruction-list.tsx` & `modules/investment/components/orca-stream-result-card.tsx`: Menambahkan tombol tautan **Kelola Instruksi** / **Kelola Instruksi Ini** (`min-h-[48px]`) dari PB-17 langsung menuju `/orca-stream/instruksi/[id]`.
+
+### 3. Status Verifikasi
+- `npx tsc --noEmit`: ✅ Lolos (exit code 0, tanpa error TypeScript).
+- `npm run build`: ✅ Lolos (Next.js 14.2.24 mengompilasi seluruh 28 rute dari PB-01 hingga PB-18, termasuk `/orca-stream/instruksi/[id]` sebagai dynamic route, tanpa galat).
+- Uji Zod, State Transition, & Database PB-18 (`verify-pb18.mjs`): ✅ Lolos (`ALL_PB18_ZOD_STATE_TRANSITION_AND_DB_TESTS_PASSED`) — memverifikasi validasi batas Zod AF-04, konfirmasi wajib Pause/Cancel, kalkulasi cut-off sebelum/sesudah (AF-05), penolakan akses non-pemilik (AF-02), deteksi cut-off drift (EF-05), pembaruan `v1 → v2` & replay idempotensi (EF-04), transisi `ACTIVE → PAUSED (v3) → RESUMED (v4) → CANCELED (v5)`, penguncian update saat `PAUSED` & terminal `CANCELED` (AF-03), serta pencatatan lengkap 4 entri `InvestmentInstructionHistory` + 4 `AuditLog` dengan pembersihan data uji otomatis.
+
+---
+
+## Sesi 12A (Tahap 12A): 2026-11-25 — Implementasi Pengaturan Instruksi Investasi Berkala / Orca Stream (PB-17)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan kode PB16 yang sudah ada di @modules/investment/.
+> Kemudian baca seluruh dokumen PB17 di @product/investment/:
+> us17-...md, uf17-...md, wf17-...md, dan mo17-...html.
+>
+> Tugas:
+> - Periksa @db/schema.prisma: pastikan model instruksi investasi berkala (Orca Stream) sudah mendukung pilihan tipe kontribusi (NOMINAL atau PERSENTASE), nilai kontribusi, jadwal eksekusi berkala, status instruksi (ACTIVE, PAUSED, CANCELED), serta tabel/log riwayat perubahan instruksi (sekaligus siap untuk kebutuhan PB18 nanti). Jika ada kolom atau relasi yang perlu ditambahkan/disesuaikan, jalankan npx prisma migrate dev --name update-investment-instruction dan npx prisma generate.
+> - Implementasikan modul PB17 di modules/investment/:
+>   - Skema validasi Zod untuk nominal minimum/maksimum atau batas persentase gaji serta pilihan jadwal berkala sesuai aturan pada uf17/wf17.
+>   - Server Action untuk menyimpan dan menampilkan pengaturan instruksi berkala (wajib memvalidasi bahwa karyawan telah memberikan persetujuan eksplisit pada PB16).
+>   - Antarmuka pengaturan Orca Stream sesuai wf17 dan mo17 menggunakan komponen dari shared/.
+> - Hubungkan ke rute tipis di app/ dengan proteksi sesi JWT khusus karyawan peserta program, uji di lokal tanpa error TypeScript, lalu catat ringkasan sesi ke project/prompt-log.md.
+> - Tampilkan rencana perubahan skema (jika ada) dan struktur file terlebih dahulu sebelum menulis kode
+>
+> *(Dilanjutkan persetujuan eksekusi: "Lanjutkan!")*
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database & Migrasi Prisma (`db/schema.prisma`, `modules/investment/server/program-term-seed.ts`)**
+- Menambahkan 2 model baru terpusat pada `db/schema.prisma`:
+  - `InvestmentInstruction` (`investment_instructions`): menyimpan instruksi investasi berkala Orca Stream (`referenceCode` unik `ORS-YYYY-NNNNNN`, relasi ke `User`, `EmployeeProfile`, `Company`, `InvestmentProgramConsent`, `InvestmentProduct`, `InvestmentProgramTerm`, `contributionType` `NOMINAL | PERSENTASE`, `contributionAmountIdr`, `contributionPercentageBps`, `scheduleFrequency` `MONTHLY | BIWEEKLY`, `scheduleDayOfMonth`, `cutoffDate`, `effectiveDate`, `nextExecutionDate`, status siklus hidup `status` `ACTIVE | PAUSED | CANCELED`, status pemrosesan terpisah `processingStatus` `PENDING_PROCESSING | UNCONFIRMED_INTEGRATION | SUBMITTED_SANDBOX | CONFIRMED | FAILED`, `version`, `idempotencyKey` unik untuk EF-05, snapshot konfigurasi, serta kolom `pausedAt`, `canceledAt`, `statusReason` siap PB-18).
+  - `InvestmentInstructionHistory` (`investment_instruction_histories`): tabel log riwayat pembuatan & perubahan instruksi non-destruktif (`instructionId`, `actorUserId`, `companyId`, `changeRequestRef` unik `ORH-YYYY-NNNNNN`, `actionType` `CREATED | UPDATED | PAUSED | RESUMED | CANCELED`, `versionNumber`, `previousStatus`, `newStatus`, `requestStatus`, `previousSnapshotJson`, `newSnapshotJson`, `effectiveDate`, `cutoffDate`, `reason`, `idempotencyKey` unik).
+- Perluasan *backward-compatible* pada tabel eksisting:
+  - `InvestmentProgramTerm` (`investment_program_terms`): menambahkan kolom aturan kontribusi & payroll cut-off dengan `@default(...)` (`allowNominalContribution`, `allowPercentageContribution`, `minAmountIdr @default(100000)`, `maxAmountIdr @default(2000000)`, `minPercentageBps @default(100)`, `maxPercentageBps @default(1000)`, `payrollExecutionDay @default(25)`, `payrollCutoffLeadDays @default(5)`).
+  - `EmployeeProfile` (`employee_profiles`): menambahkan kolom opsional *nullable* `baseSalaryIdr Int?` & `salarySyncedAt DateTime?` untuk validasi ketersediaan & kemutakhiran data gaji pada metode `PERSENTASE` (EF-01, tanpa menebak gaji).
+  - Menambahkan relasi balik virtual Prisma pada `User`, `Company`, `InvestmentProduct`, dan `InvestmentProgramConsent`.
+- Menjalankan migrasi `npx prisma migrate dev --name update-investment-instruction` (`db/migrations/20261125095923_update_investment_instruction/migration.sql`) & `npx prisma generate`.
+- Memperbarui `modules/investment/server/program-term-seed.ts` agar seed ketentuan standar v1.2 turut menyertakan nilai batas kontribusi dan cut-off default PB-17.
+
+**2. Modul Fitur Investasi PB-17 (`modules/investment/`)**
+- `types/orca-stream.ts`: Tipe domain Orca Stream (`InstructionContributionType`, `InstructionScheduleFrequency`, `InstructionLifecycleStatus`, `InstructionProcessingStatus`, `InstructionHistoryActionType`, `OrcaStreamProgramRules`, `OrcaStreamSalaryStatus`, `OrcaStreamScheduleWindow`, `OrcaStreamConfigSnapshot`, `OrcaStreamInstructionRecord`, `OrcaStreamInstructionHistoryItem`, `OrcaStreamWorkspaceData`, `OrcaStreamInitialState`, serta kontrak hasil Server Actions).
+- `constants/orca-stream.ts`: Konstanta rute `/orca-stream`, batas default (`Rp 100.000`–`Rp 2.000.000` & `1%`–`10%`), pemetaan label/badge status, kode aksi audit (`ORCA_STREAM_AUDIT_ACTIONS`), utilitas deterministik WIB `computeOrcaStreamScheduleWindows()` untuk tanggal efektif & payroll cut-off, serta microcopy Bahasa Indonesia baku (sapaan "Anda") selaras `wf.17` & `mo.17`.
+- `schemas/orca-stream-schema.ts`: Skema validasi Zod dinamis (`buildCreateOrcaStreamInstructionSchema`, `createOrcaStreamInstructionSchema`, `toOrcaStreamFieldErrors`) untuk pilihan tipe kontribusi (`NOMINAL`/`PERSENTASE`), batas minimum/maksimum sesuai aturan program (AF-06/AF-07), pilihan jadwal berkala (`MONTHLY`/`BIWEEKLY`), produk RDPU, tanggal efektif, dan `idempotencyKey`.
+- `server/orca-stream-service.ts` & `actions/orca-stream-action.ts`: Layanan `server-only` dan 2 Server Actions berproteksi sesi JWT (`loadOrcaStreamWorkspaceAction`, `createOrcaStreamInstructionAction`) dengan validasi server:
+  - Peran khusus `employee` aktif & keanggotaan/program aktif (AF-01, AF-02; menolak `company_admin` & `individual`).
+  - Wajib memeriksa keberadaan dan keabsahan persetujuan eksplisit PB-16 aktif di server (AF-03/AF-04).
+  - Validasi ketersediaan produk RDPU (AF-05), metode diizinkan (AF-06), batas kontribusi & minimum produk (AF-07), data gaji resmi untuk `PERSENTASE` (EF-01), cut-off/tanggal efektif (AF-08), perubahan aturan program (EF-03), deduplikasi `idempotencyKey` (EF-05), serta status pemrosesan jujur sesuai kesiapan integrasi (EF-04).
+  - Penyimpanan atomik (`prisma.$transaction`) ke `investment_instructions`, `investment_instruction_histories` (`CREATED`), dan `audit_logs` (`investment.instruction.created`).
+- Komponen UI & Views berbasis `@/shared/components/ui` (`min-h-[48px]`, `.tabular-nums`, `lucide-react` stroke 2px):
+  - `components/orca-stream-status-screen.tsx`: Skeleton loading (`Memeriksa persetujuan dan aturan program Anda...`), banner status, dan layar penuh AF-01 / akses khusus karyawan / gagal muat.
+  - `components/orca-stream-form.tsx`: Tata letak 2 kolom desktop (`1fr_340px` sticky `Ringkasan Instruksi`) & alur tinjau 2 layar mobile, formulir 3 bagian (`1. Metode Kontribusi`, `2. Produk RDPU`, `3. Jadwal Kontribusi`), preset cepat, callout tanggal efektif & cut-off, serta modal AF-04, AF-09, dan EF-03.
+  - `components/orca-stream-result-card.tsx`: Layar hasil penyimpanan (`Instruksi Tersimpan` / `Instruksi Tersimpan, Belum Diproses` EF-04) dengan nomor referensi `ORS-...` dan badge status jujur.
+  - `components/orca-stream-instruction-list.tsx`: Daftar pengaturan instruksi berkala tersimpan beserta riwayat perubahan (`InvestmentInstructionHistory`) yang siap untuk PB-18.
+  - `views/orca-stream-view.tsx`, `views/orca-stream-loading.tsx`, dan ekspor barrel `modules/investment/index.ts`.
+
+**3. Rute Tipis & Sinkronisasi Navigasi (`app/orca-stream/`, `modules/investment/`, `modules/dashboard/`, `modules/auth/`)**
+- `app/orca-stream/page.tsx` & `app/orca-stream/loading.tsx`: Rute tipis `/orca-stream` terproteksi sesi JWT (`getCurrentSession()`, redirect `/login?reason=auth_required` jika tanpa sesi), mendukung query `?produk=<slug>`.
+- `modules/investment/components/investment-shell.tsx`, `modules/dashboard/components/employee-dashboard-shell.tsx`, `modules/auth/components/profile-shell.tsx`: Menambahkan tautan menu navigasi **Orca Stream** (`/orca-stream`, ikon `CalendarClock`) khusus peran `employee`.
+- `modules/investment/components/program-consent-active-card.tsx`: Menambahkan tombol CTA **Atur Instruksi Berkala di Orca Stream** untuk menghubungkan alur PB-16 aktif ke PB-17.
+
+### 3. Status Verifikasi
+- `npx prisma migrate dev --name update-investment-instruction` & `npx prisma generate`: ✅ Sukses (`20261125095923_update_investment_instruction` diterapkan, Prisma Client v6.19.3 ter-generate, `12 migrations found`, `Database schema is up to date!`).
+- `npm run db:seed:investment`: ✅ Sukses (`3 partner, 7 produk investasi, & ketentuan program v1.2 berhasil di-upsert`).
+- `npx tsc --noEmit`: ✅ Lolos (exit code 0, tanpa error TypeScript).
+- `npm run build`: ✅ Lolos (Next.js 14.2.24 mengompilasi seluruh 27 rute termasuk `/orca-stream` sebagai dynamic route tanpa galat).
+- Uji Zod, Service, & Database PB-17 (`verify-pb17.mjs`): ✅ Lolos (`ALL_PB17_ZOD_SERVICE_AND_DB_TESTS_PASSED`) — memverifikasi batas Zod AF-06/AF-07, kalkulasi cut-off sebelum/sesudah cut-off, penolakan admin (`ROLE_NOT_ALLOWED`), wajib persetujuan PB-16 (AF-03 & AF-04 saat dicabut), EF-01 data gaji belum tersedia, AF-08 tanggal lewat cut-off, penyimpanan atomik `NOMINAL` & `PERSENTASE` + riwayat `InvestmentInstructionHistory` + `AuditLog`, status jujur EF-04, serta deduplikasi idempotensi EF-05.
+
+---
+
 ## Sesi 11E (Tahap 11E): 2026-11-25 — Implementasi Persetujuan Eksplisit Program Investasi (PB-16)
 
 ### 1. Perintah Pengguna

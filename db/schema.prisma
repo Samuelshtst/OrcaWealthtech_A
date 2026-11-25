@@ -62,8 +62,10 @@ model User {
   revokedIntegrationAccesses      CompanyIntegrationAccess[]    @relation("CompanyIntegrationAccessRevokedBy")
   createdHrisIntegrations         HrisPayrollIntegration[]      @relation("HrisIntegrationCreatedBy")
   updatedHrisIntegrations         HrisPayrollIntegration[]      @relation("HrisIntegrationUpdatedBy")
-  triggeredHrisSyncRuns           HrisPayrollSyncRun[]          @relation("HrisSyncRunTriggeredBy")
+  triggeredHrisSyncRuns           HrisPayrollSyncRun[]           @relation("HrisSyncRunTriggeredBy")
   investmentProgramConsents       InvestmentProgramConsent[]
+  investmentInstructions          InvestmentInstruction[]
+  investmentInstructionHistories  InvestmentInstructionHistory[] @relation("InstructionHistoryActor")
 
   @@index([accountType])
   @@map("users")
@@ -188,8 +190,10 @@ model Company {
   integrationAccesses       CompanyIntegrationAccess[]
   hrisIntegrations          HrisPayrollIntegration[]
   hrisSyncRuns              HrisPayrollSyncRun[]
-  investmentProgramTerms    InvestmentProgramTerm[]
-  investmentProgramConsents InvestmentProgramConsent[]
+  investmentProgramTerms         InvestmentProgramTerm[]
+  investmentProgramConsents      InvestmentProgramConsent[]
+  investmentInstructions         InvestmentInstruction[]
+  investmentInstructionHistories InvestmentInstructionHistory[]
 
   @@index([registeredByUserId])
   @@index([registrationStatus])
@@ -244,6 +248,10 @@ model EmployeeProfile {
   /// pending_verification | active | rejected | inactive
   membershipStatus   String    @default("active")
   verifiedAt         DateTime?
+  /// Gaji pokok bulanan resmi (Rupiah penuh) dari HRIS/HR untuk validasi persentase PB-17 (nullable -> EF-01)
+  baseSalaryIdr      Int?
+  /// Waktu sinkronisasi terakhir data gaji resmi (untuk validasi kemutakhiran data gaji EF-01)
+  salarySyncedAt     DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -251,6 +259,7 @@ model EmployeeProfile {
   company                   Company                    @relation(fields: [companyId], references: [id], onDelete: Restrict)
   invitation                CompanyInvitation?         @relation(fields: [invitationId], references: [id], onDelete: SetNull)
   investmentProgramConsents InvestmentProgramConsent[]
+  investmentInstructions    InvestmentInstruction[]
 
   @@index([companyId])
   @@index([invitationId])
@@ -630,6 +639,7 @@ model InvestmentProduct {
   partner      InvestmentPartner          @relation(fields: [partnerId], references: [id], onDelete: Restrict)
   programTerms InvestmentProgramTerm[]
   consents     InvestmentProgramConsent[]
+  instructions InvestmentInstruction[]
 
   @@index([partnerId])
   @@index([category, isMvpEligible, status])
@@ -664,17 +674,30 @@ model InvestmentProgramTerm {
   /// Persentase kontribusi default dalam basis points (contoh: 500 = 5,00%)
   defaultPercentageBps    Int?
   /// monthly | biweekly
-  defaultFrequency        String    @default("monthly")
+  defaultFrequency          String    @default("monthly")
+  /// Konfigurasi aturan kontribusi & payroll cut-off Orca Stream (PB-17 & PB-18)
+  allowNominalContribution  Boolean   @default(true)
+  allowPercentageContribution Boolean @default(true)
+  /// Batas kontribusi nominal dalam Rupiah penuh (sesuai wf17: Rp 100.000 – Rp 2.000.000)
+  minAmountIdr              Int       @default(100000)
+  maxAmountIdr              Int       @default(2000000)
+  /// Batas kontribusi persentase gaji dalam basis points (sesuai wf17: 1% = 100 bps – 10% = 1000 bps)
+  minPercentageBps          Int       @default(100)
+  maxPercentageBps          Int       @default(1000)
+  /// Tanggal eksekusi siklus payroll bulanan (contoh: 25) dan selisih hari batas cut-off (contoh: H-5 -> tgl 20)
+  payrollExecutionDay       Int       @default(25)
+  payrollCutoffLeadDays     Int       @default(5)
   /// draft | active | superseded | archived
-  status                  String    @default("active")
-  effectiveFrom           DateTime  @default(now())
-  effectiveUntil          DateTime?
-  createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
+  status                    String    @default("active")
+  effectiveFrom             DateTime  @default(now())
+  effectiveUntil            DateTime?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
 
-  company  Company?                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  product  InvestmentProduct?         @relation(fields: [productId], references: [id], onDelete: Restrict)
-  consents InvestmentProgramConsent[]
+  company      Company?                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  product      InvestmentProduct?         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  consents     InvestmentProgramConsent[]
+  instructions InvestmentInstruction[]
 
   @@index([companyId, status])
   @@index([productId])
@@ -727,11 +750,12 @@ model InvestmentProgramConsent {
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
 
-  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  employeeProfile EmployeeProfile       @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
-  company         Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  product         InvestmentProduct     @relation(fields: [productId], references: [id], onDelete: Restrict)
-  programTerm     InvestmentProgramTerm @relation(fields: [programTermId], references: [id], onDelete: Restrict)
+  user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employeeProfile EmployeeProfile         @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  company         Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product         InvestmentProduct       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  programTerm     InvestmentProgramTerm   @relation(fields: [programTermId], references: [id], onDelete: Restrict)
+  instructions    InvestmentInstruction[]
 
   @@index([userId, status])
   @@index([companyId, userId, status])
@@ -740,4 +764,128 @@ model InvestmentProgramConsent {
   @@index([programTermId])
   @@index([consentedAt])
   @@map("investment_program_consents")
+}
+
+// -----------------------------------------------------------------------------
+// INVESTMENT: PB-17 Pengaturan Instruksi Investasi Berkala (Orca Stream) & PB-18
+// -----------------------------------------------------------------------------
+
+/// Instruksi investasi berkala (Orca Stream) milik karyawan yang telah memiliki persetujuan PB-16.
+model InvestmentInstruction {
+  id                          String    @id @default(uuid())
+  /// Nomor referensi instruksi yang ditampilkan ke karyawan, contoh: ORS-2026-000123
+  referenceCode               String    @unique
+  /// Karyawan pemilik akun pembuat instruksi (admin perusahaan dilarang membuat atas nama karyawan)
+  userId                      String
+  /// Profil keanggotaan karyawan aktif pada perusahaan mitra
+  employeeProfileId           String
+  /// Konteks perusahaan tempat program investasi berkala berjalan
+  companyId                   String
+  /// Bukti persetujuan eksplisit PB-16 yang valid sebagai prasyarat pembuatan instruksi
+  consentId                   String
+  /// Produk RDPU MVP eligible (PB-15) yang dipilih karyawan
+  productId                   String
+  /// Versi ketentuan & aturan program yang berlaku saat instruksi dikonfirmasi
+  programTermId               String
+  /// NOMINAL | PERSENTASE
+  contributionType            String
+  /// Nominal kontribusi dalam Rupiah penuh (diisi saat contributionType = "NOMINAL")
+  contributionAmountIdr       Int?
+  /// Persentase kontribusi dari gaji dalam basis points, misal 500 = 5,00% (diisi saat contributionType = "PERSENTASE")
+  contributionPercentageBps   Int?
+  /// Jadwal eksekusi berkala: MONTHLY | BIWEEKLY
+  scheduleFrequency           String    @default("MONTHLY")
+  /// Tanggal eksekusi siklus payroll pada bulan berjalan (misal: 25)
+  scheduleDayOfMonth          Int       @default(25)
+  /// Batas pengajuan (payroll cut-off) untuk periode efektif yang dipilih
+  cutoffDate                  DateTime
+  /// Tanggal efektif mulai berlakunya instruksi
+  effectiveDate               DateTime
+  /// Jadwal eksekusi berkala berikutnya
+  nextExecutionDate           DateTime?
+  /// Status siklus hidup instruksi: ACTIVE | PAUSED | CANCELED (PB-17 & PB-18)
+  status                      String    @default("ACTIVE")
+  /// Status pemrosesan terpisah agar tidak mengklaim pemotongan payroll berhasil sebelum konfirmasi pihak berwenang:
+  /// PENDING_PROCESSING | UNCONFIRMED_INTEGRATION | SUBMITTED_SANDBOX | CONFIRMED | FAILED
+  processingStatus            String    @default("PENDING_PROCESSING")
+  /// Nomor versi instruksi (bertambah pada setiap perubahan PB-18)
+  version                     Int       @default(1)
+  /// Kunci idempotensi opsional untuk mencegah instruksi ganda saat pengiriman berulang (EF-05)
+  idempotencyKey              String?   @unique
+  /// Snapshot immutabel saat instruksi dikonfirmasi
+  productNameSnapshot         String
+  payrollProcessorSnapshot    String
+  investmentProcessorSnapshot String
+  termsVersionSnapshot        String
+  /// Snapshot JSON konfigurasi, batas aturan program, jadwal, dan cut-off yang dikonfirmasi
+  configSnapshotJson          String
+  /// Jejak waktu jeda / pembatalan (siap PB-18)
+  pausedAt                    DateTime?
+  canceledAt                  DateTime?
+  statusReason                String?
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  user            User                           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employeeProfile EmployeeProfile                @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  company         Company                        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  consent         InvestmentProgramConsent       @relation(fields: [consentId], references: [id], onDelete: Restrict)
+  product         InvestmentProduct              @relation(fields: [productId], references: [id], onDelete: Restrict)
+  programTerm     InvestmentProgramTerm          @relation(fields: [programTermId], references: [id], onDelete: Restrict)
+  histories       InvestmentInstructionHistory[]
+
+  @@index([userId, status])
+  @@index([companyId, userId, status])
+  @@index([employeeProfileId, status])
+  @@index([consentId])
+  @@index([productId])
+  @@index([programTermId])
+  @@index([effectiveDate])
+  @@map("investment_instructions")
+}
+
+/// Log riwayat pembuatan, perubahan, penonaktifan, dan pembatalan instruksi berkala (PB-17 & siap PB-18).
+model InvestmentInstructionHistory {
+  id                   String    @id @default(uuid())
+  instructionId        String
+  actorUserId          String?
+  companyId            String
+  /// Nomor referensi permintaan/riwayat perubahan, contoh: ORH-2026-000123
+  changeRequestRef     String    @unique
+  /// CREATED | UPDATED | PAUSED | RESUMED | CANCELED
+  actionType           String
+  /// Versi instruksi yang direkam pada entri riwayat ini
+  versionNumber        Int
+  /// Status instruksi sebelum aksi (null saat CREATED)
+  previousStatus       String?
+  /// Status instruksi sesudah aksi: ACTIVE | PAUSED | CANCELED
+  newStatus            String
+  /// Status permintaan perubahan terpisah (PB-18/PB-19):
+  /// SUBMITTED | PENDING_CONFIRMATION | CONFIRMED | REJECTED | FAILED
+  requestStatus        String    @default("PENDING_CONFIRMATION")
+  /// Snapshot JSON konfigurasi sebelum perubahan (null saat CREATED)
+  previousSnapshotJson String?
+  /// Snapshot JSON konfigurasi sesudah perubahan
+  newSnapshotJson      String
+  /// Tanggal efektif berlakunya pembuatan/perubahan/penonaktifan sesuai cut-off
+  effectiveDate        DateTime
+  /// Tanggal cut-off yang menjadi acuan penetapan periode efektif
+  cutoffDate           DateTime?
+  /// Alasan opsional perubahan, jeda, atau pembatalan instruksi (PB-18)
+  reason               String?
+  /// Kunci idempotensi opsional untuk deduplikasi permintaan perubahan (PB-18 EF-04)
+  idempotencyKey       String?   @unique
+  ipAddress            String?
+  userAgent            String?
+  createdAt            DateTime  @default(now())
+
+  instruction InvestmentInstruction @relation(fields: [instructionId], references: [id], onDelete: Cascade)
+  actor       User?                 @relation("InstructionHistoryActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  company     Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([instructionId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([companyId, createdAt])
+  @@index([actionType, requestStatus])
+  @@map("investment_instruction_histories")
 }

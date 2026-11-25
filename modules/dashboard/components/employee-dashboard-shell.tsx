@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { FileCheck, LayoutDashboard, LogOut, TrendingUp, User } from 'lucide-react';
+import { CalendarClock, FileCheck, LayoutDashboard, LogOut, TrendingUp, User } from 'lucide-react';
 import { LogoutConfirmModal } from '@/modules/auth/components/logout-button';
 import { UserProfileMenu } from '@/modules/auth/components/user-profile-menu';
 import { LOGOUT_COPY } from '@/modules/auth/constants/login';
@@ -62,7 +62,14 @@ export function EmployeeDashboardShell({ user, children }: EmployeeDashboardShel
               className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
             >
               <FileCheck className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <span>Program</span>
+              <span>Persetujuan</span>
+            </Link>
+            <Link
+              href="/orca-stream"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <CalendarClock className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Orca Stream</span>
             </Link>
             <Link
               href={EMPLOYEE_PROFILE_PATH}
@@ -117,13 +124,13 @@ export function EmployeeDashboardShell({ user, children }: EmployeeDashboardShel
 
       {/* Navigasi Bawah Mobile (<1024px) */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1.5 border-t border-orca-border-subtle bg-white px-3 py-2 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-1 border-t border-orca-border-subtle bg-white px-2 py-2 lg:hidden"
         aria-label="Navigasi bawah"
       >
         <Link
           href={EMPLOYEE_DASHBOARD_PATH}
           aria-current="page"
-          className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn bg-orca-surface-muted/70 text-xs font-semibold text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+          className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn bg-orca-surface-muted/70 text-[11px] font-semibold text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
         >
           <LayoutDashboard
             className="h-5 w-5 text-orca-secondary"
@@ -134,21 +141,28 @@ export function EmployeeDashboardShell({ user, children }: EmployeeDashboardShel
         </Link>
         <Link
           href="/produk"
-          className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-xs font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+          className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-[11px] font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
         >
           <TrendingUp className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
           <span className="mt-0.5">Produk</span>
         </Link>
         <Link
           href="/program/persetujuan"
-          className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-xs font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+          className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-[11px] font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
         >
           <FileCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
           <span className="mt-0.5">Program</span>
         </Link>
         <Link
+          href="/orca-stream"
+          className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-[11px] font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+        >
+          <CalendarClock className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          <span className="mt-0.5">Stream</span>
+        </Link>
+        <Link
           href={EMPLOYEE_PROFILE_PATH}
-          className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-xs font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+          className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-[11px] font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
         >
           <User className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
           <span className="mt-0.5">Profil</span>

@@ -12,6 +12,14 @@ export interface SeedProgramTermInput {
   defaultAmountIdr: number | null;
   defaultPercentageBps: number | null;
   defaultFrequency: 'monthly' | 'biweekly';
+  allowNominalContribution: boolean;
+  allowPercentageContribution: boolean;
+  minAmountIdr: number;
+  maxAmountIdr: number;
+  minPercentageBps: number;
+  maxPercentageBps: number;
+  payrollExecutionDay: number;
+  payrollCutoffLeadDays: number;
   status: 'active';
   effectiveFrom: Date;
 }
@@ -37,6 +45,14 @@ export const SEED_STANDARD_PROGRAM_TERM: SeedProgramTermInput = {
   defaultAmountIdr: 500_000,
   defaultPercentageBps: null,
   defaultFrequency: 'monthly',
+  allowNominalContribution: true,
+  allowPercentageContribution: true,
+  minAmountIdr: 100_000,
+  maxAmountIdr: 2_000_000,
+  minPercentageBps: 100,
+  maxPercentageBps: 1_000,
+  payrollExecutionDay: 25,
+  payrollCutoffLeadDays: 5,
   status: 'active',
   effectiveFrom: new Date('2026-11-01T00:00:00.000Z'),
 };
@@ -71,6 +87,14 @@ export async function upsertStandardProgramTermSeed(db: PrismaClient): Promise<{
         defaultAmountIdr: SEED_STANDARD_PROGRAM_TERM.defaultAmountIdr,
         defaultPercentageBps: SEED_STANDARD_PROGRAM_TERM.defaultPercentageBps,
         defaultFrequency: SEED_STANDARD_PROGRAM_TERM.defaultFrequency,
+        allowNominalContribution: SEED_STANDARD_PROGRAM_TERM.allowNominalContribution,
+        allowPercentageContribution: SEED_STANDARD_PROGRAM_TERM.allowPercentageContribution,
+        minAmountIdr: SEED_STANDARD_PROGRAM_TERM.minAmountIdr,
+        maxAmountIdr: SEED_STANDARD_PROGRAM_TERM.maxAmountIdr,
+        minPercentageBps: SEED_STANDARD_PROGRAM_TERM.minPercentageBps,
+        maxPercentageBps: SEED_STANDARD_PROGRAM_TERM.maxPercentageBps,
+        payrollExecutionDay: SEED_STANDARD_PROGRAM_TERM.payrollExecutionDay,
+        payrollCutoffLeadDays: SEED_STANDARD_PROGRAM_TERM.payrollCutoffLeadDays,
         status: SEED_STANDARD_PROGRAM_TERM.status,
         effectiveFrom: SEED_STANDARD_PROGRAM_TERM.effectiveFrom,
       },
@@ -93,6 +117,14 @@ export async function upsertStandardProgramTermSeed(db: PrismaClient): Promise<{
       defaultAmountIdr: SEED_STANDARD_PROGRAM_TERM.defaultAmountIdr,
       defaultPercentageBps: SEED_STANDARD_PROGRAM_TERM.defaultPercentageBps,
       defaultFrequency: SEED_STANDARD_PROGRAM_TERM.defaultFrequency,
+      allowNominalContribution: SEED_STANDARD_PROGRAM_TERM.allowNominalContribution,
+      allowPercentageContribution: SEED_STANDARD_PROGRAM_TERM.allowPercentageContribution,
+      minAmountIdr: SEED_STANDARD_PROGRAM_TERM.minAmountIdr,
+      maxAmountIdr: SEED_STANDARD_PROGRAM_TERM.maxAmountIdr,
+      minPercentageBps: SEED_STANDARD_PROGRAM_TERM.minPercentageBps,
+      maxPercentageBps: SEED_STANDARD_PROGRAM_TERM.maxPercentageBps,
+      payrollExecutionDay: SEED_STANDARD_PROGRAM_TERM.payrollExecutionDay,
+      payrollCutoffLeadDays: SEED_STANDARD_PROGRAM_TERM.payrollCutoffLeadDays,
       status: SEED_STANDARD_PROGRAM_TERM.status,
       effectiveFrom: SEED_STANDARD_PROGRAM_TERM.effectiveFrom,
     },

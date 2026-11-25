@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
+  CalendarClock,
   CheckCircle2,
   Edit3,
   ExternalLink,
@@ -14,6 +15,7 @@ import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
 import { Card } from '@/shared/components/ui/card';
 import { Modal } from '@/shared/components/ui/modal';
+import { ORCA_STREAM_PATH } from '../constants/orca-stream';
 import {
   formatConsentExistingMessage,
   formatConsentRecordedMessage,
@@ -209,32 +211,46 @@ export function ProgramConsentActiveCard({
           </p>
         </div>
 
-        {/* Tombol Pengelolaan */}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Button
-            type="button"
-            variant="primary"
-            onClick={onStartEdit}
-            leftIcon={<Edit3 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />}
-            className="w-full"
-          >
-            {C.editButtonLabel}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={openRevokeModal}
-            leftIcon={
-              <XCircle
-                className="h-4 w-4 text-orca-status-error"
-                strokeWidth={2}
-                aria-hidden="true"
-              />
+        {/* Tombol Pengelolaan & Lanjut ke Orca Stream (PB-17) */}
+        <div className="space-y-3">
+          <Link
+            href={
+              consent.productSlug
+                ? `${ORCA_STREAM_PATH}?produk=${encodeURIComponent(consent.productSlug)}`
+                : ORCA_STREAM_PATH
             }
-            className="w-full border-orca-status-error/40 text-orca-status-error hover:border-orca-status-error hover:bg-orca-status-error-bg"
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-orca-btn bg-orca-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-orca-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
           >
-            {C.revokeButtonLabel}
-          </Button>
+            <CalendarClock className="h-4 w-4 text-orca-accent" strokeWidth={2} aria-hidden="true" />
+            <span>Atur Instruksi Berkala di Orca Stream</span>
+          </Link>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onStartEdit}
+              leftIcon={<Edit3 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />}
+              className="w-full"
+            >
+              {C.editButtonLabel}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={openRevokeModal}
+              leftIcon={
+                <XCircle
+                  className="h-4 w-4 text-orca-status-error"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              }
+              className="w-full border-orca-status-error/40 text-orca-status-error hover:border-orca-status-error hover:bg-orca-status-error-bg"
+            >
+              {C.revokeButtonLabel}
+            </Button>
+          </div>
         </div>
       </Card>
 
