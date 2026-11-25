@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-15: Informasi Produk RDPU — Orca Wealthtech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="font-sans bg-[#F8FAFC] text-[#334155] antialiased">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 44 46"><path fill="currentColor" d="M4 27C7 15 17 8 27 11c2-3 5-5 9-5-1 4-2 6-4 8 3 2 5 5 6 9-4-3-8-3-11-1-5 3-11 3-16 1-3-1-5-2-7 0z"/><circle cx="27" cy="16" r="1.4" fill="#48CFCB"/><path d="M3 34q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#1A5F7A" stroke-width="2.5" stroke-linecap="round"/><path d="M3 39q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/><path d="M3 44q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<aside class="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col justify-between bg-[#0B192C] p-6 text-white">
+  <div>
+    <div id="logoL"></div>
+    <nav class="mt-8 grid gap-2" aria-label="Navigasi utama">
+      <a href="#" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-transparent px-4 text-sm font-semibold text-[#CBD5E1] hover:bg-white/10 focus-visible:outline-none focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+      <a href="#" aria-current="page" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-[#48CFCB] bg-white/10 px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="trending-up" class="w-5 h-5"></i>Produk</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-transparent px-4 text-sm font-semibold text-[#CBD5E1] hover:bg-white/10 focus-visible:outline-none focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="user" class="w-5 h-5"></i>Profil Saya</a>
+    </nav>
+  </div>
+  <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-full bg-[#1A5F7A] grid place-items-center text-sm font-semibold">BS</span><span class="leading-tight"><b class="block text-sm">Budi Santoso</b><span class="text-xs text-[#CBD5E1]">Karyawan</span></span></div>
+</aside>
+
+<header class="lg:hidden sticky top-0 z-30 bg-white border-b border-[#E2E8F0] px-4 min-h-[64px] flex items-center justify-between"><div id="logoM"></div><span class="w-10 h-10 rounded-full bg-[#1A5F7A] text-white grid place-items-center text-sm font-semibold">BS</span></header>
+
+<main class="lg:ml-60 pb-28 lg:pb-8"><div id="app" class="max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8"></div></main>
+
+<nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] px-4 py-2 grid grid-cols-3 gap-2" aria-label="Navigasi bawah">
+  <a href="#" class="min-h-[48px] flex flex-col items-center justify-center text-xs font-semibold text-[#64748B] rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+  <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center text-xs font-semibold text-[#0B192C] rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="trending-up" class="w-5 h-5"></i>Produk</a>
+  <a href="#" class="min-h-[48px] flex flex-col items-center justify-center text-xs font-semibold text-[#64748B] rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="user" class="w-5 h-5"></i>Profil</a>
+</nav>
+
+<div class="fixed bottom-24 lg:bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="swp" class="hidden w-72 max-h-[60vh] overflow-y-auto rounded-2xl bg-white border border-[#CBD5E1] shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)] p-2"></div>
+  <button id="swb" type="button" class="min-h-[48px] px-4 rounded-xl bg-[#0B192C] text-white text-sm font-semibold flex items-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="sliders-horizontal" class="w-5 h-5"></i>State</button>
+</div>
+
+<script>
+const SUM='Reksa dana yang berinvestasi pada instrumen pasar uang berjangka pendek.',RSK='Risiko pasar, risiko likuiditas, dan risiko perubahan suku bunga.';
+const PA={id:'a',n:'RDPU Contoh A',partner:'Mitra Investasi Contoh',risk:'Rendah',sum:SUM,riskd:RSK,fee:'0,25% per tahun',fee2:'Tidak tersedia'};
+const PB_={id:'b',n:'RDPU Contoh B',partner:'Mitra Investasi Contoh',risk:'Rendah',sum:SUM,riskd:null,fee:null,fee2:null};
+const STALE={t:'warning',m:'Pembaruan data gagal. Menampilkan data terakhir yang berhasil diperbarui pada 22 Nov 2026, 09.00 WIB.'};
+const STATES={
+  default:{label:'Default (Sukses)',view:'cat'},
+  focus:{label:'Focus/Active',view:'cat',focus:1},
+  loading:{label:'Loading',load:1},
+  empty:{label:'Empty / AF-03 Katalog Kosong',view:'cat',prods:[]},
+  af01:{label:'AF-01 Sesi Berakhir',session:1},
+  af02:{label:'AF-02 Tanpa Akses',noaccess:1},
+  af04:{label:'AF-04 Produk Tidak Tersedia',view:'notfound'},
+  af05:{label:'AF-05 Pembaruan Gagal',view:'cat',stale:1,banner:STALE},
+  af06:{label:'AF-06 Field Tidak Tersedia',view:'detail',pid:'b'},
+  af07:{label:'AF-07 Hanya RDPU',view:'cat',hl:1},
+  af08:{label:'AF-08 Sumber Belum Terverifikasi',view:'cat',prods:[PA],banner:{t:'info',m:'Sebagian produk belum ditampilkan karena sumber informasinya belum terverifikasi.'}},
+  ef01:{label:'EF-01 Katalog Gagal Dimuat',view:'cat',prods:[],fail:1,retry:1,banner:{t:'error',m:'Katalog produk sementara tidak dapat dimuat. Silakan coba lagi.'}},
+  ef02:{label:'EF-02 Detail Gagal Dimuat',view:'detail',pid:'a',detailfail:1,banner:{t:'error',m:'Detail produk gagal dimuat. Anda masih dapat kembali ke katalog.'}}
+};
+const BAN={error:['alert-circle','#EF4444','bg-[#FEF2F2] border-[#EF4444]'],info:['info','#0284C7','bg-[#F0F9FF] border-[#0284C7]'],warning:['alert-triangle','#F59E0B','bg-[#FFFBEB] border-[#F59E0B]']};
+const FOC='!border-[#48CFCB] ring-4 ring-[#48CFCB]/25';
+const BASE='min-h-[48px] rounded-xl font-semibold inline-flex items-center justify-center gap-2 border-[1.5px] px-6 transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 focus-visible:border-[#48CFCB]';
+const PB=BASE+' w-full sm:w-auto bg-[#0B192C] border-[#0B192C] text-white hover:bg-[#162B47]';
+const SB=BASE+' w-full sm:w-auto bg-white border-[#CBD5E1] text-[#0B192C] hover:border-[#0B192C]';
+const H1='font-head font-bold text-[24px] leading-8 lg:text-[28px] lg:leading-9 tracking-[-0.015em] text-[#0F172A]';
+const H3='font-head font-semibold text-[18px] leading-6 text-[#0F172A]';
+const CARD='rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)] p-6';
+let S,K='default',T;
+const fresh=k=>{const o=STATES[k];return{view:'cat',pid:'a',...o,prods:o.prods||[PA,PB_]}};
+S=fresh('default');
+
+const logo=r=>`<div class="flex items-center gap-3"><svg viewBox="0 0 44 46" class="w-11 h-11 ${r?'text-white':'text-[#0B192C]'}" aria-hidden="true"><use href="#orca"/></svg><div class="leading-none"><b class="block font-head font-extrabold text-[26px] ${r?'text-white':'text-[#0B192C]'}">orca</b><span class="block text-[9px] tracking-[.3em] font-semibold ${r?'text-[#CBD5E1]':'text-[#334155]'}">WEALTHTECH</span></div>${r?'<span class="ml-1 rounded-full bg-[#48CFCB] text-[#0B192C] text-xs font-semibold px-3 py-1">B2B2C</span>':''}</div>`;
+document.getElementById('logoL').innerHTML=logo(1);
+document.getElementById('logoM').innerHTML=logo(0);
+const pill=(ic,c,bg,t)=>`<span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-[#334155] ${bg}"><i data-lucide="${ic}" class="w-4 h-4" style="color:${c}"></i>${t}</span>`;
+const dataPill=()=>S.stale?pill('alert-triangle','#F59E0B','bg-[#FFFBEB]','Belum Diperbarui'):pill('check-circle-2','#10B981','bg-[#ECFDF5]','Terkini');
+const upd=()=>S.stale?'22 Nov 2026, 09.00 WIB':'23 Nov 2026, 09.00 WIB';
+const sk=h=>`<div class="${h} rounded-2xl bg-[#E2E8F0] animate-pulse"></div>`;
+const NA='<span class="text-[#64748B]">Tidak tersedia</span>';
+
+function banner(){
+  if(!S.banner)return'';
+  const[i,c,cl]=BAN[S.banner.t];
+  return `<div class="mt-4 flex items-start gap-3 rounded-xl border p-4 text-sm text-[#334155] ${cl}" role="${S.banner.t==='error'?'alert':'status'}"><i data-lucide="${i}" class="w-5 h-5 shrink-0" style="color:${c}"></i><div class="flex-1"><p>${S.banner.m}</p>${S.retry?`<button id="retry" type="button" class="${SB} mt-3">Coba Lagi</button>`:''}</div></div>`;
+}
+const disclaimer=()=>`<p class="mt-4 flex items-start gap-2 rounded-lg bg-[#F0F9FF] p-3 text-xs leading-4 text-[#0284C7]"><i data-lucide="info" class="w-4 h-4 shrink-0"></i>Informasi ini bersifat informatif, bukan jaminan imbal hasil atau rekomendasi beli/jual.</p>`;
+
+function catalog(){
+  const status=`<section class="${CARD} mt-4 flex flex-wrap items-center justify-between gap-2 !p-4"><p class="flex items-center gap-2 text-sm"><i data-lucide="clock" class="w-4 h-4 text-[#64748B]"></i>Diperbarui ${upd()}</p>${dataPill()}</section>`;
+  const list=S.prods.length?`<ul class="grid gap-4 sm:grid-cols-2">${S.prods.map((p,i)=>`<li><button type="button" data-p="${p.id}" class="w-full min-h-[48px] text-left ${CARD} border-2 transition ${S.focus&&i===0?'!border-[#48CFCB] ring-4 ring-[#48CFCB]/25':''} hover:border-[#48CFCB] focus-visible:outline-none focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><span class="flex items-start justify-between gap-2"><b class="${H3}">${p.n}</b><i data-lucide="arrow-up-right" class="w-5 h-5 text-[#64748B] shrink-0"></i></span><span class="mt-1 block text-sm">Partner: ${p.partner}</span><span class="mt-1 block text-sm">Risiko: <b class="text-[#0F172A]">${p.risk}</b></span><span class="mt-3 flex items-center justify-between gap-2 text-xs text-[#64748B]">Diperbarui ${upd().split(',')[0]}${dataPill()}</span></button></li>`).join('')}</ul>`
+   :`<div class="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-6 text-center"><i data-lucide="${S.fail?'alert-circle':'trending-up'}" class="w-6 h-6 mx-auto ${S.fail?'text-[#EF4444]':'text-[#1A5F7A]'}"></i><h3 class="${H3} mt-2">${S.fail?'Katalog tidak tersedia':'Belum ada produk'}</h3><p class="mt-1 text-sm">${S.fail?'Produk tidak ditampilkan karena datanya belum dapat diverifikasi.':'Produk RDPU belum tersedia. Silakan kembali lagi nanti.'}</p></div>`;
+  return `<h1 class="${H1}">Produk Investasi</h1><p class="mt-1 text-sm ${S.hl?'rounded-lg border-[1.5px] border-[#48CFCB] ring-4 ring-[#48CFCB]/25 p-2':''}">Informasi produk Reksa Dana Pasar Uang (RDPU) dari partner berizin.</p>${banner()}${S.fail?'':status}${S.fail?'':disclaimer()}<h2 class="${H3} mt-6 mb-3">Daftar Produk RDPU</h2>${list}`;
+}
+const row=(l,v)=>`<div class="flex justify-between gap-3 py-2 text-sm border-t first:border-t-0 border-[#E2E8F0]"><dt class="text-[#64748B]">${l}</dt><dd class="text-right text-[#0F172A]">${v}</dd></div>`;
+function detail(){
+  const p=[PA,PB_].find(x=>x.id===S.pid)||PA;
+  const back=`<button id="back" type="button" class="${SB} mb-4"><i data-lucide="arrow-left" class="w-5 h-5"></i>Kembali ke Katalog</button>`;
+  if(S.detailfail)return back+banner();
+  return back+`<h1 class="${H1}">${p.n}</h1><p class="mt-1 flex flex-wrap items-center gap-2 text-sm">Partner: ${p.partner} ${dataPill()}</p>${banner()}
+  <div class="mt-6 grid gap-4 lg:grid-cols-2">
+  <section class="${CARD}"><h2 class="${H3}">Ringkasan</h2><p class="mt-2 text-sm leading-5">${p.sum||NA}</p></section>
+  <section class="${CARD}"><h2 class="${H3}">Biaya</h2><dl class="mt-2">${row('Biaya pengelolaan',p.fee||NA)}${row('Biaya lain',p.fee2||NA)}</dl></section>
+  <section class="${CARD}"><h2 class="${H3}">Risiko</h2><p class="mt-2 text-sm leading-5">${p.riskd||NA}</p></section>
+  <section class="${CARD}"><h2 class="${H3}">Sumber dan Pembaruan</h2><dl class="mt-2">${row('Sumber',p.partner)}${row('Diperbarui',upd())}${row('Status data',dataPill())}</dl></section></div>${disclaimer()}`;
+}
+const msgView=(ic,c,bg,bd,title,msg,id,btn)=>`<div class="${CARD} text-center max-w-[560px] mx-auto mt-6"><span class="w-12 h-12 mx-auto rounded-full grid place-items-center ${bg}"><i data-lucide="${ic}" class="w-6 h-6" style="color:${c}"></i></span><h2 class="${H3} mt-3">${title}</h2><p class="mt-3 rounded-xl border ${bd} ${bg} p-4 text-sm leading-5 text-left" role="alert">${msg}</p>${S.toast?`<p class="mt-3 text-sm text-[#0284C7]" role="status">${S.toast}</p>`:''}<button id="${id}" type="button" class="${PB} mt-6">${btn}</button></div>`;
+const loadHtml=()=>`<h1 class="${H1}">Produk Investasi</h1><p class="mt-3 flex items-center gap-2 text-sm text-[#64748B]"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>Memuat produk...</p><div class="mt-6 grid gap-4 sm:grid-cols-2" aria-busy="true">${sk('h-40')+sk('h-40')}</div>`;
+
+const app=document.getElementById('app');
+function render(){
+  app.innerHTML=S.load?loadHtml()
+   :S.session?msgView('alert-triangle','#F59E0B','bg-[#FFFBEB]','border-[#F59E0B]','Sesi Berakhir','Sesi Anda telah berakhir. Silakan masuk kembali.','login','Masuk')
+   :S.noaccess?msgView('lock','#EF4444','bg-[#FEF2F2]','border-[#EF4444]','Layanan Tidak Tersedia','Layanan informasi produk belum tersedia untuk tipe akun atau status akses Anda.','profil','Lihat Profil Saya')
+   :S.view==='notfound'?msgView('alert-circle','#EF4444','bg-[#FEF2F2]','border-[#EF4444]','Produk Tidak Tersedia','Produk ini tidak tersedia. Kembali ke katalog untuk melihat produk lainnya.','back','Kembali ke Katalog')
+   :S.view==='detail'?detail():catalog();
+  lucide.createIcons();
+  document.querySelectorAll('#swp button').forEach(x=>x.className=swc(x.dataset.k===K));
+}
+const swc=a=>`min-h-[48px] w-full text-left px-3 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 ${a?'bg-[#0B192C] text-white':'text-[#334155] hover:bg-[#F1F5F9]'}`;
+function setState(k){clearTimeout(T);K=k;S=fresh(k);render();window.scrollTo({top:0})}
+
+app.addEventListener('click',e=>{
+  const t=e.target.closest('[data-p],#back,#retry,#login,#profil');if(!t)return;
+  if(t.dataset.p){S={...S,view:'detail',pid:t.dataset.p,focus:0,banner:S.stale?STALE:null,retry:0};render();window.scrollTo({top:0});return}
+  switch(t.id){
+    case 'back':S={...S,view:'cat',detailfail:0,banner:S.stale?STALE:null,retry:0,fail:0,prods:S.prods.length?S.prods:[PA,PB_]};render();break;
+    case 'retry':S={load:1};render();clearTimeout(T);T=setTimeout(()=>setState('default'),900);break;
+    case 'login':S={...S,toast:'Mengarahkan Anda ke halaman Masuk...'};render();break;
+    case 'profil':S={...S,toast:'Membuka Profil Saya...'};render();break;
+  }
+});
+
+const swp=document.getElementById('swp');
+swp.innerHTML=Object.entries(STATES).map(([k,v])=>`<button type="button" data-k="${k}">${v.label}</button>`).join('');
+swp.addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k)setState(k)});
+document.getElementById('swb').addEventListener('click',()=>swp.classList.toggle('hidden'));
+if(innerWidth>=1024)swp.classList.remove('hidden');
+render();
+</script>
+</body>
+</html>

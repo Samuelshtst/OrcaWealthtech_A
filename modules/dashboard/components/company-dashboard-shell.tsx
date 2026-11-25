@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Building2, LayoutDashboard, LogOut, User } from 'lucide-react';
+import { Building2, LayoutDashboard, LogOut, Plug, User, Users } from 'lucide-react';
 import { LogoutConfirmModal } from '@/modules/auth/components/logout-button';
 import { UserProfileMenu } from '@/modules/auth/components/user-profile-menu';
 import { LOGOUT_COPY } from '@/modules/auth/constants/login';
@@ -17,7 +17,14 @@ import {
 import { getUserInitials } from '../constants/employee-dashboard';
 import { ORGANIZATION_SETTINGS_PATH } from '../constants/organization-management';
 
-export type CompanyShellActiveNav = 'dashboard' | 'organization';
+export type CompanyShellActiveNav =
+  | 'dashboard'
+  | 'organization'
+  | 'participants'
+  | 'integrations';
+
+const COMPANY_PARTICIPANTS_PATH = '/peserta';
+const COMPANY_INTEGRATIONS_PATH = '/integrasi';
 
 interface CompanyDashboardShellProps {
   user: Pick<AuthSessionUser, 'fullName' | 'email' | 'accountType'>;
@@ -93,6 +100,36 @@ export function CompanyDashboardShell({
               />
               <span>Organisasi</span>
             </Link>
+            <Link
+              href={COMPANY_PARTICIPANTS_PATH}
+              aria-current={activeNav === 'participants' ? 'page' : undefined}
+              className={navLinkClass(activeNav === 'participants')}
+            >
+              <Users
+                className={cn(
+                  'h-5 w-5 shrink-0',
+                  activeNav === 'participants' && 'text-orca-accent'
+                )}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Peserta</span>
+            </Link>
+            <Link
+              href={COMPANY_INTEGRATIONS_PATH}
+              aria-current={activeNav === 'integrations' ? 'page' : undefined}
+              className={navLinkClass(activeNav === 'integrations')}
+            >
+              <Plug
+                className={cn(
+                  'h-5 w-5 shrink-0',
+                  activeNav === 'integrations' && 'text-orca-accent'
+                )}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Integrasi</span>
+            </Link>
             <Link href={COMPANY_PROFILE_PATH} className={navLinkClass(false)}>
               <User className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
               <span>Profil Saya</span>
@@ -143,7 +180,7 @@ export function CompanyDashboardShell({
 
       {/* Navigasi Bawah Mobile (<1024px) */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 gap-2 border-t border-orca-border-subtle bg-white px-4 py-2 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-1 border-t border-orca-border-subtle bg-white px-1.5 py-2 lg:hidden"
         aria-label="Navigasi bawah"
       >
         <Link
@@ -175,6 +212,36 @@ export function CompanyDashboardShell({
             aria-hidden="true"
           />
           <span className="mt-0.5">Organisasi</span>
+        </Link>
+        <Link
+          href={COMPANY_PARTICIPANTS_PATH}
+          aria-current={activeNav === 'participants' ? 'page' : undefined}
+          className={bottomLinkClass(activeNav === 'participants')}
+        >
+          <Users
+            className={cn(
+              'h-5 w-5',
+              activeNav === 'participants' && 'text-orca-secondary'
+            )}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          <span className="mt-0.5">Peserta</span>
+        </Link>
+        <Link
+          href={COMPANY_INTEGRATIONS_PATH}
+          aria-current={activeNav === 'integrations' ? 'page' : undefined}
+          className={bottomLinkClass(activeNav === 'integrations')}
+        >
+          <Plug
+            className={cn(
+              'h-5 w-5',
+              activeNav === 'integrations' && 'text-orca-secondary'
+            )}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          <span className="mt-0.5">Integrasi</span>
         </Link>
         <Link href={COMPANY_PROFILE_PATH} className={bottomLinkClass(false)}>
           <User className="h-5 w-5" strokeWidth={2} aria-hidden="true" />

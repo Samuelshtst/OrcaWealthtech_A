@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Building2, LayoutDashboard, User } from 'lucide-react';
+import { Building2, FileCheck, LayoutDashboard, Plug, TrendingUp, User, Users } from 'lucide-react';
 import { OrcaLogo } from '@/shared/components/brand/orca-logo';
 import { DASHBOARD_ROUTES } from '../constants/login';
 import { ACCOUNT_TYPE_DISPLAY_LABELS, PROFILE_PATH } from '../constants/profile';
@@ -46,12 +46,46 @@ export function ProfileShell({ user, children }: ProfileShellProps) {
               <span>Dashboard</span>
             </Link>
             {user.accountType === 'company_admin' && (
+              <>
+                <Link
+                  href="/organisasi"
+                  className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+                >
+                  <Building2 className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Organisasi</span>
+                </Link>
+                <Link
+                  href="/peserta"
+                  className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+                >
+                  <Users className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Peserta</span>
+                </Link>
+                <Link
+                  href="/integrasi"
+                  className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+                >
+                  <Plug className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Integrasi</span>
+                </Link>
+              </>
+            )}
+            {user.accountType !== 'company_admin' && (
               <Link
-                href="/organisasi"
+                href="/produk"
                 className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
               >
-                <Building2 className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                <span>Organisasi</span>
+                <TrendingUp className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>Produk</span>
+              </Link>
+            )}
+            {user.accountType === 'employee' && (
+              <Link
+                href="/program/persetujuan"
+                className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+              >
+                <FileCheck className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>Program</span>
               </Link>
             )}
             <Link
@@ -94,8 +128,12 @@ export function ProfileShell({ user, children }: ProfileShellProps) {
 
       {/* Navigasi Bawah Mobile (<1024px) */}
       <nav
-        className={`fixed inset-x-0 bottom-0 z-30 grid gap-2 border-t border-orca-border-subtle bg-white px-4 py-2 lg:hidden ${
-          user.accountType === 'company_admin' ? 'grid-cols-3' : 'grid-cols-2'
+        className={`fixed inset-x-0 bottom-0 z-30 grid gap-1 border-t border-orca-border-subtle bg-white px-1.5 py-2 lg:hidden ${
+          user.accountType === 'company_admin'
+            ? 'grid-cols-5'
+            : user.accountType === 'employee'
+              ? 'grid-cols-4'
+              : 'grid-cols-3'
         }`}
         aria-label="Navigasi bawah"
       >
@@ -106,14 +144,48 @@ export function ProfileShell({ user, children }: ProfileShellProps) {
           <LayoutDashboard className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
           <span className="mt-0.5">Dashboard</span>
         </Link>
-        {user.accountType === 'company_admin' && (
+        {user.accountType !== 'company_admin' && (
           <Link
-            href="/organisasi"
+            href="/produk"
             className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-xs font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
           >
-            <Building2 className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-            <span className="mt-0.5">Organisasi</span>
+            <TrendingUp className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+            <span className="mt-0.5">Produk</span>
           </Link>
+        )}
+        {user.accountType === 'employee' && (
+          <Link
+            href="/program/persetujuan"
+            className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-xs font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+          >
+            <FileCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+            <span className="mt-0.5">Program</span>
+          </Link>
+        )}
+        {user.accountType === 'company_admin' && (
+          <>
+            <Link
+              href="/organisasi"
+              className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-xs font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <Building2 className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+              <span className="mt-0.5">Organisasi</span>
+            </Link>
+            <Link
+              href="/peserta"
+              className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-xs font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <Users className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+              <span className="mt-0.5">Peserta</span>
+            </Link>
+            <Link
+              href="/integrasi"
+              className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-xs font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <Plug className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+              <span className="mt-0.5">Integrasi</span>
+            </Link>
+          </>
         )}
         <Link
           href={PROFILE_PATH}

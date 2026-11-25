@@ -10,6 +10,7 @@
     "type-check": "tsc --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "db:seed:investment": "node db/seed-investment.mjs",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },

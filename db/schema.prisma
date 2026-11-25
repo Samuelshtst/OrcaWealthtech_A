@@ -38,13 +38,13 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  sessions                    UserSession[]
-  consents                    RegistrationConsent[]
-  employeeDetail              EmployeeRegistrationDetail?
-  employeeProfile             EmployeeProfile?
-  individualDetail            IndividualRegistrationDetail?
-  customerProfile             CustomerProfile?
-  companyRegistrationRequests CompanyRegistrationRequest[]
+  sessions                        UserSession[]
+  consents                        RegistrationConsent[]
+  employeeDetail                  EmployeeRegistrationDetail?
+  employeeProfile                 EmployeeProfile?
+  individualDetail                IndividualRegistrationDetail?
+  customerProfile                 CustomerProfile?
+  companyRegistrationRequests     CompanyRegistrationRequest[]
   registeredCompanies             Company[]                     @relation("CompanyRegisteredBy")
   companyProfiles                 CompanyProfile[]              @relation("CompanyProfileRegisteredBy")
   profileChangeRequests           ProfileChangeRequest[]
@@ -55,6 +55,15 @@ model User {
   acceptedCompanyAdminInvitations CompanyAdminInvitation[]      @relation("CompanyAdminAcceptedBy")
   revokedCompanyAdminInvitations  CompanyAdminInvitation[]      @relation("CompanyAdminInvitationRevokedBy")
   auditLogs                       AuditLog[]                    @relation("AuditLogActor")
+  createdCompanyInvitations       CompanyInvitation[]           @relation("CompanyInvitationCreatedBy")
+  revokedCompanyInvitations       CompanyInvitation[]           @relation("CompanyInvitationRevokedBy")
+  integrationAccesses             CompanyIntegrationAccess[]    @relation("CompanyIntegrationAccessUser")
+  grantedIntegrationAccesses      CompanyIntegrationAccess[]    @relation("CompanyIntegrationAccessGrantedBy")
+  revokedIntegrationAccesses      CompanyIntegrationAccess[]    @relation("CompanyIntegrationAccessRevokedBy")
+  createdHrisIntegrations         HrisPayrollIntegration[]      @relation("HrisIntegrationCreatedBy")
+  updatedHrisIntegrations         HrisPayrollIntegration[]      @relation("HrisIntegrationUpdatedBy")
+  triggeredHrisSyncRuns           HrisPayrollSyncRun[]          @relation("HrisSyncRunTriggeredBy")
+  investmentProgramConsents       InvestmentProgramConsent[]
 
   @@index([accountType])
   @@map("users")
@@ -145,38 +154,47 @@ model CustomerProfile {
   @@map("customer_profiles")
 }
 
-/// Master perusahaan (dipakai PB-06, PB-07, PB-12).
+/// Master perusahaan (dipakai PB-06, PB-07, PB-12, PB-13, PB-14, PB-16).
 model Company {
-  id                 String   @id @default(uuid())
-  name               String
+  id                        String    @id @default(uuid())
+  name                      String
   /// Email resmi perusahaan ternormalisasi (trim + lowercase), unik lintas perusahaan (PB-07)
-  companyEmail       String?  @unique
+  companyEmail              String?   @unique
   /// Kode identitas perusahaan dari HR (PB-06), contoh: ID-CONTOH-001
-  companyCode        String?  @unique
+  companyCode               String?   @unique
   /// Status pendaftaran perusahaan (PB-07): pending_verification | verified | rejected
-  registrationStatus String   @default("pending_verification")
+  registrationStatus        String    @default("pending_verification")
   /// Status program manfaat karyawan (PB-07): pending_activation | active | suspended
-  programStatus      String   @default("pending_activation")
+  programStatus             String    @default("pending_activation")
   /// Status aktif program benefit investasi perusahaan (PB-06)
-  isProgramActive    Boolean  @default(true)
+  isProgramActive           Boolean   @default(true)
+  /// Persetujuan uji integrasi HRIS/Payroll mode sandbox (PB-14): pending | approved | suspended
+  hrisSandboxApprovalStatus String    @default("pending")
+  hrisSandboxApprovedAt     DateTime?
   /// Relasi akun perwakilan yang mengajukan pendaftaran perusahaan (PB-07)
-  registeredByUserId String?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  registeredByUserId        String?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
 
-  registeredBy         User?                        @relation("CompanyRegisteredBy", fields: [registeredByUserId], references: [id], onDelete: SetNull)
-  profile              CompanyProfile?
-  registrationRequests CompanyRegistrationRequest[]
-  employeeDetails      EmployeeRegistrationDetail[]
-  employeeProfiles     EmployeeProfile[]
-  invitations          CompanyInvitation[]
-  admins               CompanyAdmin[]
-  adminInvitations     CompanyAdminInvitation[]
-  auditLogs            AuditLog[]
+  registeredBy              User?                        @relation("CompanyRegisteredBy", fields: [registeredByUserId], references: [id], onDelete: SetNull)
+  profile                   CompanyProfile?
+  registrationRequests      CompanyRegistrationRequest[]
+  employeeDetails           EmployeeRegistrationDetail[]
+  employeeProfiles          EmployeeProfile[]
+  invitations               CompanyInvitation[]
+  admins                    CompanyAdmin[]
+  adminInvitations          CompanyAdminInvitation[]
+  auditLogs                 AuditLog[]
+  integrationAccesses       CompanyIntegrationAccess[]
+  hrisIntegrations          HrisPayrollIntegration[]
+  hrisSyncRuns              HrisPayrollSyncRun[]
+  investmentProgramTerms    InvestmentProgramTerm[]
+  investmentProgramConsents InvestmentProgramConsent[]
 
   @@index([registeredByUserId])
   @@index([registrationStatus])
   @@index([programStatus])
+  @@index([hrisSandboxApprovalStatus])
   @@map("companies")
 }
 
@@ -211,11 +229,13 @@ model CompanyProfile {
   @@map("company_profiles")
 }
 
-/// Profil dan keanggotaan karyawan pada perusahaan mitra (PB-06, PB-09, PB-10).
+/// Profil dan keanggotaan karyawan pada perusahaan mitra (PB-06, PB-09, PB-10, PB-11, PB-13, PB-16).
 model EmployeeProfile {
   id                 String    @id @default(uuid())
   userId             String    @unique
   companyId          String
+  /// Referensi opsional kode undangan yang dipakai karyawan saat bergabung (PB-06 / PB-13)
+  invitationId       String?
   employeeNumber     String?   /// NIP atau nomor identitas karyawan dari HR
   department         String?
   jobPosition        String?
@@ -227,33 +247,56 @@ model EmployeeProfile {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  user                      User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company                   Company                    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  invitation                CompanyInvitation?         @relation(fields: [invitationId], references: [id], onDelete: SetNull)
+  investmentProgramConsents InvestmentProgramConsent[]
 
   @@index([companyId])
+  @@index([invitationId])
   @@index([membershipStatus])
   @@map("employee_profiles")
 }
 
 /// Kode undangan pendaftaran karyawan dari perusahaan mitra (PB-13 / PB-06).
 model CompanyInvitation {
-  id          String    @id @default(uuid())
-  companyId   String
-  /// Hash kode undangan (SHA-256) untuk verifikasi aman
-  codeHash    String    @unique
-  codeSnippet String?   /// Potongan kode (misal 4 digit terakhir) untuk kebutuhan display/audit
-  maxUses     Int       @default(100)
-  usedCount   Int       @default(0)
+  id              String    @id @default(uuid())
+  companyId       String
+  createdByUserId String?
+  /// Hash kode undangan (SHA-256) untuk verifikasi aman; kode mentah tidak disimpan
+  codeHash        String    @unique
+  codeSnippet     String?   /// Potongan kode (misal 3-4 karakter terakhir) untuk kebutuhan display/audit
+  /// Target karyawan opsional (PB-13 undangan individual; null bila undangan kode bersama)
+  inviteeEmail    String?
+  inviteeName     String?
+  employeeNumber  String?
+  department      String?
+  jobPosition     String?
+  maxUses         Int       @default(100)
+  usedCount       Int       @default(0)
   /// active | revoked | expired
-  status      String    @default("active")
-  expiresAt   DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  status          String    @default("active")
+  /// not_sent | pending | sent | failed (mendukung AF-03 pengiriman gagal & kirim ulang)
+  deliveryStatus  String    @default("not_sent")
+  deliveryError   String?
+  lastSentAt      DateTime?
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  revokedByUserId String?
+  revokeReason    String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy        User?             @relation("CompanyInvitationCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  revokedBy        User?             @relation("CompanyInvitationRevokedBy", fields: [revokedByUserId], references: [id], onDelete: SetNull)
+  employeeProfiles EmployeeProfile[]
 
   @@index([companyId])
+  @@index([companyId, status])
+  @@index([companyId, inviteeEmail, status])
   @@index([status])
+  @@index([expiresAt])
   @@map("company_invitations")
 }
 
@@ -372,14 +415,14 @@ model CompanyAdminInvitation {
   @@map("company_admin_invitations")
 }
 
-/// Pencatatan aktivitas audit bersama (fondasi PB-25; dipakai PB-12 tanpa membuat log duplikat).
+/// Pencatatan aktivitas audit bersama (fondasi PB-25; dipakai PB-12, PB-13, PB-14, PB-16).
 model AuditLog {
   id           String   @id @default(uuid())
   actorUserId  String?
   companyId    String?
-  /// Contoh: company.profile.updated | company.admin.invited | company.admin.assigned | company.admin.revoked
+  /// Contoh: company.profile.updated | company.invitation.created | hris.sandbox.tested | investment.consent.recorded
   action       String
-  /// Contoh: company_profile | company_admin | company_admin_invitation
+  /// Contoh: company_profile | company_invitation | hris_payroll_integration | investment_program_consent
   entityType   String
   entityId     String
   /// Ringkasan perubahan dalam JSON tanpa menyimpan rahasia/token mentah
@@ -395,4 +438,306 @@ model AuditLog {
   @@index([actorUserId, createdAt])
   @@index([entityType, entityId])
   @@map("audit_logs")
+}
+
+// -----------------------------------------------------------------------------
+// PROGRAM: PB-14 Koneksi HRIS/Payroll (Mode Sandbox)
+// -----------------------------------------------------------------------------
+
+/// Permission eksplisit petugas integrasi non-admin terhadap koneksi HRIS/Payroll perusahaan (PB-14).
+model CompanyIntegrationAccess {
+  id              String    @id @default(uuid())
+  companyId       String
+  userId          String
+  /// hris_sandbox_manage | hris_sandbox_view
+  permissionScope String    @default("hris_sandbox_manage")
+  /// active | revoked
+  status          String    @default("active")
+  grantedByUserId String?
+  grantedAt       DateTime  @default(now())
+  revokedByUserId String?
+  revokedAt       DateTime?
+  revokeReason    String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User    @relation("CompanyIntegrationAccessUser", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy User?   @relation("CompanyIntegrationAccessGrantedBy", fields: [grantedByUserId], references: [id], onDelete: SetNull)
+  revokedBy User?   @relation("CompanyIntegrationAccessRevokedBy", fields: [revokedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, userId])
+  @@index([companyId, status])
+  @@index([userId, status])
+  @@map("company_integration_accesses")
+}
+
+/// Konfigurasi koneksi HRIS/Payroll khusus lingkungan sandbox per perusahaan (PB-14).
+model HrisPayrollIntegration {
+  id                   String    @id @default(uuid())
+  companyId            String
+  /// Nama integrasi yang mudah dikenali, contoh: HRIS Contoh Sandbox
+  name                 String
+  /// Nama penyedia HRIS/Payroll, contoh: VendorHR
+  providerName         String
+  /// Hanya menerima nilai: sandbox (produksi ditolak)
+  environment          String    @default("sandbox")
+  /// Endpoint HTTPS khusus lingkungan sandbox
+  endpointUrl          String
+  /// api_key | bearer_token | oauth2_client_credentials | basic_auth
+  authMethod           String
+  /// Jadwal siklus payroll simulasi (PB-14): monthly_25 | monthly_end | biweekly | manual_sandbox
+  payrollCycleSchedule String    @default("monthly_25")
+  /// Referensi kredensial pada secret vault/credential manager; BUKAN plaintext secret
+  credentialSecretRef  String
+  /// Penanda non-sensitif opsional (misal 4 karakter terakhir / label rotasi)
+  credentialMaskedHint String?
+  /// disconnected | connected | error
+  status               String    @default("disconnected")
+  lastTestedAt         DateTime?
+  lastSyncAt           DateTime?
+  /// Kode error aman terakhir tanpa mengekspos secret (contoh: ERR-AUTH)
+  lastErrorCode        String?
+  lastErrorSummary     String?
+  createdByUserId      String?
+  updatedByUserId      String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  company   Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User?                @relation("HrisIntegrationCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  updatedBy User?                @relation("HrisIntegrationUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  syncRuns  HrisPayrollSyncRun[]
+
+  @@unique([companyId, name])
+  @@index([companyId, status])
+  @@index([companyId, environment])
+  @@map("hris_payroll_integrations")
+}
+
+/// Riwayat uji koneksi dan sinkronisasi data simulasi HRIS/Payroll sandbox (PB-14).
+model HrisPayrollSyncRun {
+  id                String    @id @default(uuid())
+  integrationId     String
+  companyId         String
+  triggeredByUserId String?
+  /// connection_test | sandbox_sync
+  runType           String
+  /// Hanya menerima nilai: sandbox
+  environment       String    @default("sandbox")
+  /// running | succeeded | failed | rejected_non_sandbox_data
+  status            String
+  /// Penegas eksplisit bahwa percobaan hanya memproses data simulasi (bukan payroll nyata)
+  isSimulatedData   Boolean   @default(true)
+  recordsReceived   Int       @default(0)
+  recordsAccepted   Int       @default(0)
+  recordsRejected   Int       @default(0)
+  /// Kode error aman tanpa detail sensitif/secret
+  safeErrorCode     String?
+  /// Ringkasan hasil yang telah disanitasi tanpa payload payroll mentah
+  sanitizedSummary  String?
+  startedAt         DateTime  @default(now())
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+
+  integration HrisPayrollIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  company     Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  triggeredBy User?                  @relation("HrisSyncRunTriggeredBy", fields: [triggeredByUserId], references: [id], onDelete: SetNull)
+
+  @@index([integrationId, startedAt])
+  @@index([companyId, startedAt])
+  @@index([status])
+  @@map("hris_payroll_sync_runs")
+}
+
+// -----------------------------------------------------------------------------
+// INVESTMENT: PB-15 Informasi Produk RDPU & PB-16 Persetujuan Eksplisit Program
+// -----------------------------------------------------------------------------
+
+/// Master mitra investasi berizin sebagai sumber katalog produk RDPU (PB-15).
+model InvestmentPartner {
+  id                 String    @id @default(uuid())
+  /// Kode unik partner berizin, contoh: MITRA-INV-CONTOH
+  code               String    @unique
+  name               String
+  /// Otoritas perizinan, contoh: OJK
+  licenseAuthority   String?
+  licenseNumber      String?
+  /// pending | verified | suspended (AF-08: hanya partner verified yang layak tayang aktif)
+  verificationStatus String    @default("pending")
+  isActive           Boolean   @default(true)
+  verifiedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  products InvestmentProduct[]
+
+  @@index([verificationStatus, isActive])
+  @@map("investment_partners")
+}
+
+/// Katalog produk investasi dari partner berizin; MVP hanya menayangkan kategori RDPU (PB-15).
+model InvestmentProduct {
+  id                     String    @id @default(uuid())
+  partnerId              String
+  productCode            String    @unique
+  slug                   String    @unique
+  name                   String
+  /// rdpu | fixed_income | balanced | equity | other (katalog MVP memfilter category = "rdpu")
+  category               String
+  /// Penanda eksplisit kelayakan tayang di katalog MVP (AC-3 / AF-07)
+  isMvpEligible          Boolean   @default(false)
+  /// active | inactive | archived
+  status                 String    @default("inactive")
+  /// Ringkasan faktual dari sumber (nullable bila sumber belum menyediakan — AF-06)
+  summary                String?
+  /// low | moderate | high (nullable bila sumber belum menyediakan)
+  riskLevel              String?
+  /// Uraian risiko faktual tanpa janji imbal hasil
+  riskDisclosure         String?
+  /// Teks biaya pengelolaan dari sumber, contoh: 0,25%/tahun (nullable -> "Tidak tersedia")
+  managementFeeText      String?
+  /// Nilai numerik biaya pengelolaan dalam basis points (25 = 0,25%) bila tersedia
+  managementFeeBps       Int?
+  /// Biaya lain dari sumber (nullable -> "Tidak tersedia")
+  otherFeeText           String?
+  /// Minimal kontribusi faktual dalam Rupiah bila tersedia dari sumber
+  minimumInvestmentIdr   Int?
+  /// Nama Manajer Investasi (MI) berizin OJK pengelola produk (nullable -> "Tidak tersedia")
+  investmentManager      String?
+  custodianBank          String?
+  /// Imbal hasil historis 1 tahun dalam basis points (misal 485 = 4,85%), nullable (AF-06)
+  historicalReturn1YrBps Int?
+  /// Label periode imbal hasil historis, contoh: "1 Tahun"
+  historicalReturnPeriod String?
+  /// Tanggal cut-off data historis agar tidak ditampilkan seolah-olah data terkini/jaminan hasil
+  historicalReturnAsOf   DateTime?
+  /// Ringkasan prospektus faktual dari sumber partner/MI (nullable -> "Tidak tersedia")
+  prospectusSummary      String?
+  prospectusUrl          String?
+  /// up_to_date | stale | sync_failed (AC-2 / AF-05)
+  sourceSyncStatus       String    @default("up_to_date")
+  /// Timestamp pembaruan terakhir yang berhasil dari partner
+  sourceUpdatedAt        DateTime?
+  lastSyncAttemptAt      DateTime?
+  lastSyncErrorCode      String?
+  /// Kontrol ketersediaan akses per tipe akun (PB-15)
+  availableForEmployee   Boolean   @default(true)
+  availableForIndividual Boolean   @default(true)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  partner      InvestmentPartner          @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  programTerms InvestmentProgramTerm[]
+  consents     InvestmentProgramConsent[]
+
+  @@index([partnerId])
+  @@index([category, isMvpEligible, status])
+  @@index([sourceSyncStatus])
+  @@map("investment_products")
+}
+
+/// Master versi ketentuan & konfigurasi program investasi payroll yang ditinjau sebelum persetujuan (PB-16).
+model InvestmentProgramTerm {
+  id                      String    @id @default(uuid())
+  /// Null jika berlaku sebagai ketentuan standar lintas perusahaan; terisi jika khusus perusahaan tertentu
+  companyId               String?
+  /// Produk RDPU terkait program (opsional pada level ketentuan umum)
+  productId               String?
+  /// Identitas versi ketentuan, contoh: 1.2, 1.3 (mendukung AF-06 perubahan versi)
+  version                 String
+  title                   String
+  /// Ringkasan hak, kewajiban, dan pemotongan melalui payroll
+  summaryText             String
+  /// Isi lengkap dokumen ketentuan ("Baca Selengkapnya")
+  fullContent             String
+  /// Keterbukaan risiko investasi yang wajib dibaca karyawan
+  riskDisclosureText      String
+  /// Nama pihak pemroses payroll, contoh: PT Contoh Sejahtera (payroll)
+  payrollProcessorName    String
+  /// Nama pihak pemroses investasi, contoh: Mitra Investasi Contoh
+  investmentProcessorName String
+  /// fixed_amount | percentage
+  defaultContributionType String    @default("fixed_amount")
+  /// Nominal kontribusi default dalam Rupiah penuh (contoh: 500000)
+  defaultAmountIdr        Int?
+  /// Persentase kontribusi default dalam basis points (contoh: 500 = 5,00%)
+  defaultPercentageBps    Int?
+  /// monthly | biweekly
+  defaultFrequency        String    @default("monthly")
+  /// draft | active | superseded | archived
+  status                  String    @default("active")
+  effectiveFrom           DateTime  @default(now())
+  effectiveUntil          DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  company  Company?                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  product  InvestmentProduct?         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  consents InvestmentProgramConsent[]
+
+  @@index([companyId, status])
+  @@index([productId])
+  @@index([status, effectiveFrom])
+  @@map("investment_program_terms")
+}
+
+/// Log bukti persetujuan eksplisit karyawan atas program investasi berkala via payroll (PB-16; prasyarat PB-17).
+model InvestmentProgramConsent {
+  id                          String    @id @default(uuid())
+  /// Karyawan yang memberikan persetujuan sendiri (admin perusahaan dilarang menyetujui atas nama karyawan)
+  userId                      String
+  /// Keanggotaan karyawan yang terverifikasi pada PB-06/PB-13
+  employeeProfileId           String
+  /// Konteks organisasi/perusahaan tempat program investasi berjalan
+  companyId                   String
+  /// Produk RDPU (PB-15) yang tercantum dalam ringkasan persetujuan
+  productId                   String
+  /// Referensi versi dokumen ketentuan resmi yang disetujui
+  programTermId               String
+  /// active | superseded | revoked | expired
+  status                      String    @default("active")
+  /// Snapshot versi ketentuan saat konfirmasi (contoh: 1.2)
+  termsVersion                String
+  /// Kunci idempotensi opsional untuk mencegah duplikasi bukti saat konfirmasi berulang (EF-04)
+  idempotencyKey              String?   @unique
+  /// fixed_amount | percentage
+  contributionType            String
+  /// Nominal kontribusi dalam Rupiah penuh (diisi saat contributionType = "fixed_amount")
+  contributionAmountIdr       Int?
+  /// Persentase kontribusi dalam basis points, misal 500 = 5,00% (diisi saat contributionType = "percentage")
+  contributionPercentageBps   Int?
+  /// monthly | biweekly
+  frequency                   String
+  /// Snapshot immutabel nama produk & pihak pemroses saat persetujuan dicatat
+  productNameSnapshot         String
+  payrollProcessorSnapshot    String
+  investmentProcessorSnapshot String
+  /// Snapshot JSON ringkasan pilihan, ketentuan, dan risiko yang disetujui karyawan
+  choiceSummaryJson           String
+  /// Penanda tindakan afirmatif eksplisit karyawan (tidak boleh terpilih otomatis/default)
+  explicitAffirmation         Boolean   @default(true)
+  /// Timestamp resmi saat karyawan mengonfirmasi persetujuan
+  consentedAt                 DateTime  @default(now())
+  expiresAt                   DateTime?
+  revokedAt                   DateTime?
+  revokeReason                String?
+  ipAddress                   String?
+  userAgent                   String?
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employeeProfile EmployeeProfile       @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  company         Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product         InvestmentProduct     @relation(fields: [productId], references: [id], onDelete: Restrict)
+  programTerm     InvestmentProgramTerm @relation(fields: [programTermId], references: [id], onDelete: Restrict)
+
+  @@index([userId, status])
+  @@index([companyId, userId, status])
+  @@index([employeeProfileId, status])
+  @@index([productId])
+  @@index([programTermId])
+  @@index([consentedAt])
+  @@map("investment_program_consents")
 }

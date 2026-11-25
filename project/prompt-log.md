@@ -4,6 +4,265 @@ Format pencatatan sesi untuk menjamin transparansi perubahan arsitektur, basis k
 
 ---
 
+## Sesi 11E (Tahap 11E): 2026-11-25 — Implementasi Persetujuan Eksplisit Program Investasi (PB-16)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan kode PB15 yang sudah ada di @modules/investment/.
+> Kemudian baca seluruh dokumen PB16 di @product/investment/:
+> us16-...md, uf16-...md, wf16-...md, dan mo16-...html.
+>
+> Tugas:
+> Implementasikan fitur PB16 (Persetujuan Eksplisit Program Investasi) di modules/investment/:
+> - Skema validasi Zod yang mewajibkan pilihan produk RDPU, nominal/persentase kontribusi berkala per siklus payroll, serta seluruh checkbox persetujuan eksplisit bernilai true sebelum form dapat dikirim.
+> - Server Actions untuk: memeriksa status kepesertaan karyawan (memastikan karyawan sudah terundang/aktif di program perusahaan), menyimpan instruksi investasi berkala beserta catatan audit trail persetujuan (ID user, ID produk, nominal, versi syarat & ketentuan, dan timestamp persetujuan), serta fitur mengubah nominal atau menghentikan/mencabut persetujuan instruksi berkala.
+> - Bangun antarmuka formulir persetujuan, ringkasan instruksi aktif, dan riwayat persetujuan sesuai wf16 dan mo16.
+> - Hubungkan ke rute tipis di app/ dengan proteksi sesi JWT khusus karyawan peserta program, dan sambungkan tombol aksi dari halaman detail produk PB15 menuju alur persetujuan PB16.
+> - Jalankan npm run build di lokal untuk memastikan seluruh proyek (dari PB01 hingga PB16) lolos kompilasi Next.js & TypeScript tanpa error, lalu catat sesi ini ke project/prompt-log.md.
+> - Tampilkan rencana alur validasi dan struktur file terlebih dahulu sebelum menulis kode
+>
+> *(Dilanjutkan persetujuan eksekusi: "Sesuai")*
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database & Seed Ketentuan Program (`db/schema.prisma`, `modules/investment/server/program-term-seed.ts`, `db/seed-investment.mjs`)**
+- Tidak ada perubahan tabel atau migrasi baru karena `InvestmentProgramTerm`, `InvestmentProgramConsent`, dan `AuditLog` di `db/schema.prisma` telah mendukung penuh seluruh kebutuhan PB-16.
+- Menambahkan auto-seed idempoten dokumen ketentuan standar program (`Versi 1.2`) melalui `modules/investment/server/program-term-seed.ts` dan menyertakannya pada skrip CLI `db/seed-investment.mjs` (`npm run db:seed:investment`).
+
+**2. Modul Fitur Investasi PB-16 (`modules/investment/`)**
+- `types/program-consent.ts`: Tipe domain PB-16 (`ContributionType`, `ContributionFrequency`, `ProgramConsentStatus`, `ProgramTermSummary`, `EmployeeProgramEligibility`, `ProgramConsentChoiceSnapshot`, `ProgramConsentRecord`, `ProgramConsentAuditItem`, `ProgramConsentWorkspaceData`, `ProgramConsentInitialState`, dan kontrak hasil seluruh Server Action).
+- `constants/program-consent.ts`: Konstanta rute `/program/persetujuan`, batas & preset nominal Rupiah/persentase gaji (bps), label frekuensi siklus payroll, kode aksi audit (`PROGRAM_CONSENT_AUDIT_ACTIONS`), pemetaan badge status, formatter nilai kontribusi, serta microcopy Bahasa Indonesia baku (sapaan "Anda") selaras `wf16` & `mo16`.
+- `schemas/program-consent-schema.ts`: Skema Zod v4 (`submitProgramConsentSchema`, `updateProgramConsentSchema`, `revokeProgramConsentSchema`, `toProgramConsentFieldErrors`) yang mewajibkan pilihan produk RDPU, nominal/persentase berkala valid per siklus payroll, versi ketentuan, serta ketiga checkbox persetujuan eksplisit bernilai `true` (`z.literal(true)`).
+- `server/program-consent-service.ts` & `actions/program-consent-action.ts`: Layanan `server-only` dan 4 Server Actions terproteksi JWT (`loadProgramConsentWorkspaceAction`, `submitProgramConsentAction`, `updateProgramConsentAction`, `revokeProgramConsentAction`) untuk:
+  - Memeriksa keaktifan akun, peran khusus `employee` (menolak `company_admin` agar admin tidak dapat menyetujui atas nama karyawan & menolak `individual`), status keanggotaan karyawan aktif pada perusahaan (`EmployeeProfile`), dan status aktif program perusahaan (AF-01, AF-02).
+  - Menyimpan instruksi berkala + bukti persetujuan ke `investment_program_consents` beserta catatan audit trail atomik ke `audit_logs` (`userId`, `productId`, nominal/persentase, frekuensi, `termsVersion`, `consentedAt`, `ipAddress`, `userAgent`) dengan proteksi idempotensi (EF-04), anti-duplikasi consent aktif (AF-03), validasi minimum produk RDPU, dan deteksi perubahan versi ketentuan (AF-06).
+  - Mengubah nominal/persentase, produk RDPU, atau frekuensi instruksi aktif secara atomik (menandai bukti lama `superseded` dan membuat catatan bukti baru `active` + audit log `investment.consent.updated`).
+  - Menghentikan / mencabut persetujuan instruksi berkala secara eksplisit (`status: 'revoked'`, `revokedAt`, `revokeReason`, + audit log `investment.consent.revoked`).
+- Komponen UI & Views berbasis `@/shared/components/ui` (`min-h-[48px]`, `.tabular-nums`, `lucide-react` stroke 2px):
+  - `components/program-consent-status-screen.tsx`: Skeleton pemuatan, banner status/error, dan layar penuh AF-01 (sesi/akun), AF-02 (belum memenuhi syarat), EF-01 (dokumen belum tersedia), serta gagal muat.
+  - `components/program-consent-form.tsx`: Alur 2 langkah (`Langkah 1 dari 2: Tinjau` -> `Langkah 2 dari 2: Konfirmasi`), pemilih produk RDPU & nominal/persentase payroll, kartu Risiko & Ketentuan (`Baca Selengkapnya`), 3 checkbox persetujuan eksplisit (default tidak tercentang), modal konfirmasi batal (AF-05), dan proteksi klik ganda (EF-04).
+  - `components/program-consent-active-card.tsx`: Kartu ringkasan persetujuan & instruksi aktif dengan tombol **Ubah Kontribusi / Produk** dan **Hentikan / Cabut Persetujuan** beserta modal konfirmasi pencabutan eksplisit.
+  - `components/program-consent-history-list.tsx`: Daftar riwayat persetujuan (`Aktif`, `Diperbarui`, `Dicabut`, `Kedaluwarsa`) dan log aktivitas audit persetujuan.
+  - `views/program-consent-view.tsx`, `views/program-consent-loading.tsx`, dan ekspor barrel di `modules/investment/index.ts`.
+
+**3. Rute Tipis, Sambungan dari PB-15, & Sinkronisasi Navigasi (`app/program/persetujuan/`, `modules/investment/`, `modules/dashboard/`, `modules/auth/`)**
+- `app/program/persetujuan/page.tsx` & `app/program/persetujuan/loading.tsx`: Rute tipis `/program/persetujuan` berproteksi sesi JWT (`getCurrentSession()`, redirect ke `/login?reason=auth_required` jika tanpa sesi), mendukung query `?produk=<slug>` untuk memilih produk RDPU secara otomatis dari PB-15.
+- `modules/investment/components/rdpu-product-detail-panel.tsx`, `modules/investment/views/rdpu-product-detail-view.tsx`, `modules/investment/views/rdpu-catalog-view.tsx`: Menambahkan kartu/tombol aksi **Lanjutkan ke Persetujuan Program** (`/program/persetujuan?produk=<slug>`) pada halaman detail produk dan modal pratinjau cepat PB-15 khusus untuk akun karyawan.
+- `modules/investment/components/investment-shell.tsx`, `modules/dashboard/components/employee-dashboard-shell.tsx`, `modules/auth/components/profile-shell.tsx`: Menambahkan tautan menu navigasi **Program** (`/program/persetujuan`, ikon `FileCheck`) pada sidebar desktop dan bottom nav mobile khusus untuk akun karyawan.
+
+### 3. Status Verifikasi
+- `npm run db:seed:investment`: ✅ Sukses (`3 partner, 7 produk investasi, & ketentuan program v1.2 berhasil di-upsert`).
+- `npx tsc --noEmit`: ✅ Lolos (exit code 0, tanpa error TypeScript).
+- `npm run build`: ✅ Lolos (Next.js 14.2.24 mengompilasi seluruh 26 rute dari PB-01 hingga PB-16, termasuk `/program/persetujuan`, `/produk`, dan `/produk/[slug]`, tanpa error kompilasi, lint, maupun tipe).
+- Verifikasi data DB PB-16 (`verify-pb16-db.mjs`): ✅ Lolos (`activeTermVersions: ['1.2']`, `eligibleEmployeeRdpuCount: 4`).
+
+---
+
+## Sesi 11D (Tahap 11D): 2026-11-25 — Implementasi Informasi Produk Reksa Dana Pasar Uang / RDPU (PB-15)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan komponen bersama di @shared/.
+> Kemudian baca seluruh dokumen PB15 di @product/investment/:
+> us15-...md, uf15-...md, wf15-...md, dan mo15-...html.
+>
+> Tugas:
+> - Buat skrip seed data dummy (atau auto-seed saat data kosong) untuk daftar produk Reksa Dana Pasar Uang (RDPU) dari partner berizin OJK lengkap dengan parameter imbal hasil historis, tingkat risiko, manajer investasi, bank kustodian, minimum investasi, dan ringkasan prospektus/risiko sesuai wf15.
+> - Bangun modul modules/investment/ untuk PB15:
+>   - Data fetcher & filter produk RDPU.
+>   - Komponen katalog kartu produk, halaman/modal detail produk, serta bagian edukasi profil risiko dan disclaimer investasi sesuai wf15 dan mo15.
+> - Buat rute tipis di app/ dengan proteksi sesi JWT untuk role karyawan dan customer individu yang memiliki akses layanan investasi.
+> - Verifikasi tampilan responsif desktop & HP di lokal tanpa error, lalu catat ke project/prompt-log.md.
+> - Tampilkan rencana struktur file dan data seed terlebih dahulu
+>
+> *(Dilanjutkan persetujuan eksekusi: "Lanjutkan")*
+
+### 2. Perubahan yang Dilakukan
+
+**1. Perluasan Skema Database (`db/schema.prisma`, Khusus Tabel PB-15 `investment_products`)**
+- Menambahkan 5 kolom opsional (`nullable`, backward-compatible PB-16 & mendukung AF-06) pada model `InvestmentProduct` (`investment_products`): `investmentManager`, `historicalReturn1YrBps`, `historicalReturnPeriod`, `historicalReturnAsOf`, dan `prospectusSummary` tanpa mengubah tabel milik fitur lain.
+- Menjalankan migrasi `npx prisma migrate dev --name add-investment-product-rdpu-details` (`db/migrations/20261125020955_add_investment_product_rdpu_details/migration.sql`) dan meng-generate Prisma Client v6.19.3.
+
+**2. Skrip Seed & Auto-Seed Katalog RDPU (`db/seed-investment.mjs`, `modules/investment/server/rdpu-seed.ts`, `package.json`)**
+- Membuat data seed idempoten untuk 3 partner (`PT Mitra Investasi Nusantara (APERD)` OJK `KEP-142/PM.21/2023`, `PT Cakrawala Aset Digital (APERD)` OJK `KEP-089/PM.21/2024`, dan `PT Mitra Katalog Pending` untuk guardrail AF-08) serta 7 produk investasi (4 RDPU aktif MVP mencakup skenario lengkap AC-1, parsial AF-06, stale/gagal AF-05, dan filter akses khusus karyawan; 2 produk non-RDPU `fixed_income`/`equity` untuk guardrail AF-07; 1 RDPU partner `pending` untuk guardrail AF-08).
+- Mendukung auto-seed otomatis saat tabel kosong (`ensureRdpuCatalogSeeded()`) sekaligus CLI manual via `npm run db:seed:investment`.
+
+**3. Modul Fitur Investasi PB-15 (`modules/investment/`)**
+- `types/rdpu-catalog.ts`, `constants/rdpu-catalog.ts`, `schemas/rdpu-catalog-schema.ts`: Tipe domain PB-15, konstanta rute `/produk`, formatter WIB & basis points (`.tabular-nums`), konten edukasi profil risiko RDPU, microcopy Bahasa Indonesia baku (sapaan "Anda") selaras `wf15` & `mo15`, serta validasi Zod filter katalog & slug produk.
+- `server/rdpu-catalog-service.ts` & `actions/rdpu-catalog-action.ts`: Layanan `server-only` dan Server Actions terproteksi JWT (`getRdpuCatalogBySession`, `getRdpuProductDetailBySession`, `loadRdpuCatalogAction`, `loadRdpuProductDetailAction`) dengan otorisasi ketat untuk `employee` dan `individual` (menolak `company_admin`, karyawan `rejected`/`inactive`, dan customer individu `restricted` dengan layar AF-02), filter cakupan MVP hanya RDPU (`category = 'rdpu'`, `isMvpEligible = true`, `status = 'active'`, partner `verified` & `isActive = true`), pencarian/filter partner/minimum investasi/pengurutan, serta penanganan AF-01..AF-08 dan EF-01..EF-02.
+- Komponen UI & Views berbasis `@/shared/components/ui` (`min-h-[48px]`, `.tabular-nums`, `lucide-react` stroke 2px):
+  - `components/investment-shell.tsx`: Tata letak Pola B (Sidebar Desktop 240px `#0B192C` + Header Mobile 64px & Bottom Nav 3 menu 48px).
+  - `components/rdpu-status-banner.tsx`, `components/rdpu-filter-bar.tsx`, `components/rdpu-product-card.tsx`, `components/rdpu-product-detail-panel.tsx`, `components/rdpu-risk-education-section.tsx`, `components/rdpu-status-screen.tsx`.
+  - `views/rdpu-catalog-view.tsx` (katalog, filter server-backed, modal Pratinjau Cepat, & edukasi risiko), `views/rdpu-product-detail-view.tsx`, `views/rdpu-catalog-loading.tsx`, dan `index.ts`.
+
+**4. Rute Tipis & Sinkronisasi Navigasi (`app/produk/`, `modules/dashboard/`, `modules/auth/`)**
+- `app/produk/page.tsx` & `app/produk/[slug]/page.tsx`: Rute tipis terproteksi sesi JWT (`getCurrentSession()`, HTTP `307` redirect ke `/login?reason=auth_required` jika tidak terautentikasi) yang mendelegasikan seluruh tampilan ke `modules/investment`.
+- `modules/dashboard/components/employee-dashboard-shell.tsx`, `modules/auth/components/profile-shell.tsx`, `modules/auth/views/dashboard-preview.tsx`: Menambahkan tautan menu `Produk` (`/produk`, ikon `TrendingUp`) khusus untuk akun Karyawan & Customer Individu (disembunyikan dari Admin Perusahaan).
+
+### 3. Status Verifikasi
+- `npx prisma migrate dev --name add-investment-product-rdpu-details` & `npx prisma migrate status`: ✅ Sukses (`11 migrations found`, `Database schema is up to date!`, Prisma Client v6.19.3 ter-generate).
+- `npm run db:seed:investment`: ✅ Sukses (`3 partner & 7 produk investasi berhasil di-upsert`).
+- `npx tsc --noEmit`: ✅ Lolos (exit code 0).
+- `npm run build`: ✅ Lolos (Next.js 14.2.24 mengompilasi 25 rute termasuk `/produk` dan `/produk/[slug]` sebagai dynamic route tanpa galat).
+- Uji HTTP End-to-End dengan sesi JWT (`verify-pb15.mjs`): ✅ Lolos (`ALL_PB15_HTTP_E2E_VERIFICATION_TESTS_PASSED`) — memverifikasi AF-01 tanpa sesi/token palsu (`307` ke `/login?reason=auth_required`), AF-02 penolakan `company_admin`/`employee inactive`/`individual restricted` tanpa kebocoran katalog, AC-1..AC-4 untuk `employee` & `individual`, filter query string, AF-04 produk tidak tersedia/non-MVP/partner pending, AF-05 status `Belum Diperbarui` + timestamp terakhir, AF-06 fallback `"Tidak tersedia"`, AF-07 pengecualian non-RDPU, dan AF-08 banner sumber belum terverifikasi.
+- Uji Responsif Browser Headless Desktop & HP (`verify-pb15-responsive.mjs`, Microsoft Edge headless CDP): ✅ Lolos (`ALL_RESPONSIVE_CHECKS_PASSED`) — Desktop `1280×800` (`/produk`, modal Pratinjau Cepat, `/produk/rdpu-kas-likuid-nusantara`) dan Mobile `390×844` (`/produk` & `/produk/rdpu-kas-likuid-nusantara`) terverifikasi `innerWidth` presisi (`1280` & `390`), `overflowX: false`, sidebar desktop & bottom nav mobile tampil tepat sesuai breakpoint, seluruh kontrol interaktif utama `>= 48px`, dan `0` console/page error.
+
+---
+
+## Sesi 11C (Tahap 11C): 2026-11-25 — Implementasi Koneksi HRIS/Payroll Mode Sandbox (PB-14)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan struktur eksisting di @modules/program/.
+> Kemudian baca seluruh dokumen PB14 di @product/program/:
+> us14-...md, uf14-...md, wf14-...md, dan mo14-...html.
+>
+> Tugas:
+> Implementasikan fitur PB14 (Koneksi HRIS/Payroll Mode Sandbox) di modules/program/:
+> - Skema validasi Zod untuk konfigurasi konektor HRIS/payroll (provider HRIS, API endpoint/token simulasi, jadwal siklus payroll).
+> - Server Actions untuk: menyimpan konfigurasi koneksi sandbox, menjalankan simulasi test connection & sinkronisasi data karyawan dummy, serta memutuskan koneksi.
+> - Terapkan guardrail eksplisit bahwa sistem berjalan 100% dalam Mode Sandbox tanpa pemotongan gaji maupun transaksi finansial nyata, lengkap dengan pencatatan log aktivitas sinkronisasi.
+> - Bangun tampilan antarmuka sesuai wf14 dan mo14 (termasuk indikator badge Mode Sandbox yang jelas, status koneksi, dan riwayat sinkronisasi simulasi) menggunakan gaya dari shared/.
+> - Hubungkan ke rute tipis di app/ dengan validasi sesi JWT khusus admin perusahaan atau petugas integrasi berwenang.
+> - Jalankan pengecekan TypeScript, uji skenario koneksi berhasil & gagal di lokal, lalu perbarui project/prompt-log.md.
+> - Tampilkan rencana implementasi terlebih dahulu sebelum menulis kode
+>
+> *(Dilanjutkan persetujuan eksekusi: "Sesuai")*
+
+### 2. Perubahan yang Dilakukan
+
+**1. Perluasan Skema Database (`db/schema.prisma`, Khusus Tabel PB-14)**
+- Menambahkan kolom `payrollCycleSchedule String @default("monthly_25")` pada model `HrisPayrollIntegration` (`hris_payroll_integrations`) untuk menyimpan jadwal siklus payroll simulasi (`monthly_25 | monthly_end | biweekly | manual_sandbox`) tanpa mengubah tabel milik fitur lain.
+- Menjalankan migrasi `npx prisma migrate dev --name add-hris-payroll-cycle-schedule` (`db/migrations/20261125015233_add_hris_payroll_cycle_schedule/migration.sql`) dan meng-generate Prisma Client v6.19.3.
+
+**2. Modul Fitur Program PB-14 (`modules/program/`)**
+- `types/hris-integration.ts`: Definisi tipe domain PB-14 (`HrisSandboxEnvironment`, `HrisIntegrationStatus`, `HrisAuthMethod`, `HrisPayrollCycleSchedule`, `HrisSyncRunType`, `HrisSyncRunStatus`, `HrisSandboxApprovalStatus`, `HrisIntegrationItem`, `HrisSyncRunItem`, `HrisIntegrationWorkspaceData`, `HrisIntegrationInitialState`, serta 5 kontrak hasil Server Action).
+- `constants/hris-integration.ts`: Konstanta rute `/integrasi`, opsi penyedia HRIS sandbox (`VendorHR`, `PayrollPro`, `HRCloud`, `Talenta Sandbox`, `Gadjian Sandbox`), metode autentikasi, opsi jadwal siklus payroll simulasi, kode aksi audit PB-25 (`HRIS_AUDIT_ACTIONS`), pemetaan badge status koneksi & riwayat, serta seluruh microcopy Bahasa Indonesia baku selaras `wf14` & `mo14`.
+- `schemas/hris-integration-schema.ts`: Skema validasi Zod (`hrisIntegrationQuerySchema`, `saveHrisIntegrationSchema`, `retestHrisConnectionSchema`, `runHrisSandboxSyncSchema`, `disconnectHrisIntegrationSchema`) dengan validasi ketat HTTPS khusus sandbox (`validateSandboxEndpointUrl`), penolakan endpoint/host private & produksi serta token produksi `live_*`/`prod_*` (AF-05), penguncian `environment: z.literal('sandbox')`, dan pemeta error kolom (`toHrisIntegrationFieldErrors`).
+- `server/hris-sandbox-vault.ts`: Adapter Secret Vault terisolasi (`AES-256-GCM`) yang hanya menyimpan `credentialSecretRef` (`vault://sandbox/hris/...`) + `credentialMaskedHint` (`••••XXXX`) di database (bukan plaintext secret), mendukung rotasi & pencabutan secret serta simulasi kegagalan vault (AF-07).
+- `server/hris-sandbox-connector.ts`: Konektor simulasi HRIS/Payroll **100% Mode Sandbox** dengan guardrail eksplisit tanpa pemotongan gaji/transaksi finansial nyata (`isSimulatedData: true`, `payrollDeductionAmountIdr: 0`), sanitasi ringkasan agar secret tidak pernah bocor, simulasi uji koneksi berhasil & gagal (`ERR-AUTH`, `ERR-TIMEOUT`, `ERR-DISCONNECTED`, `ERR-SERVICE`), sinkronisasi data karyawan dummy sintetis, serta penolakan/karantina data non-uji (`rejected_non_sandbox_data`, AF-10).
+- `server/hris-integration-auth.ts`: Resolusi otorisasi berbasis sesi JWT terautentikasi untuk **Admin Perusahaan aktif** (via `queryCompanyAdminAuthorization` PB-12) maupun **Petugas Integrasi berwenang** (`company_integration_accesses` dengan scope `hris_sandbox_manage` / `hris_sandbox_view`), serta penolakan non-berwenang (AF-02) dan akses lintas perusahaan (EF-02).
+- `server/hris-integration-service.ts`: Layanan `server-only` (`getHrisIntegrationsBySession`, `saveAndTestHrisIntegrationBySession`, `retestHrisConnectionBySession`, `runHrisSandboxSyncBySession`, `disconnectHrisIntegrationBySession`) yang menegakkan pemeriksaan persetujuan sandbox perusahaan (`hrisSandboxApprovalStatus === 'approved'`, AF-03), menyimpan riwayat ke `hris_payroll_sync_runs` dan jejak audit PB-25 ke `audit_logs` secara atomik, serta mencabut secret vault saat koneksi diputus (AF-09).
+- `actions/hris-integration-action.ts`: 5 Server Actions Next.js (`loadHrisIntegrationsAction`, `saveAndTestHrisIntegrationAction`, `retestHrisConnectionAction`, `runHrisSandboxSyncAction`, `disconnectHrisIntegrationAction`) dengan verifikasi `getCurrentSession()`, metadata IP/User-Agent, dan `revalidatePath('/integrasi')`.
+- Komponen UI & View berbasis `@/shared/components/ui` (`Card`, `Button`, `Input`, `Badge`, `Modal`, `min-h-[48px]`, `.tabular-nums`, `lucide-react` stroke 2px):
+  - `components/hris-connection-list-card.tsx`, `components/hris-connection-detail-panel.tsx`, `components/hris-integration-form.tsx`, `components/hris-disconnect-modal.tsx`, `components/hris-status-screen.tsx`.
+  - `views/hris-integration-view.tsx`, `views/hris-integration-loading.tsx`, dan `index.ts`.
+
+**3. Thin Routes & Sinkronisasi Navigasi Pola B (`app/integrasi/`, `modules/dashboard/`, `modules/auth/`)**
+- `app/integrasi/page.tsx`: Rute tipis utama PB-14 (`/integrasi`) dengan verifikasi sesi JWT (`getCurrentSession()`), mendukung admin perusahaan & petugas integrasi berwenang, memeriksa `?companyId`/`?orgId` (EF-02), dan mendelegasikan tampilan ke `<HrisIntegrationView />`.
+- `app/integrasi/[companyId]/page.tsx`: Rute tipis pelindung akses lintas perusahaan berbasis path (EF-02).
+- `modules/dashboard/components/company-dashboard-shell.tsx` & `modules/auth/components/profile-shell.tsx`: Menambahkan menu navigasi `Integrasi` (`/integrasi`, ikon `Plug`) pada sidebar desktop dan navigasi bawah mobile.
+
+### 3. Status Verifikasi
+- `npx prisma migrate dev --name add-hris-payroll-cycle-schedule` & `npx prisma migrate status`: ✅ Sukses (`10 migrations found`, `Database schema is up to date!`, Prisma Client v6.19.3 ter-generate).
+- `npx tsc --noEmit`: ✅ Lolos (exit code 0).
+- `npm run build`: ✅ Lolos (Next.js 14.2.24 mengompilasi seluruh 23 rute termasuk `/integrasi` dan `/integrasi/[companyId]` sebagai dynamic route tanpa galat).
+- Uji unit/integrasi Zod & layanan PB-14 (`verify-pb14-logic.mjs`): ✅ Lolos (`ALL_PB14_SERVICE_AND_ZOD_TESTS_PASSED`) — mencakup validasi Zod AF-04/AF-05 (penolakan non-HTTPS, endpoint/token produksi, non-sandbox env), AF-02/EF-02, AF-03 belum disetujui sandbox, AF-07 gagal vault, EF-01 gangguan layanan, AC-1 koneksi berhasil + secret terenkripsi di vault tanpa plaintext di DB/log, AC-2/AF-06 uji gagal (`ERR-AUTH`), AC-3 sinkronisasi data karyawan dummy (`isSimulatedData: true`, 120 diterima), AF-08 timeout, AF-10 penolakan data non-uji (`rejected_non_sandbox_data`), otorisasi petugas integrasi (`hris_sandbox_view` vs `hris_sandbox_manage`), dan AC-4/AF-09 pemutusan koneksi + pencabutan vault secret.
+- Uji HTTP End-to-End dengan sesi JWT terhadap `next start` (`verify-pb14-e2e.mjs`): ✅ Lolos (`ALL_PB14_HTTP_E2E_VERIFICATION_TESTS_PASSED`) — memverifikasi AF-01 tanpa sesi/token palsu (`307` ke `/login?reason=auth_required`), AF-02 non-berwenang (`Akses Ditolak`), AC-1/UI admin approved (badge `Mode Sandbox`, banner guardrail, status `Terhubung`, riwayat `120 diterima, 0 ditolak`, hint `••••8899`, tanpa kebocoran `credentialSecretRef` maupun perusahaan lain), akses petugas integrasi eksplisit (`CompanyIntegrationAccess`), AF-03 perusahaan pending, EF-02 akses lintas perusahaan via query & path, serta pembersihan data uji otomatis.
+
+---
+
+## Sesi 11B (Tahap 11B): 2026-11-25 — Implementasi Undangan & Pengelolaan Peserta Karyawan (PB-13)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan referensi pola kode di @modules/dashboard/.
+> Kemudian baca seluruh dokumen PB13 di @product/program/:
+> us13-...md, uf13-...md, wf13-...md, dan mo13-...html.
+>
+> Tugas:
+> Buat modul modules/program/ untuk fitur PB13 (Undangan dan Pengelolaan Peserta Karyawan) yang mencakup:
+> - Skema validasi Zod untuk input undangan karyawan (email, nama, NIK/ID karyawan, divisi/jabatan sesuai spesifikasi uf13/wf13).
+> - Server Actions untuk: membuat undangan baru (mencegah duplikasi email aktif dalam satu organisasi), mengambil daftar peserta & status undangannya (misal: Pending, Terdaftar, Aktif, Dibatalkan), mengirim ulang undangan, serta mencabut/menonaktifkan peserta.
+> - Komponen UI sesuai wireframe wf13 dan mockup mo13 menggunakan komponen dasar dari shared/.
+> - Buat rute halaman tipis di app/ (sesuai rute pada uf13) dengan proteksi sesi JWT agar hanya admin perusahaan yang berwenang yang dapat mengaksesnya.
+> - Pastikan tidak ada error TypeScript (npx tsc --noEmit), uji alur tambah & kelola status undangan di lokal, lalu catat ringkasan sesi ke project/prompt-log.md.
+> - Tampilkan rencana struktur file terlebih dahulu sebelum menulis kode
+>
+> *(Dilanjutkan persetujuan eksekusi: "Ya")*
+
+### 2. Perubahan yang Dilakukan
+
+**1. Perluasan Skema Database (`db/schema.prisma`, Backward-Compatible PB-06)**
+- Menambahkan 5 kolom opsional (`nullable`) pada model `CompanyInvitation` (`company_invitations`): `inviteeEmail`, `inviteeName`, `employeeNumber`, `department`, `jobPosition`, serta indeks `@@index([companyId, inviteeEmail, status])` untuk mendukung undangan karyawan spesifik dan pencegahan duplikasi email aktif per organisasi tanpa merusak PB-06 maupun data eksisting.
+- Menjalankan migrasi `npx prisma migrate dev --name add-employee-invitation-target-fields` (`db/migrations/20261125012954_add_employee_invitation_target_fields/migration.sql`) dan meng-generate Prisma Client v6.19.3.
+- Daftar peserta tetap membaca dari `employee_profiles` (disinkronkan dengan `employee_registration_details`) tanpa membuat tabel keanggotaan kedua.
+
+**2. Modul Fitur Program PB-13 (`modules/program/`)**
+- `types/participant-management.ts`: Definisi tipe domain `InvitationEffectiveStatus`, `InvitationDeliveryStatus`, `ParticipantMembershipStatus`, `EmployeeInvitationItem`, `CompanyParticipantItem`, `ParticipantSummaryMetrics`, `ParticipantManagementData`, `ParticipantManagementInitialState`, dan 5 kontrak hasil Server Action.
+- `constants/participant-management.ts`: Konstanta rute `/peserta`, opsi masa berlaku (`7, 14, 30, 60, 90` hari), batas penggunaan, pemetaan lencana status, kode aksi audit PB-25 (`PROGRAM_AUDIT_ACTIONS`), pemformat tanggal WIB deterministik `formatShortIdDate()`, serta seluruh microcopy Bahasa Indonesia baku selaras `wf13` & `mo13`.
+- `schemas/participant-management-schema.ts`: Skema validasi Zod (`participantQuerySchema`, `createEmployeeInvitationSchema`, `resendEmployeeInvitationSchema`, `revokeEmployeeInvitationSchema`, `deactivateParticipantSchema`) dan pemeta error per kolom `toCreateInvitationFieldErrors()`.
+- `server/employee-invitation-delivery.ts`: Adapter pengiriman undangan karyawan terisolasi untuk penanganan jujur status `sent`/`failed` (AF-03).
+- `server/participant-management-service.ts`: Layanan `server-only` menggunakan otorisasi terpusat PB-12 (`queryCompanyAdminAuthorization` + `ensureExplicitCompanyAdminRecord`):
+  - `getParticipantManagementBySession()`: Mengambil ringkasan, daftar undangan, dan daftar peserta operasional minimum tanpa pernah mengakses saldo/portofolio/nominal investasi karyawan (AC-4), serta mendeteksi data peserta parsial (EF-03).
+  - `createEmployeeInvitationBySession()`: Membuat kode undangan acak `ORCA-XXXX-XXXX`, menyimpan hanya hash SHA-256 (identik dengan PB-06) + `codeSnippet`, mencegah duplikasi email aktif (baik undangan aktif yang belum kedaluwarsa maupun peserta aktif/menunggu di organisasi yang sama), menangani gagal kirim AF-03, dan mencatat `AuditLog`.
+  - `resendEmployeeInvitationBySession()`: Merotasi kode undangan aman, mengirim ulang notifikasi (AF-03), dan mencatat `AuditLog`.
+  - `revokeEmployeeInvitationBySession()`: Mengubah status undangan menjadi `revoked` + `revokedAt`/`revokedByUserId`/`revokeReason` + `AuditLog` secara atomik (AF-04).
+  - `deactivateParticipantBySession()`: Menonaktifkan peserta (`membershipStatus: 'inactive'`) secara atomik pada `employee_profiles` & `employee_registration_details` + `AuditLog`.
+- `actions/participant-management-action.ts`: 5 Server Actions Next.js (`loadParticipantManagementAction`, `createEmployeeInvitationAction`, `resendEmployeeInvitationAction`, `revokeEmployeeInvitationAction`, `deactivateParticipantAction`) dengan verifikasi `getCurrentSession()`, metadata IP/User-Agent, dan `revalidatePath('/peserta')` + `revalidatePath('/dashboard/perusahaan')`.
+- Komponen UI berbasis `@/shared/components/ui` (`Card`, `Button`, `Input`, `Badge`, `Modal`, `min-h-[48px]`, `.tabular-nums`, `lucide-react` stroke 2px):
+  - `components/participant-summary-card.tsx`, `components/invitation-list-card.tsx`, `components/create-invitation-form.tsx`, `components/participant-list-card.tsx`, `components/invitation-code-modal.tsx`, `components/participant-confirm-modals.tsx`, `components/participant-status-screen.tsx`.
+- `views/participant-management-view.tsx`, `views/participant-management-loading.tsx`, dan `index.ts`: Orkestrator client state PB-13 (Tab Undangan & Peserta, pemilih organisasi >1, banner status, dialog kode sekali tampil, modal konfirmasi cabut & nonaktifkan, serta barrel export client-safe).
+
+**3. Thin Routes & Sinkronisasi Navigasi Pola B (`app/peserta/`, `modules/dashboard/`, `modules/auth/`)**
+- `app/peserta/page.tsx`: Rute tipis utama PB-13 terproteksi sesi JWT (`getCurrentSession()`), khusus `company_admin`, memeriksa `?companyId`/`?orgId` (EF-02), dan mendelegasikan tampilan ke `<ParticipantManagementView />`.
+- `app/peserta/[companyId]/page.tsx`: Rute tipis pelindung akses lintas organisasi berbasis path (EF-02) tanpa kebocoran data target.
+- `modules/dashboard/components/company-dashboard-shell.tsx` & `modules/auth/components/profile-shell.tsx`: Menambahkan menu navigasi `Peserta` (`/peserta`, ikon `Users`) pada sidebar desktop dan navigasi bawah mobile khusus peran `company_admin`.
+
+### 3. Status Verifikasi
+- `npx prisma migrate dev --name add-employee-invitation-target-fields`: ✅ Sukses (migrasi `20261125012954_add_employee_invitation_target_fields` diterapkan & Prisma Client v6.19.3 ter-generate).
+- `npx prisma migrate status`: ✅ Lolos (`9 migrations found`, `Database schema is up to date!`).
+- `npx tsc --noEmit`: ✅ Lolos (exit code 0).
+- `npm run build`: ✅ Lolos (Next.js 14.2.24 mengompilasi 21 rute termasuk `/peserta` dan `/peserta/[companyId]` sebagai dynamic route).
+- Uji unit skema Zod & layanan PB-13 (`verify-pb13-logic.ts`): ✅ Lolos (`ALL_PB13_SERVICE_AND_ZOD_TESTS_PASSED`) — memverifikasi validasi kosong/angka/email/nama, pembuatan undangan & hash SHA-256 kompatibel PB-06, pencegahan duplikasi email aktif (undangan aktif & peserta aktif), skenario AF-03 gagal kirim & kirim ulang dengan rotasi kode, pencabutan undangan (termasuk izin mengundang ulang email setelah undangan dicabut), serta penonaktifan peserta.
+- Uji HTTP End-to-End dengan sesi JWT terhadap `next start` (`verify-pb13.mjs`): ✅ Lolos (`ALL_PB13_VERIFICATION_TESTS_PASSED`) — memverifikasi AF-01 (tanpa sesi → HTTP `307` ke `/login?reason=auth_required`), AF-02 (non-admin `employee` → layar `Akses Ditolak` tanpa kebocoran data), AC-1/AC-4 (admin melihat organisasinya & kode tersamar `ORCA-****-...` tanpa kebocoran organisasi lain), EF-02 (`?companyId=<OrgB>` & `/peserta/<OrgB>` → layar `Akses Ditolak` lintas organisasi), dan pembersihan data uji otomatis.
+
+---
+
+## Sesi 11 (Tahap 11A): 2026-11-25 — Skema Database & Migrasi Modul Program & Investasi (PB-13 s.d. PB-16)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @product/general/tech-stack.md, dan @db/schema.prisma.
+> Kemudian baca seluruh User Story dan User Flow untuk PB13 sampai PB16 di:
+> - @product/program/us13-undangan-pengelolaan-peserta-karyawan.md & uf13
+> - @product/program/us14-koneksi-hris-payroll-sandbox.md & uf14
+> - @product/investment/us15-informasi-produk-rdpu.md & uf15
+> - @product/investment/us16-persetujuan-eksplisit-program-investasi.md & uf16
+>
+> Tugas tahap ini (fokus database saja, belum menulis kode UI/backend):
+> Analisis kebutuhan data dari seluruh dokumen us dan uf tersebut, lalu normalisasikan ke dalam satu db/schema.prisma tanpa merusak tabel dan data yang sudah ada pada modul auth dan dashboard.
+> Tampilkan rencana perubahan db/schema.prisma dan daftar tabel/enum baru terlebih dahulu untuk saya tinjau. Setelah saya setujui, jalankan npx prisma migrate dev --name add-program-and-investment dan npx prisma generate.
+>
+> *(Dilanjutkan persetujuan eksekusi: "Jalankan")*
+
+### 2. Perubahan yang Dilakukan
+
+**1. Penambahan 7 Model Baru di `db/schema.prisma` (SQLite Prisma 6 — Enum Logis String Terdokumentasi)**
+- **PB-14 (Program — Integrasi HRIS/Payroll Sandbox):**
+  - `CompanyIntegrationAccess` (`company_integration_accesses`): otorisasi eksplisit petugas integrasi non-admin (`companyId`, `userId`, `permissionScope`, `status`, `grantedByUserId`, `revokedByUserId`, unik `[companyId, userId]`) terpisah dari `company_admins`.
+  - `HrisPayrollIntegration` (`hris_payroll_integrations`): konfigurasi koneksi HRIS/Payroll khusus mode `sandbox` (`companyId`, `name`, `providerName`, `environment`, `endpointUrl`, `authMethod`, `credentialSecretRef` tanpa plaintext secret, `credentialMaskedHint`, `status`, `lastTestedAt`, `lastSyncAt`, `lastErrorCode`, `lastErrorSummary`, `createdByUserId`, `updatedByUserId`, unik `[companyId, name]`).
+  - `HrisPayrollSyncRun` (`hris_payroll_sync_runs`): riwayat uji koneksi (`connection_test`) dan sinkronisasi data simulasi (`sandbox_sync`) (`integrationId`, `companyId`, `triggeredByUserId`, `runType`, `environment`, `status`, `isSimulatedData`, `recordsReceived`, `recordsAccepted`, `recordsRejected`, `safeErrorCode`, `sanitizedSummary`, `startedAt`, `completedAt`).
+- **PB-15 (Investment — Katalog Produk RDPU):**
+  - `InvestmentPartner` (`investment_partners`): master mitra investasi berizin (`code` unik, `name`, `licenseAuthority`, `licenseNumber`, `verificationStatus`, `isActive`, `verifiedAt`).
+  - `InvestmentProduct` (`investment_products`): katalog produk investasi dengan filter cakupan MVP RDPU (`partnerId`, `productCode` unik, `slug` unik, `name`, `category`, `isMvpEligible`, `status`, `summary`, `riskLevel`, `riskDisclosure`, `managementFeeText`, `managementFeeBps`, `otherFeeText`, `minimumInvestmentIdr`, `custodianBank`, `prospectusUrl`, `sourceSyncStatus`, `sourceUpdatedAt`, `lastSyncAttemptAt`, `lastSyncErrorCode`, `availableForEmployee`, `availableForIndividual`).
+- **PB-16 (Investment — Persetujuan Eksplisit Program Investasi):**
+  - `InvestmentProgramTerm` (`investment_program_terms`): master versi ketentuan program investasi payroll (`companyId?`, `productId?`, `version`, `title`, `summaryText`, `fullContent`, `riskDisclosureText`, `payrollProcessorName`, `investmentProcessorName`, `defaultContributionType`, `defaultAmountIdr`, `defaultPercentageBps`, `defaultFrequency`, `status`, `effectiveFrom`, `effectiveUntil`).
+  - `InvestmentProgramConsent` (`investment_program_consents`): log bukti persetujuan eksplisit investasi berkala oleh karyawan (`userId`, `employeeProfileId`, `companyId`, `productId`, `programTermId`, `status`, `termsVersion`, `idempotencyKey` unik untuk EF-04, `contributionType`, `contributionAmountIdr`, `contributionPercentageBps`, `frequency`, snapshot immutabel `productNameSnapshot`/`payrollProcessorSnapshot`/`investmentProcessorSnapshot`/`choiceSummaryJson`, `explicitAffirmation`, `consentedAt`, `expiresAt`, `revokedAt`, `revokeReason`, `ipAddress`, `userAgent`).
+
+**2. Perluasan Tabel Eksisting (*Backward-Compatible*, Tanpa Menghapus/Mengubah Kolom Lama)**
+- `Company` (`companies`): menambahkan `hrisSandboxApprovalStatus` (`@default("pending")`), `hrisSandboxApprovedAt`, indeks `[hrisSandboxApprovalStatus]`, dan relasi balik ke tabel PB-14/PB-16.
+- `CompanyInvitation` (`company_invitations`): menambahkan `createdByUserId`, `deliveryStatus` (`@default("not_sent")`), `deliveryError`, `lastSentAt`, `revokedAt`, `revokedByUserId`, `revokeReason`, indeks `[companyId, status]` & `[expiresAt]`, serta relasi balik `employeeProfiles` untuk kebutuhan PB-13 tanpa mematahkan PB-06.
+- `EmployeeProfile` (`employee_profiles`): menambahkan kolom opsional `invitationId` (FK ke `company_invitations`, `onDelete: SetNull`), indeks `[invitationId]`, serta relasi balik `investmentProgramConsents` tanpa membuat tabel keanggotaan kedua.
+- `User` (`users`): menambahkan relasi balik virtual Prisma (tanpa perubahan kolom SQL).
+
+**3. Migrasi Prisma**
+- Menerapkan migrasi `db/migrations/20261125012326_add_program_and_investment/migration.sql` dan meng-generate Prisma Client v6.19.3.
+
+### 3. Status Verifikasi
+- `npx prisma migrate dev --name add-program-and-investment`: ✅ Sukses (migrasi `20261125012326_add_program_and_investment` diterapkan ke SQLite `dev.db`).
+- `npx prisma generate`: ✅ Sukses (Prisma Client v6.19.3 ter-generate).
+- `npx prisma migrate status`: ✅ Lolos (`8 migrations found`, `Database schema is up to date!`).
+- `npm run type-check`: ✅ Lolos (`tsc --noEmit` exit code 0, seluruh modul `auth` & `dashboard` tetap kompatibel).
+- Uji integrasi skema & relasi database (`verify-pb13-pb16-schema.mjs`): ✅ Lolos (`ALL_PB13_TO_PB16_SCHEMA_RELATION_TESTS_PASSED`) — memverifikasi relasi FK lintas `User`, `Company`, `CompanyInvitation`, `EmployeeProfile`, `CompanyIntegrationAccess`, `HrisPayrollIntegration`, `HrisPayrollSyncRun`, `InvestmentPartner`, `InvestmentProduct`, `InvestmentProgramTerm`, `InvestmentProgramConsent`, constraint unik `idempotencyKey` (`P2002`), dan pembersihan data uji otomatis.
+
+---
+
 ## Sesi 10B (Tahap 10B): 2026-11-23 — Antarmuka Pengelolaan Organisasi & Manajemen Admin Perusahaan (PB-12)
 
 ### 1. Perintah Pengguna

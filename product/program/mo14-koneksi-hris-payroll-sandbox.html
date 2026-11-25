@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-14: Koneksi HRIS/Payroll (Mode Sandbox) — Orca Wealthtech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="font-sans bg-[#F8FAFC] text-[#334155] antialiased">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 44 46"><path fill="currentColor" d="M4 27C7 15 17 8 27 11c2-3 5-5 9-5-1 4-2 6-4 8 3 2 5 5 6 9-4-3-8-3-11-1-5 3-11 3-16 1-3-1-5-2-7 0z"/><circle cx="27" cy="16" r="1.4" fill="#48CFCB"/><path d="M3 34q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#1A5F7A" stroke-width="2.5" stroke-linecap="round"/><path d="M3 39q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/><path d="M3 44q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<aside class="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col justify-between bg-[#0B192C] p-6 text-white">
+  <div>
+    <div id="logoL"></div>
+    <nav class="mt-8 grid gap-2" aria-label="Navigasi utama">
+      <a href="#" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-transparent px-4 text-sm font-semibold text-[#CBD5E1] hover:bg-white/10 focus-visible:outline-none focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-transparent px-4 text-sm font-semibold text-[#CBD5E1] hover:bg-white/10 focus-visible:outline-none focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="building-2" class="w-5 h-5"></i>Organisasi</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-transparent px-4 text-sm font-semibold text-[#CBD5E1] hover:bg-white/10 focus-visible:outline-none focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="users" class="w-5 h-5"></i>Peserta</a>
+      <a href="#" aria-current="page" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-[#48CFCB] bg-white/10 px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="plug" class="w-5 h-5"></i>Integrasi</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-transparent px-4 text-sm font-semibold text-[#CBD5E1] hover:bg-white/10 focus-visible:outline-none focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="user" class="w-5 h-5"></i>Profil Saya</a>
+    </nav>
+  </div>
+  <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-full bg-[#1A5F7A] grid place-items-center text-sm font-semibold">SW</span><span class="leading-tight"><b class="block text-sm">Sarah Wijaya</b><span class="text-xs text-[#CBD5E1]">Admin Perusahaan</span></span></div>
+</aside>
+
+<header class="lg:hidden sticky top-0 z-30 bg-white border-b border-[#E2E8F0] px-4 min-h-[64px] flex items-center justify-between"><div id="logoM"></div><span class="w-10 h-10 rounded-full bg-[#1A5F7A] text-white grid place-items-center text-sm font-semibold">SW</span></header>
+
+<main class="lg:ml-60 pb-28 lg:pb-8"><div id="app" class="max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8"></div></main>
+
+<nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] px-4 py-2 grid grid-cols-3 gap-2" aria-label="Navigasi bawah">
+  <a href="#" class="min-h-[48px] flex flex-col items-center justify-center text-xs font-semibold text-[#64748B] rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+  <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center text-xs font-semibold text-[#0B192C] rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="plug" class="w-5 h-5"></i>Integrasi</a>
+  <a href="#" class="min-h-[48px] flex flex-col items-center justify-center text-xs font-semibold text-[#64748B] rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="user" class="w-5 h-5"></i>Profil</a>
+</nav>
+
+<div class="fixed bottom-24 lg:bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="swp" class="hidden w-72 max-h-[60vh] overflow-y-auto rounded-2xl bg-white border border-[#CBD5E1] shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)] p-2"></div>
+  <button id="swb" type="button" class="min-h-[48px] px-4 rounded-xl bg-[#0B192C] text-white text-sm font-semibold flex items-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="sliders-horizontal" class="w-5 h-5"></i>State</button>
+</div>
+
+<script>
+const REQ='Kolom ini wajib diisi.',URLM='Format alamat belum sesuai. Gunakan alamat https://.';
+const I0={nama:'HRIS Contoh Sandbox',prov:'VendorHR',st:'connected',tested:'23 Nov 2026, 09.00 WIB',sync:'23 Nov 2026, 09.15 WIB'};
+const R0=[{t:'sync',at:'23 Nov 09.15',res:'berhasil',info:'120 diterima, 0 ditolak'},{t:'test',at:'22 Nov 14.02',res:'gagal',info:'Kode: ERR-AUTH'}];
+const B={
+  ok:{t:'success',m:'Koneksi sandbox berhasil diuji dan tersimpan. Status: Terhubung.'},
+  sync:{t:'success',m:'Sinkronisasi uji selesai. 120 record diterima, 0 ditolak. Diperbarui 23 Nov 2026, 09.15 WIB.'},
+  prod:{t:'error',m:'Hanya endpoint dan kredensial sandbox yang diizinkan. Koneksi produksi ditolak.'},
+  fail:{t:'error',m:'Uji koneksi gagal. Periksa endpoint dan kredensial sandbox Anda, lalu coba lagi.'},
+  vault:{t:'error',m:'Kredensial belum dapat disimpan dengan aman. Konfigurasi belum aktif. Silakan coba lagi.'},
+  syncfail:{t:'error',m:'Sinkronisasi gagal atau melebihi batas waktu. Silakan coba lagi.'},
+  ef01:{t:'error',m:'Proses belum berhasil karena gangguan layanan. Silakan coba lagi.'}
+};
+const STATES={
+  default:{label:'Default',view:'list'},
+  focus:{label:'Focus/Active',view:'form',focus:1},
+  loadmuat:{label:'Loading Muat Data',load:1},
+  loaduji:{label:'Loading Uji Koneksi',view:'form',busy:'test',f:{nama:'HRIS Contoh Sandbox',prov:'VendorHR',endpoint:'https://sandbox.vendor.co.id/api',auth:'API Key',cred:'rahasia123'}},
+  loadsinkron:{label:'Loading Sinkronisasi',view:'detail',busy:'sync'},
+  empty:{label:'Empty (Belum Ada Integrasi)',view:'list',ints:[],runs:[]},
+  sukuji:{label:'Sukses Uji Koneksi',view:'detail',banner:B.ok},
+  suksinkron:{label:'Sukses Sinkronisasi',view:'detail',banner:B.sync},
+  af01:{label:'AF-01 Sesi Berakhir',session:1},
+  af02:{label:'AF-02 Tanpa Kewenangan',noaccess:1},
+  af03:{label:'AF-03 Belum Disetujui',view:'list',ints:[],runs:[],noapproval:1,banner:{t:'warning',m:'Perusahaan Anda belum disetujui untuk uji integrasi. Persetujuan diperlukan sebelum koneksi dapat dibuat.'}},
+  af04:{label:'AF-04 Field Tidak Valid',view:'form',f:{nama:'',prov:'',endpoint:'sandbox.vendor',auth:'',cred:''},err:{nama:REQ,prov:REQ,endpoint:URLM,auth:REQ,cred:REQ}},
+  af05:{label:'AF-05 Endpoint Produksi',view:'form',f:{nama:'HRIS Produksi',prov:'VendorHR',endpoint:'https://api.vendor.co.id/production',auth:'API Key',cred:'rahasia123'},banner:B.prod,err:{endpoint:'Endpoint bukan sandbox.'}},
+  af06:{label:'AF-06 Uji Gagal',view:'detail',st:'error',banner:B.fail,runs:[{t:'test',at:'23 Nov 10.30',res:'gagal',info:'Kode: ERR-AUTH'},...R0.slice(0,1)]},
+  af07:{label:'AF-07 Secret Vault Gagal',view:'form',f:{nama:'HRIS Contoh Sandbox',prov:'VendorHR',endpoint:'https://sandbox.vendor.co.id/api',auth:'API Key',cred:'vault'},banner:B.vault},
+  af08:{label:'AF-08 Sinkronisasi Gagal',view:'detail',banner:B.syncfail,retry:'sync',runs:[{t:'sync',at:'23 Nov 10.45',res:'gagal',info:'Kode: ERR-TIMEOUT'},...R0]},
+  af09:{label:'AF-09 Koneksi Terputus',view:'detail',st:'disconnected',banner:{t:'warning',m:'Koneksi terputus. Hasil payroll dan instruksi investasi tidak dianggap berhasil.'}},
+  af10:{label:'AF-10 Bukan Data Uji',view:'detail',banner:{t:'error',m:'Data yang diterima bukan data uji dan ditolak. Data tidak diteruskan ke proses payroll atau investasi.'},runs:[{t:'sync',at:'23 Nov 11.00',res:'ditolak',info:'Data bukan data uji'},...R0]},
+  ef01:{label:'EF-01 Gangguan Layanan',view:'form',f:{nama:'HRIS Contoh Sandbox',prov:'VendorHR',endpoint:'https://sandbox.vendor.co.id/api',auth:'API Key',cred:'layanan'},banner:B.ef01,retry:'test'},
+  ef02:{label:'EF-02 Lintas Perusahaan',forbid:1}
+};
+const BAN={error:['alert-circle','#EF4444','bg-[#FEF2F2] border-[#EF4444]'],success:['check-circle-2','#10B981','bg-[#ECFDF5] border-[#10B981]'],info:['info','#0284C7','bg-[#F0F9FF] border-[#0284C7]'],warning:['alert-triangle','#F59E0B','bg-[#FFFBEB] border-[#F59E0B]']};
+const FOC='!border-[#48CFCB] ring-4 ring-[#48CFCB]/25';
+const BASE='min-h-[48px] rounded-xl font-semibold inline-flex items-center justify-center gap-2 border-[1.5px] px-6 transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 focus-visible:border-[#48CFCB]';
+const PB=BASE+' w-full sm:w-auto bg-[#0B192C] border-[#0B192C] text-white hover:bg-[#162B47] disabled:bg-[#CBD5E1] disabled:border-[#CBD5E1] disabled:text-[#64748B] disabled:cursor-not-allowed';
+const SB=BASE+' w-full sm:w-auto bg-white border-[#CBD5E1] text-[#0B192C] hover:border-[#0B192C] disabled:text-[#64748B] disabled:cursor-not-allowed';
+const H1='font-head font-bold text-[24px] leading-8 lg:text-[28px] lg:leading-9 tracking-[-0.015em] text-[#0F172A]';
+const H3='font-head font-semibold text-[18px] leading-6 text-[#0F172A]';
+const CARD='rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)] p-6';
+let S,K='default',T;
+const fresh=k=>{const o=STATES[k];const ints=o.ints||[{...I0,...(o.st?{st:o.st}:{})}];return{view:'list',...o,ints,runs:(o.runs||R0).map(x=>({...x})),f:{nama:'',prov:'',endpoint:'',auth:'',cred:'',...(o.f||{})},err:{...(o.err||{})}}};
+S=fresh('default');
+
+const logo=r=>`<div class="flex items-center gap-3"><svg viewBox="0 0 44 46" class="w-11 h-11 ${r?'text-white':'text-[#0B192C]'}" aria-hidden="true"><use href="#orca"/></svg><div class="leading-none"><b class="block font-head font-extrabold text-[26px] ${r?'text-white':'text-[#0B192C]'}">orca</b><span class="block text-[9px] tracking-[.3em] font-semibold ${r?'text-[#CBD5E1]':'text-[#334155]'}">WEALTHTECH</span></div>${r?'<span class="ml-1 rounded-full bg-[#48CFCB] text-[#0B192C] text-xs font-semibold px-3 py-1">B2B2C</span>':''}</div>`;
+document.getElementById('logoL').innerHTML=logo(1);
+document.getElementById('logoM').innerHTML=logo(0);
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pill=(ic,c,bg,t)=>`<span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-[#334155] ${bg}"><i data-lucide="${ic}" class="w-4 h-4" style="color:${c}"></i>${t}</span>`;
+const PILL={connected:pill('check-circle-2','#10B981','bg-[#ECFDF5]','Terhubung'),disconnected:pill('alert-triangle','#F59E0B','bg-[#FFFBEB]','Terputus'),error:pill('alert-circle','#EF4444','bg-[#FEF2F2]','Galat'),sandbox:pill('flask-conical','#1A5F7A','bg-[#F1F5F9]','Sandbox'),berhasil:pill('check-circle-2','#10B981','bg-[#ECFDF5]','Berhasil'),gagal:pill('alert-circle','#EF4444','bg-[#FEF2F2]','Gagal'),ditolak:pill('x-circle','#EF4444','bg-[#FEF2F2]','Ditolak')};
+const errP=m=>`<p class="mt-1 flex items-start gap-1 text-xs leading-4 text-[#EF4444]" role="alert"><i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>${m}</p>`;
+const sk=h=>`<div class="${h} rounded-2xl bg-[#E2E8F0] animate-pulse"></div>`;
+
+function banner(){
+  if(!S.banner)return'';
+  const[i,c,cl]=BAN[S.banner.t];
+  return `<div class="mt-4 flex items-start gap-3 rounded-xl border p-4 text-sm text-[#334155] ${cl}" role="${S.banner.t==='error'?'alert':'status'}"><i data-lucide="${i}" class="w-5 h-5 shrink-0" style="color:${c}"></i><div class="flex-1"><p>${S.banner.m}</p>${S.retry?`<button id="retry" type="button" class="${SB} mt-3">Coba Lagi</button>`:''}</div></div>`;
+}
+const sandboxNote=()=>`<p class="mt-4 flex items-start gap-2 rounded-lg bg-[#F0F9FF] p-3 text-xs leading-4 text-[#0284C7]"><i data-lucide="flask-conical" class="w-4 h-4 shrink-0"></i>Mode Sandbox: tidak ada pemotongan gaji atau transaksi uang nyata.</p>`;
+const head=t=>`<h1 class="${H1}">${t}</h1>`;
+
+function listCol(){
+  const items=S.ints.map((x,i)=>`<li class="${CARD} !p-4"><p class="font-semibold text-[#0F172A]">${esc(x.nama)}</p><p class="mt-1 text-sm text-[#64748B]">Penyedia: ${esc(x.prov)}</p><div class="mt-2 flex flex-wrap gap-2">${PILL[x.st]}${PILL.sandbox}</div><p class="mt-2 text-xs text-[#64748B]">Uji terakhir: ${x.tested}</p><p class="text-xs text-[#64748B]">Sinkron terakhir: ${x.sync}</p><div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-1"><button data-a="detail" type="button" class="${SB}">Detail</button><span class="lg:hidden contents"><button data-a="test" type="button" class="${SB}">Uji Ulang</button><button data-a="sync" type="button" class="${SB}">Sinkronisasi Uji</button></span></div></li>`).join('');
+  const empty=`<div class="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-6 text-center"><i data-lucide="plug" class="w-6 h-6 mx-auto text-[#1A5F7A]"></i><h3 class="${H3} mt-2">Belum ada integrasi</h3><p class="mt-1 text-sm">${S.noapproval?'Integrasi dapat dibuat setelah perusahaan disetujui.':'Tambahkan koneksi sandbox pertama untuk mulai menguji.'}</p>${S.noapproval?'':`<button data-a="add" type="button" class="${PB} mt-4">Tambah Integrasi</button>`}</div>`;
+  return `<div class="${S.view==='detail'?'hidden lg:block':''}"><button data-a="add" type="button" ${S.noapproval?'disabled':''} class="${PB} w-full ${S.focus?FOC:''}"><i data-lucide="plus" class="w-5 h-5"></i>Tambah Integrasi</button><h2 class="${H3} mt-6 mb-3">Daftar Koneksi</h2>${S.ints.length?`<ul class="grid gap-3">${items}</ul>`:empty}</div>`;
+}
+function detailCol(){
+  const x=S.ints[0],b=S.busy==='sync'||S.busy==='test';
+  if(!x)return `<div class="hidden lg:block"><div class="${CARD} text-center text-sm">Pilih koneksi untuk melihat status dan riwayat.</div></div>`;
+  const runs=S.runs.map((r,i)=>`<li class="py-3 ${i?'border-t border-[#E2E8F0]':''}"><div class="flex items-center justify-between gap-2"><p class="text-base text-[#0F172A]">${r.t==='sync'?'Sinkronisasi Uji':'Uji Koneksi'}</p>${PILL[r.res]}</div><p class="text-xs text-[#64748B]">${r.at}</p><p class="text-sm">${r.info}</p></li>`).join('');
+  return `<div class="${S.view==='detail'?'':'hidden lg:block'}"><button data-a="back" type="button" class="${SB} lg:hidden mb-4"><i data-lucide="arrow-left" class="w-5 h-5"></i>Kembali</button>
+  <section class="${CARD}"><h2 class="${H3}">Status Koneksi</h2><p class="mt-3 text-base text-[#0F172A]">${esc(x.nama)}</p><div class="mt-2 flex flex-wrap gap-2">${PILL[x.st]}${PILL.sandbox}</div><p class="mt-3 text-sm"><span class="text-[#64748B]">Uji terakhir:</span> ${x.tested}</p><p class="mt-1 text-sm"><span class="text-[#64748B]">Sinkron terakhir:</span> ${x.sync}</p>
+  <div class="mt-4 flex flex-col sm:flex-row gap-3"><button data-a="test" type="button" ${b?'disabled':''} class="${SB}">${S.busy==='test'?'<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>Menguji Koneksi...':'<i data-lucide="refresh-cw" class="w-5 h-5"></i>Uji Ulang'}</button><button data-a="sync" type="button" ${b||x.st!=='connected'?'disabled':''} class="${PB}">${S.busy==='sync'?'<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>Menjalankan Sinkronisasi...':'<i data-lucide="rotate-cw" class="w-5 h-5"></i>Sinkronisasi Uji'}</button></div></section>
+  <section class="${CARD} mt-4"><h2 class="${H3}">Riwayat</h2><ul class="mt-2">${runs}</ul></section>
+  <p class="mt-4 flex items-start gap-2 rounded-lg bg-[#F0F9FF] p-3 text-xs leading-4 text-[#0284C7]"><i data-lucide="lock" class="w-4 h-4 shrink-0"></i>Kredensial tersimpan aman dan tidak ditampilkan.</p></div>`;
+}
+function fld(k,l,ph,type,opts){
+  const e=S.err[k],off=!!S.busy;
+  const ctl=opts?`<select id="f-${k}" data-k="${k}" ${off?'disabled':''} aria-invalid="${!!e}" class="flex-1 min-h-[48px] bg-transparent outline-none text-base text-[#0F172A]"><option value="">${ph}</option>${opts.map(o=>`<option ${S.f[k]===o?'selected':''}>${o}</option>`).join('')}</select>`
+   :`<input id="f-${k}" data-k="${k}" type="${type==='pw'&&!S.show?'password':'text'}" inputmode="${type==='url'?'url':'text'}" value="${esc(S.f[k])}" placeholder="${ph}" autocomplete="off" aria-invalid="${!!e}" ${off?'disabled':''} class="flex-1 min-w-0 min-h-[48px] bg-transparent outline-none text-base text-[#0F172A] placeholder:text-[#64748B]">${type==='pw'?`<button id="eye" type="button" aria-label="${S.show?'Sembunyikan':'Tampilkan'} kredensial" class="min-h-[48px] w-12 grid place-items-center text-[#64748B] rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="${S.show?'eye-off':'eye'}" class="w-5 h-5"></i></button>`:''}`;
+  return `<div class="mt-4"><label for="f-${k}" class="block text-sm font-semibold text-[#0F172A]">${l} <span class="text-[#EF4444]">*</span></label><div class="mt-2 flex items-center min-h-[48px] rounded-lg border-[1.5px] pl-4 ${type==='pw'?'pr-1':'pr-4'} ${off?'bg-[#F1F5F9]':'bg-white'} ${e?'border-[#EF4444]':'border-[#CBD5E1]'} focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25 ${S.focus&&k==='nama'?FOC:''}">${ctl}</div>${e&&e!==true?errP(e):''}</div>`;
+}
+function formView(){
+  const off=!!S.busy;
+  return head('Tambah Integrasi')+`<p class="mt-1 text-sm">Isi konfigurasi sandbox dari vendor Anda.</p>${banner()}
+  <form class="${CARD} mt-6 max-w-[640px]" novalidate onsubmit="return false">${fld('nama','Nama Integrasi','Nama integrasi')}${fld('prov','Penyedia HRIS/Payroll','Pilih penyedia','',['VendorHR','PayrollPro','HRCloud'])}${fld('endpoint','Endpoint Sandbox','https://sandbox.vendor.co.id/api','url')}${fld('auth','Metode Autentikasi','Pilih metode','',['API Key','OAuth Client Credentials'])}${fld('cred','Kredensial Sandbox','Masukkan kredensial','pw')}
+  <div class="mt-4"><label class="block text-sm font-semibold text-[#0F172A]">Environment</label><div class="mt-2 flex items-center justify-between min-h-[48px] rounded-lg border-[1.5px] border-[#CBD5E1] bg-[#F1F5F9] px-4 text-base text-[#64748B]" tabindex="0" role="textbox" aria-readonly="true"><span>Sandbox</span><i data-lucide="lock" class="w-4 h-4"></i></div></div>
+  <p class="mt-4 flex items-start gap-2 rounded-lg bg-[#F0F9FF] p-3 text-xs leading-4 text-[#0284C7]"><i data-lucide="lock" class="w-4 h-4 shrink-0"></i>Kredensial disimpan aman dan tidak ditampilkan kembali.</p>
+  <button id="save" type="button" ${off?'disabled':''} class="${PB} mt-6">${off?'<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>Menguji Koneksi...':'Simpan dan Uji Koneksi'}</button><button data-a="cancel" type="button" ${off?'disabled':''} class="${SB} mt-3">Batal</button></form>`;
+}
+const loadHtml=()=>head('Integrasi HRIS/Payroll')+`<p class="mt-3 flex items-center gap-2 text-sm text-[#64748B]"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>Memuat integrasi...</p><div class="mt-6 grid gap-4 lg:grid-cols-[1fr_1.4fr]" aria-busy="true">${sk('h-48')+sk('h-64')}</div>`;
+const msgView=(ic,c,bg,bd,title,msg,id,btn)=>`<div class="${CARD} text-center max-w-[560px] mx-auto mt-6"><span class="w-12 h-12 mx-auto rounded-full grid place-items-center ${bg}"><i data-lucide="${ic}" class="w-6 h-6" style="color:${c}"></i></span><h2 class="${H3} mt-3">${title}</h2><p class="mt-3 rounded-xl border ${bd} ${bg} p-4 text-sm leading-5 text-left" role="alert">${msg}</p>${S.toast?`<p class="mt-3 text-sm text-[#0284C7]" role="status">${S.toast}</p>`:''}<button id="${id}" type="button" class="${PB} mt-6">${btn}</button></div>`;
+const mainView=()=>head('Integrasi HRIS/Payroll')+`<p class="mt-1 text-sm">Uji koneksi HRIS/payroll di lingkungan sandbox.</p>${sandboxNote()}${banner()}<div class="mt-6 grid gap-6 lg:grid-cols-[340px_1fr] lg:items-start">${listCol()}${detailCol()}</div>`;
+
+const app=document.getElementById('app');
+function render(){
+  const a=document.activeElement,id=a?.id,pos=a?.selectionStart;
+  app.innerHTML=S.load?loadHtml()
+   :S.session?msgView('alert-triangle','#F59E0B','bg-[#FFFBEB]','border-[#F59E0B]','Sesi Berakhir','Sesi Anda telah berakhir. Silakan masuk kembali.','login','Masuk')
+   :S.noaccess?msgView('lock','#EF4444','bg-[#FEF2F2]','border-[#EF4444]','Akses Ditolak','Anda tidak memiliki kewenangan untuk mengelola integrasi perusahaan ini.','profil','Lihat Profil Saya')
+   :S.forbid?msgView('lock','#EF4444','bg-[#FEF2F2]','border-[#EF4444]','Akses Ditolak','Anda tidak memiliki akses ke integrasi perusahaan ini.','home','Kembali ke Integrasi Saya')
+   :S.view==='form'?formView():mainView();
+  lucide.createIcons();
+  if(id&&id.startsWith('f-')){const f=document.getElementById(id);if(f){f.focus();try{if(pos!=null)f.setSelectionRange(pos,pos)}catch(_){}}}
+  document.querySelectorAll('#swp button').forEach(x=>x.className=swc(x.dataset.k===K));
+}
+const swc=a=>`min-h-[48px] w-full text-left px-3 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 ${a?'bg-[#0B192C] text-white':'text-[#334155] hover:bg-[#F1F5F9]'}`;
+function setState(k){clearTimeout(T);K=k;S=fresh(k);render();window.scrollTo({top:0})}
+const now=()=>'23 Nov 2026, '+new Date().toTimeString().slice(0,5).replace(':','.')+' WIB';
+
+function save(){
+  const f=S.f,e={};
+  ['nama','prov','auth','cred'].forEach(k=>{if(!(f[k]||'').trim())e[k]=REQ});
+  const ep=(f.endpoint||'').trim();
+  if(!ep)e.endpoint=REQ;else if(!/^https:\/\/[^\s/]+\.[^\s/]{2,}(\/\S*)?$/.test(ep))e.endpoint=URLM;
+  if(Object.keys(e).length){S={...S,err:e,banner:null,retry:0,focus:0};render();const k=['nama','prov','endpoint','auth','cred'].find(k=>e[k]);document.getElementById('f-'+k).focus();return}
+  if(!/sandbox/i.test(ep)||/prod/i.test(ep)){S={...S,err:{endpoint:'Endpoint bukan sandbox.'},banner:B.prod,retry:0};render();return}
+  S={...S,busy:'test',err:{},banner:null,retry:0,focus:0,lastAct:'save'};render();
+  clearTimeout(T);T=setTimeout(()=>{
+    const c=f.cred.trim().toLowerCase();
+    if(c==='vault'){S={...S,busy:0,banner:B.vault};render();return}
+    if(c==='layanan'){S={...S,busy:0,retry:'test',banner:B.ef01};render();return}
+    if(c==='salah'){S={...S,busy:0,view:'detail',ints:[{nama:f.nama,prov:f.prov,st:'error',tested:now(),sync:'-'}],runs:[{t:'test',at:'Baru saja',res:'gagal',info:'Kode: ERR-AUTH'}],banner:B.fail};render();window.scrollTo({top:0});return}
+    S={...S,busy:0,view:'detail',ints:[{nama:f.nama,prov:f.prov,st:'connected',tested:now(),sync:'-'}],runs:[{t:'test',at:'Baru saja',res:'berhasil',info:'Koneksi sandbox valid'}],banner:B.ok};
+    render();window.scrollTo({top:0});
+  },900);
+}
+function act(kind){
+  if(!S.ints.length)return;
+  S={...S,busy:kind,view:'detail',banner:null,retry:0,lastAct:kind};render();
+  clearTimeout(T);T=setTimeout(()=>{
+    const x={...S.ints[0]};
+    if(kind==='sync'){x.sync=now();S={...S,busy:0,ints:[x],runs:[{t:'sync',at:'Baru saja',res:'berhasil',info:'120 diterima, 0 ditolak'},...S.runs],banner:B.sync}}
+    else{x.tested=now();x.st='connected';S={...S,busy:0,ints:[x],runs:[{t:'test',at:'Baru saja',res:'berhasil',info:'Koneksi sandbox valid'},...S.runs],banner:B.ok}}
+    render();
+  },1000);
+}
+
+app.addEventListener('input',e=>{
+  const k=e.target.dataset.k;if(!k)return;
+  S.f[k]=e.target.value;
+  if(S.err[k]){const x={...S.err};delete x[k];S={...S,err:x};render()}
+});
+app.addEventListener('change',e=>{const k=e.target.dataset.k;if(e.target.tagName==='SELECT'){S.f[k]=e.target.value;if(S.err[k]){const x={...S.err};delete x[k];S={...S,err:x};render()}}});
+app.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a],#save,#retry,#eye,#login,#profil,#home');if(!t)return;
+  const a=t.dataset.a||t.id;
+  switch(a){
+    case 'add':S={...S,view:'form',banner:null,err:{},retry:0,focus:0};render();document.getElementById('f-nama').focus();break;
+    case 'cancel':S={...S,view:'list',banner:null,err:{},retry:0};render();break;
+    case 'detail':S={...S,view:'detail',banner:null};render();break;
+    case 'back':S={...S,view:'list',banner:null};render();break;
+    case 'test':case 'sync':act(a);break;
+    case 'save':save();break;
+    case 'retry':S.view==='form'?save():act(S.retry==='sync'?'sync':'test');break;
+    case 'eye':S={...S,show:!S.show};render();break;
+    case 'login':S={...S,toast:'Mengarahkan Anda ke halaman Masuk...'};render();break;
+    case 'profil':S={...S,toast:'Membuka Profil Saya...'};render();break;
+    case 'home':setState('default');break;
+  }
+});
+
+const swp=document.getElementById('swp');
+swp.innerHTML=Object.entries(STATES).map(([k,v])=>`<button type="button" data-k="${k}">${v.label}</button>`).join('');
+swp.addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k)setState(k)});
+document.getElementById('swb').addEventListener('click',()=>swp.classList.toggle('hidden'));
+if(innerWidth>=1024)swp.classList.remove('hidden');
+render();
+</script>
+</body>
+</html>

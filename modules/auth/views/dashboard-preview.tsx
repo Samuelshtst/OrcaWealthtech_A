@@ -1,6 +1,6 @@
 import * as React from 'react';
 import Link from 'next/link';
-import { ShieldCheck, User } from 'lucide-react';
+import { ShieldCheck, TrendingUp, User } from 'lucide-react';
 import { OrcaLogo } from '@/shared/components/brand/orca-logo';
 import { Badge } from '@/shared/components/ui/badge';
 import { Card } from '@/shared/components/ui/card';
@@ -34,6 +34,15 @@ export function DashboardPreviewView({ user }: DashboardPreviewViewProps) {
               <roleOption.icon className="h-5 w-5 text-orca-accent" strokeWidth={2} aria-hidden="true" />
               <span>Ringkasan</span>
             </div>
+            {user.accountType !== 'company_admin' && (
+              <Link
+                href="/produk"
+                className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-3 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+              >
+                <TrendingUp className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                <span>Produk</span>
+              </Link>
+            )}
             <Link
               href={PROFILE_PATH}
               className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-3 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
@@ -105,6 +114,15 @@ export function DashboardPreviewView({ user }: DashboardPreviewViewProps) {
                 Peran tersimpan: <strong className="text-orca-ink-heading">{user.accountType}</strong>
               </span>
               <div className="flex flex-wrap items-center gap-3">
+                {user.accountType !== 'company_admin' && (
+                  <Link
+                    href="/produk"
+                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-orca-btn bg-orca-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-orca-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent"
+                  >
+                    <TrendingUp className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                    <span>Lihat Produk RDPU</span>
+                  </Link>
+                )}
                 <Link
                   href={PROFILE_PATH}
                   className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-orca-btn border-[1.5px] border-orca-border bg-white px-4 text-sm font-semibold text-orca-primary transition-colors hover:border-orca-primary hover:bg-orca-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent"

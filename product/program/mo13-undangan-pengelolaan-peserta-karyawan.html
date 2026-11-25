@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-13: Undangan dan Pengelolaan Peserta Karyawan — Orca Wealthtech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="font-sans bg-[#F8FAFC] text-[#334155] antialiased">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 44 46"><path fill="currentColor" d="M4 27C7 15 17 8 27 11c2-3 5-5 9-5-1 4-2 6-4 8 3 2 5 5 6 9-4-3-8-3-11-1-5 3-11 3-16 1-3-1-5-2-7 0z"/><circle cx="27" cy="16" r="1.4" fill="#48CFCB"/><path d="M3 34q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#1A5F7A" stroke-width="2.5" stroke-linecap="round"/><path d="M3 39q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/><path d="M3 44q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<aside class="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col justify-between bg-[#0B192C] p-6 text-white">
+  <div>
+    <div id="logoL"></div>
+    <nav class="mt-8 grid gap-2" aria-label="Navigasi utama">
+      <a href="#" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-transparent px-4 text-sm font-semibold text-[#CBD5E1] hover:bg-white/10 focus-visible:outline-none focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-transparent px-4 text-sm font-semibold text-[#CBD5E1] hover:bg-white/10 focus-visible:outline-none focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="building-2" class="w-5 h-5"></i>Organisasi</a>
+      <a href="#" aria-current="page" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-[#48CFCB] bg-white/10 px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="users" class="w-5 h-5"></i>Peserta</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 rounded-xl border-2 border-transparent px-4 text-sm font-semibold text-[#CBD5E1] hover:bg-white/10 focus-visible:outline-none focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="user" class="w-5 h-5"></i>Profil Saya</a>
+    </nav>
+  </div>
+  <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-full bg-[#1A5F7A] grid place-items-center text-sm font-semibold">SW</span><span class="leading-tight"><b class="block text-sm">Sarah Wijaya</b><span class="text-xs text-[#CBD5E1]">Admin Perusahaan</span></span></div>
+</aside>
+
+<header class="lg:hidden sticky top-0 z-30 bg-white border-b border-[#E2E8F0] px-4 min-h-[64px] flex items-center justify-between"><div id="logoM"></div><span class="w-10 h-10 rounded-full bg-[#1A5F7A] text-white grid place-items-center text-sm font-semibold">SW</span></header>
+
+<main class="lg:ml-60 pb-28 lg:pb-8"><div id="app" class="max-w-[1100px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8"></div></main>
+<div id="modal"></div>
+
+<nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] px-4 py-2 grid grid-cols-3 gap-2" aria-label="Navigasi bawah">
+  <a href="#" class="min-h-[48px] flex flex-col items-center justify-center text-xs font-semibold text-[#64748B] rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+  <a href="#" aria-current="page" class="min-h-[48px] flex flex-col items-center justify-center text-xs font-semibold text-[#0B192C] rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="users" class="w-5 h-5"></i>Peserta</a>
+  <a href="#" class="min-h-[48px] flex flex-col items-center justify-center text-xs font-semibold text-[#64748B] rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="user" class="w-5 h-5"></i>Profil</a>
+</nav>
+
+<div class="fixed bottom-24 lg:bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="swp" class="hidden w-64 max-h-[60vh] overflow-y-auto rounded-2xl bg-white border border-[#CBD5E1] shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)] p-2"></div>
+  <button id="swb" type="button" class="min-h-[48px] px-4 rounded-xl bg-[#0B192C] text-white text-sm font-semibold flex items-center gap-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="sliders-horizontal" class="w-5 h-5"></i>State</button>
+</div>
+
+<script>
+const INV0=[{c:'ORCA-****-7K2',d:'Berlaku sampai 30 Des 2026',u:[12,50],st:'aktif'},{c:'ORCA-****-3M9',d:'Berlaku sampai 30 Nov 2026',u:[20,50],st:'kedaluwarsa'},{c:'ORCA-****-5Q1',d:'Dicabut 10 Nov 2026',u:[3,50],st:'dicabut'}];
+const PES0=[{n:'Budi Santoso',d:'Operasional',st:'aktif'},{n:'Rina Pratama',d:'Keuangan',st:'menunggu'},{n:'Agus Salim',d:'Operasional',st:'aktif'}];
+const REQ='Kolom ini wajib diisi.',NUM='Masukkan angka lebih dari 0.';
+const SENT={t:'warning',m:'Undangan sudah dibuat, tetapi pengiriman belum berhasil. Kami belum dapat memastikan undangan diterima karyawan.'};
+const STATES={
+  default:{label:'Default (Tab Undangan)',tab:'inv'},
+  focus:{label:'Focus/Active',tab:'inv',focus:1,form:1},
+  loadmuat:{label:'Loading Muat Data',load:1},
+  loadbuat:{label:'Loading Buat Undangan',tab:'inv',form:1,busy:1},
+  emptyinv:{label:'Empty Undangan',tab:'inv',inv:[]},
+  emptypes:{label:'Empty Peserta',tab:'pes',pes:[],total:0},
+  sukses:{label:'Sukses Buat Undangan',tab:'inv',dialog:'ORCA-9X4K-2M7T',banner:{t:'success',m:'Undangan berhasil dibuat. Salin kode sekarang; kode tidak akan ditampilkan lagi.'},inv:[{c:'ORCA-****-2M7',d:'Berlaku sampai 23 Des 2026',u:[0,50],st:'aktif'},...INV0]},
+  cabutk:{label:'Konfirmasi Cabut',tab:'inv',confirm:0},
+  cabutok:{label:'Sukses Cabut',tab:'inv',banner:{t:'success',m:'Undangan berhasil dicabut dan tidak dapat digunakan lagi.'},inv:[{...INV0[0],st:'dicabut',d:'Dicabut 23 Nov 2026'},INV0[1],INV0[2]]},
+  valk:{label:'Validasi Kosong',tab:'inv',form:1,fv:{masa:'',batas:''},err:{masa:REQ,batas:REQ}},
+  valn:{label:'Validasi Angka',tab:'inv',form:1,fv:{masa:'30',batas:'0'},err:{batas:NUM}},
+  af01:{label:'AF-01 Sesi Berakhir',session:1},
+  af02:{label:'AF-02 Bukan Admin Berwenang',noaccess:1},
+  af03:{label:'AF-03 Pengiriman Gagal',tab:'inv',banner:SENT,inv:[{c:'ORCA-****-8P3',d:'Berlaku sampai 23 Des 2026',u:[0,50],st:'gagal'},...INV0]},
+  af04:{label:'AF-04 Kedaluwarsa/Dicabut',tab:'inv',banner:{t:'info',m:'Undangan ini sudah tidak berlaku. Buat undangan baru bila diperlukan.'}},
+  af05:{label:'AF-05 Batas Tercapai',tab:'inv',banner:{t:'warning',m:'Batas penggunaan tercapai. Undangan tidak dapat digunakan lagi.'},inv:[{c:'ORCA-****-9L6',d:'Berlaku sampai 20 Des 2026',u:[50,50],st:'batas'},...INV0]},
+  af06:{label:'AF-06 Sudah Jadi Peserta',tab:'pes',banner:{t:'info',m:'Karyawan ini sudah menjadi peserta. Status keanggotaan: Aktif.'}},
+  ef01:{label:'EF-01 Gangguan Layanan',tab:'inv',form:1,retry:1,fv:{masa:'30',batas:'888'},banner:{t:'error',m:'Proses belum berhasil karena gangguan layanan. Silakan coba lagi.'}},
+  ef02:{label:'EF-02 Lintas Organisasi',forbid:1},
+  ef03:{label:'EF-03 Data Peserta Parsial',tab:'pes',banner:{t:'warning',m:'Sebagian data peserta sementara tidak tersedia.'},pes:[{n:'Budi Santoso',d:'-',st:'aktif'},{n:'Rina Pratama',d:'-',st:'-'},{n:'Agus Salim',d:'Operasional',st:'aktif'}]}
+};
+const BAN={error:['alert-circle','#EF4444','bg-[#FEF2F2] border-[#EF4444]'],success:['check-circle-2','#10B981','bg-[#ECFDF5] border-[#10B981]'],info:['info','#0284C7','bg-[#F0F9FF] border-[#0284C7]'],warning:['alert-triangle','#F59E0B','bg-[#FFFBEB] border-[#F59E0B]']};
+const FOC='!border-[#48CFCB] ring-4 ring-[#48CFCB]/25';
+const BASE='min-h-[48px] rounded-xl font-semibold inline-flex items-center justify-center gap-2 border-[1.5px] px-6 transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 focus-visible:border-[#48CFCB]';
+const PB=BASE+' w-full sm:w-auto bg-[#0B192C] border-[#0B192C] text-white hover:bg-[#162B47] disabled:bg-[#CBD5E1] disabled:border-[#CBD5E1] disabled:text-[#64748B] disabled:cursor-not-allowed';
+const SB=BASE+' w-full sm:w-auto bg-white border-[#CBD5E1] text-[#0B192C] hover:border-[#0B192C] disabled:text-[#64748B] disabled:cursor-not-allowed';
+const DB=BASE+' w-full bg-[#EF4444] border-[#EF4444] text-white';
+const H1='font-head font-bold text-[24px] leading-8 lg:text-[28px] lg:leading-9 tracking-[-0.015em] text-[#0F172A]';
+const H3='font-head font-semibold text-[18px] leading-6 text-[#0F172A]';
+const CARD='rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)] p-6';
+let S,K='default',T;
+const fresh=k=>{const o=STATES[k];return{tab:'inv',total:128,...o,inv:(o.inv||INV0).map(x=>({...x})),pes:(o.pes||PES0).map(x=>({...x})),fv:{masa:'30',batas:'50',...(o.fv||{})},err:{...(o.err||{})}}};
+S=fresh('default');
+
+const logo=r=>`<div class="flex items-center gap-3"><svg viewBox="0 0 44 46" class="w-11 h-11 ${r?'text-white':'text-[#0B192C]'}" aria-hidden="true"><use href="#orca"/></svg><div class="leading-none"><b class="block font-head font-extrabold text-[26px] ${r?'text-white':'text-[#0B192C]'}">orca</b><span class="block text-[9px] tracking-[.3em] font-semibold ${r?'text-[#CBD5E1]':'text-[#334155]'}">WEALTHTECH</span></div>${r?'<span class="ml-1 rounded-full bg-[#48CFCB] text-[#0B192C] text-xs font-semibold px-3 py-1">B2B2C</span>':''}</div>`;
+document.getElementById('logoL').innerHTML=logo(1);
+document.getElementById('logoM').innerHTML=logo(0);
+const pill=(ic,c,bg,t)=>`<span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-[#334155] ${bg}"><i data-lucide="${ic}" class="w-4 h-4" style="color:${c}"></i>${t}</span>`;
+const PILL={aktif:pill('check-circle-2','#10B981','bg-[#ECFDF5]','Aktif'),kedaluwarsa:pill('clock','#64748B','bg-[#F1F5F9]','Kedaluwarsa'),dicabut:pill('x-circle','#EF4444','bg-[#FEF2F2]','Dicabut'),gagal:pill('alert-circle','#EF4444','bg-[#FEF2F2]','Gagal Terkirim'),batas:pill('alert-triangle','#F59E0B','bg-[#FFFBEB]','Batas Tercapai'),menunggu:pill('clock','#F59E0B','bg-[#FFFBEB]','Menunggu Verifikasi'),'-':pill('minus-circle','#64748B','bg-[#F1F5F9]','Tidak tersedia')};
+const errP=m=>`<p class="mt-1 flex items-start gap-1 text-xs leading-4 text-[#EF4444]" role="alert"><i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>${m}</p>`;
+const sk=h=>`<div class="${h} rounded-2xl bg-[#E2E8F0] animate-pulse"></div>`;
+
+function banner(){
+  if(!S.banner)return'';
+  const[i,c,cl]=BAN[S.banner.t];
+  return `<div class="mt-4 flex items-start gap-3 rounded-xl border p-4 text-sm text-[#334155] ${cl}" role="${S.banner.t==='error'?'alert':'status'}"><i data-lucide="${i}" class="w-5 h-5 shrink-0" style="color:${c}"></i><div class="flex-1"><p>${S.banner.m}</p>${S.retry?`<button id="retry" type="button" class="${SB} mt-3">Coba Lagi</button>`:''}</div></div>`;
+}
+const tabs=()=>`<div role="tablist" aria-label="Bagian halaman" class="mt-6 grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#F1F5F9]">${[['inv','Undangan'],['pes','Peserta']].map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${S.tab===k}" class="min-h-[48px] rounded-lg px-2 text-sm font-semibold border-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 ${S.tab===k?'bg-white text-[#0B192C] border-[#48CFCB]':'border-transparent text-[#64748B]'}">${l}</button>`).join('')}</div>`;
+const summary=()=>`<section class="${CARD} mt-4 grid grid-cols-2 gap-4"><div><p class="text-xs text-[#64748B]">Undangan aktif</p><p class="mt-1 font-head font-bold text-[24px] leading-8 text-[#0F172A] tabular-nums">${S.inv.filter(i=>i.st==='aktif').length}</p></div><div><p class="text-xs text-[#64748B]">Total peserta</p><p class="mt-1 font-head font-bold text-[24px] leading-8 text-[#0F172A] tabular-nums">${S.total}</p></div></section>`;
+
+function invList(){
+  if(!S.inv.length)return `<div class="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-6 text-center"><i data-lucide="ticket" class="w-6 h-6 mx-auto text-[#1A5F7A]"></i><h3 class="${H3} mt-2">Belum ada undangan</h3><p class="mt-1 text-sm">Buat undangan pertama untuk mengundang karyawan.</p><button data-a="open" type="button" class="${PB} mt-4">Buat Undangan</button></div>`;
+  return `<ul class="grid gap-3">${S.inv.map((v,i)=>`<li class="${CARD} !p-4"><div class="flex items-start justify-between gap-2"><p class="font-semibold text-[#0F172A] tabular-nums">${v.c}</p>${PILL[v.st]}</div><p class="mt-1 text-sm text-[#64748B]">${v.d}</p><p class="mt-1 text-sm">Penggunaan: <b class="tabular-nums text-[#0F172A]">${v.u[0]} / ${v.u[1]}</b></p>${v.st==='aktif'?`<button data-cabut="${i}" type="button" class="${SB} mt-3">Cabut Undangan</button>`:''}${v.st==='gagal'?`<button data-resend="${i}" type="button" class="${SB} mt-3">Kirim Ulang</button>`:''}</li>`).join('')}</ul>`;
+}
+function fld(k,l,ph){
+  const e=S.err[k],off=S.busy;
+  return `<div class="mt-4"><label for="f-${k}" class="block text-sm font-semibold text-[#0F172A]">${l} <span class="text-[#EF4444]">*</span></label><div class="mt-2 flex items-center min-h-[48px] rounded-lg border-[1.5px] px-4 ${off?'bg-[#F1F5F9]':'bg-white'} ${e?'border-[#EF4444]':'border-[#CBD5E1]'} focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25 ${S.focus?FOC:''}">${k==='masa'?`<select id="f-masa" data-k="masa" ${off?'disabled':''} aria-invalid="${!!e}" class="flex-1 min-h-[48px] bg-transparent outline-none text-base text-[#0F172A]"><option value="">Pilih masa berlaku</option>${[7,14,30,60,90].map(d=>`<option value="${d}" ${S.fv.masa==d?'selected':''}>${d} hari</option>`).join('')}</select>`:`<input id="f-${k}" data-k="${k}" type="text" inputmode="numeric" value="${S.fv[k]}" placeholder="${ph}" autocomplete="off" aria-invalid="${!!e}" ${off?'disabled':''} class="flex-1 min-w-0 min-h-[48px] bg-transparent outline-none text-base text-[#0F172A] placeholder:text-[#64748B]">`}</div>${e?errP(e):''}</div>`;
+}
+function formCard(){
+  const off=S.busy;
+  return `<section class="${CARD} ${S.form?'':'hidden lg:block'}"><h2 class="${H3}">Buat Undangan</h2><p class="mt-1 text-sm">Atur masa berlaku dan batas penggunaan.</p><form novalidate onsubmit="return false">${fld('masa','Masa Berlaku')}${fld('batas','Batas Penggunaan','Contoh: 50')}<p class="mt-4 flex items-start gap-2 rounded-lg bg-[#F0F9FF] p-3 text-xs leading-4 text-[#0284C7]"><i data-lucide="info" class="w-4 h-4 shrink-0"></i>Kode undangan hanya tampil sekali setelah dibuat.</p><button id="create" type="button" ${off?'disabled':''} class="${PB} mt-4 w-full">${off?'<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>Membuat Undangan...':'Buat Undangan'}</button><button data-a="close" type="button" ${off?'disabled':''} class="${SB} mt-3 w-full lg:hidden">Batal</button></form></section>`;
+}
+function invTab(){
+  return `<div class="mt-4 grid gap-4 lg:grid-cols-[1fr_340px] lg:items-start"><div><button data-a="open" type="button" class="${PB} w-full lg:hidden ${S.form?'hidden':''}"><i data-lucide="plus" class="w-5 h-5"></i>Buat Undangan</button><h2 class="${H3} mt-4 lg:mt-0 mb-3">Daftar Undangan</h2>${invList()}</div>${formCard()}</div>`;
+}
+function pesTab(){
+  if(!S.pes.length)return `<div class="mt-4 rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-6 text-center"><i data-lucide="users" class="w-6 h-6 mx-auto text-[#1A5F7A]"></i><h3 class="${H3} mt-2">Belum ada peserta</h3><p class="mt-1 text-sm">Peserta akan tampil setelah karyawan bergabung melalui undangan.</p><button data-t="inv" type="button" class="${PB} mt-4">Lihat Undangan</button></div>`;
+  return `<section class="${CARD} mt-4 !p-0 overflow-hidden"><h2 class="${H3} p-4 pb-2">Daftar Peserta</h2><div class="hidden lg:grid grid-cols-[2fr_1.5fr_1.5fr] gap-3 px-4 py-2 bg-[#F1F5F9] text-xs font-semibold text-[#64748B]"><span>Nama</span><span>Divisi</span><span>Status</span></div><ul>${S.pes.map(p=>`<li class="grid lg:grid-cols-[2fr_1.5fr_1.5fr] gap-1 lg:gap-3 lg:items-center px-4 py-3 border-t border-[#E2E8F0] min-h-[48px]"><span class="text-base text-[#0F172A]">${p.n}</span><span class="text-sm ${p.d==='-'?'text-[#64748B]':''}">${p.d}</span><span>${PILL[p.st]}</span></li>`).join('')}</ul></section><p class="mt-4 flex items-start gap-2 rounded-lg bg-[#F0F9FF] p-3 text-xs leading-4 text-[#0284C7]"><i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>Saldo dan portofolio karyawan tidak ditampilkan.</p>`;
+}
+const head=()=>`<h1 class="${H1}">Undangan dan Peserta</h1><p class="mt-1 text-sm">Kelola undangan dan pantau peserta karyawan.</p>`;
+const dash=()=>head()+banner()+tabs()+summary()+(S.tab==='inv'?invTab():pesTab());
+const loadHtml=()=>head()+`<p class="mt-3 flex items-center gap-2 text-sm text-[#64748B]"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>Memuat undangan dan peserta...</p><div class="mt-6 grid gap-4" aria-busy="true">${sk('h-14')+sk('h-24')+sk('h-40')+sk('h-40')}</div>`;
+const msgView=(ic,c,bg,bd,title,msg,id,btn)=>`<div class="${CARD} text-center max-w-[560px] mx-auto mt-6"><span class="w-12 h-12 mx-auto rounded-full grid place-items-center ${bg}"><i data-lucide="${ic}" class="w-6 h-6" style="color:${c}"></i></span><h2 class="${H3} mt-3">${title}</h2><p class="mt-3 rounded-xl border ${bd} ${bg} p-4 text-sm leading-5 text-left" role="alert">${msg}</p>${S.toast?`<p class="mt-3 text-sm text-[#0284C7]" role="status">${S.toast}</p>`:''}<button id="${id}" type="button" class="${PB} mt-6">${btn}</button></div>`;
+const WR=['alert-triangle','#F59E0B','bg-[#FFFBEB]','border-[#F59E0B]'];
+
+function modalHtml(){
+  if(S.dialog)return `<div class="fixed inset-0 z-[60] grid place-items-center p-4 bg-[#0B192C]/55" role="dialog" aria-modal="true"><div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)]"><i data-lucide="check-circle-2" class="w-6 h-6 text-[#10B981]"></i><h3 class="${H3} mt-2">Kode Undangan</h3><p class="mt-3 rounded-lg bg-[#F1F5F9] p-3 text-center font-head font-bold text-[20px] tracking-wider text-[#0F172A] tabular-nums select-all">${S.dialog}</p><p class="mt-2 text-xs text-[#64748B]">Salin kode sekarang. Kode tidak akan ditampilkan lagi.</p><div class="mt-6 grid gap-3"><button id="copy" type="button" class="${SB} w-full"><i data-lucide="copy" class="w-5 h-5"></i>${S.copied?'Tersalin':'Salin Kode'}</button><button id="done" type="button" class="${PB} w-full">Selesai</button></div></div></div>`;
+  if(S.confirm!==undefined&&S.confirm!==null)return `<div class="fixed inset-0 z-[60] grid place-items-center p-4 bg-[#0B192C]/55" role="dialog" aria-modal="true"><div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)]"><i data-lucide="alert-triangle" class="w-6 h-6 text-[#F59E0B]"></i><h3 class="${H3} mt-2">Cabut undangan ini?</h3><p class="mt-1 text-sm">Undangan tidak dapat digunakan lagi.</p><div class="mt-6 grid gap-3"><button id="stay" type="button" class="${SB} w-full">Tetap Aktif</button><button id="revoke" type="button" class="${DB}">Ya, Cabut</button></div></div></div>`;
+  return '';
+}
+
+const app=document.getElementById('app'),modal=document.getElementById('modal');
+function render(){
+  const a=document.activeElement,id=a?.id,pos=a?.selectionStart;
+  app.innerHTML=S.load?loadHtml()
+   :S.session?msgView(...WR,'Sesi Berakhir','Sesi Anda telah berakhir. Silakan masuk kembali.','login','Masuk')
+   :S.noaccess?msgView('lock','#EF4444','bg-[#FEF2F2]','border-[#EF4444]','Akses Ditolak','Halaman ini hanya dapat dibuka oleh admin perusahaan aktif yang berwenang atas organisasi ini.','profil','Lihat Profil Saya')
+   :S.forbid?msgView('lock','#EF4444','bg-[#FEF2F2]','border-[#EF4444]','Akses Ditolak','Anda tidak memiliki akses ke undangan dan peserta organisasi ini.','home','Kembali ke Peserta Saya')
+   :dash();
+  modal.innerHTML=modalHtml();
+  lucide.createIcons();
+  if(S.dialog)document.getElementById('done').focus();
+  else if(S.confirm!==undefined&&S.confirm!==null)document.getElementById('stay').focus();
+  else if(id&&id.startsWith('f-')){const f=document.getElementById(id);if(f){f.focus();try{if(pos!=null)f.setSelectionRange(pos,pos)}catch(_){}}}
+  document.querySelectorAll('#swp button').forEach(x=>x.className=swc(x.dataset.k===K));
+}
+const swc=a=>`min-h-[48px] w-full text-left px-3 rounded-lg text-sm font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 ${a?'bg-[#0B192C] text-white':'text-[#334155] hover:bg-[#F1F5F9]'}`;
+function setState(k){clearTimeout(T);K=k;S=fresh(k);render();window.scrollTo({top:0})}
+
+function create(){
+  const{masa,batas}=S.fv,e={};
+  if(!masa)e.masa=REQ;
+  if(!String(batas).trim())e.batas=REQ;else if(!/^[1-9][0-9]*$/.test(String(batas).trim()))e.batas=NUM;
+  if(Object.keys(e).length){S={...S,err:e,banner:null,retry:0,focus:0};render();document.getElementById('f-'+(e.masa?'masa':'batas')).focus();return}
+  S={...S,busy:1,err:{},banner:null,retry:0,focus:0};render();
+  clearTimeout(T);T=setTimeout(()=>{
+    const b=String(S.fv.batas).trim();
+    if(b==='888'){S={...S,busy:0,retry:1,banner:STATES.ef01.banner};render();return}
+    const bad=b==='999',n={c:'ORCA-****-'+Math.random().toString(36).slice(2,5).toUpperCase(),d:'Berlaku sampai '+S.fv.masa+' hari dari hari ini',u:[0,+b],st:bad?'gagal':'aktif'};
+    S={...S,busy:0,form:0,tab:'inv',inv:[n,...S.inv],fv:{masa:'30',batas:'50'},banner:bad?SENT:STATES.sukses.banner,dialog:bad?null:'ORCA-'+Math.random().toString(36).slice(2,6).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase(),copied:0};
+    render();
+  },900);
+}
+
+app.addEventListener('input',e=>{
+  const k=e.target.dataset.k;if(!k)return;
+  S.fv[k]=e.target.value;
+  if(S.err[k]){const x={...S.err};delete x[k];S={...S,err:x};render()}
+});
+app.addEventListener('change',e=>{if(e.target.id==='f-masa'){S.fv.masa=e.target.value;if(S.err.masa){const x={...S.err};delete x.masa;S={...S,err:x};render()}}});
+app.addEventListener('click',e=>{
+  const t=e.target.closest('[data-t],[data-a],[data-cabut],[data-resend],#create,#retry,#login,#profil,#home');if(!t)return;
+  if(t.dataset.t){S={...S,tab:t.dataset.t,banner:null,focus:0};render();return}
+  if(t.dataset.a==='open'){S={...S,form:1};render();document.getElementById('f-masa').focus();return}
+  if(t.dataset.a==='close'){S={...S,form:0,err:{}};render();return}
+  if(t.dataset.cabut!==undefined){S={...S,confirm:+t.dataset.cabut};render();return}
+  if(t.dataset.resend!==undefined){const i=+t.dataset.resend;S={...S,banner:{t:'info',m:'Mengirim ulang undangan...'}};render();clearTimeout(T);T=setTimeout(()=>{S.inv[i].st='aktif';S={...S,banner:{t:'success',m:'Undangan berhasil dikirim ulang.'}};render()},900);return}
+  switch(t.id){
+    case 'create':case 'retry':create();break;
+    case 'login':S={...S,toast:'Mengarahkan Anda ke halaman Masuk...'};render();break;
+    case 'profil':S={...S,toast:'Membuka Profil Saya...'};render();break;
+    case 'home':setState('default');break;
+  }
+});
+modal.addEventListener('click',e=>{
+  const t=e.target.closest('#copy,#done,#stay,#revoke');if(!t)return;
+  if(t.id==='copy'){try{navigator.clipboard.writeText(S.dialog)}catch(_){}S={...S,copied:1};render();document.getElementById('copy').focus()}
+  if(t.id==='done'){S={...S,dialog:null};render()}
+  if(t.id==='stay'){S={...S,confirm:null};render()}
+  if(t.id==='revoke'){const i=S.confirm;S.inv[i]={...S.inv[i],st:'dicabut',d:'Dicabut hari ini'};S={...S,confirm:null,banner:STATES.cabutok.banner};render()}
+});
+
+const swp=document.getElementById('swp');
+swp.innerHTML=Object.entries(STATES).map(([k,v])=>`<button type="button" data-k="${k}">${v.label}</button>`).join('');
+swp.addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k)setState(k)});
+document.getElementById('swb').addEventListener('click',()=>swp.classList.toggle('hidden'));
+if(innerWidth>=1024)swp.classList.remove('hidden');
+render();
+</script>
+</body>
+</html>
