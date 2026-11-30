@@ -2,13 +2,14 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { CalendarClock, FileCheck, LayoutDashboard, LogOut, TrendingUp, User } from 'lucide-react';
+import { Bell, CalendarClock, FileCheck, LayoutDashboard, LogOut, PieChart, Radar, Target, TrendingUp, User } from 'lucide-react';
 import { LogoutConfirmModal } from '@/modules/auth/components/logout-button';
 import { UserProfileMenu } from '@/modules/auth/components/user-profile-menu';
 import { LOGOUT_COPY } from '@/modules/auth/constants/login';
 import { ACCOUNT_TYPE_DISPLAY_LABELS } from '@/modules/auth/constants/profile';
 import type { AuthSessionUser } from '@/modules/auth/types/login';
 import { OrcaLogo } from '@/shared/components/brand/orca-logo';
+import { HeaderNotificationBell } from '@/shared/components/notifications/header-notification-bell';
 import {
   EMPLOYEE_DASHBOARD_PATH,
   EMPLOYEE_PROFILE_PATH,
@@ -72,6 +73,34 @@ export function EmployeeDashboardShell({ user, children }: EmployeeDashboardShel
               <span>Orca Stream</span>
             </Link>
             <Link
+              href="/orca-stream/portofolio"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <PieChart className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Portofolio</span>
+            </Link>
+            <Link
+              href="/orca-goals"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <Target className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Orca Goals</span>
+            </Link>
+            <Link
+              href="/orca-sonar"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <Radar className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Orca Sonar</span>
+            </Link>
+            <Link
+              href="/notifikasi"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <Bell className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Notifikasi</span>
+            </Link>
+            <Link
               href={EMPLOYEE_PROFILE_PATH}
               className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
             >
@@ -110,8 +139,17 @@ export function EmployeeDashboardShell({ user, children }: EmployeeDashboardShel
       </aside>
 
       {/* Header Mobile (<1024px) */}
-      <header className="sticky top-0 z-30 flex min-h-[64px] items-center justify-between border-b border-orca-border-subtle bg-white px-4 lg:hidden">
+      <header className="sticky top-0 z-30 flex min-h-[64px] items-center justify-between gap-2 border-b border-orca-border-subtle bg-white px-4 lg:hidden">
         <OrcaLogo href={EMPLOYEE_DASHBOARD_PATH} showBadge={false} />
+        <div className="flex items-center gap-2">
+          <HeaderNotificationBell />
+          <UserProfileMenu user={user} />
+        </div>
+      </header>
+
+      {/* Header Desktop (>=1024px) */}
+      <header className="sticky top-0 z-30 hidden h-16 items-center justify-end gap-3 border-b border-orca-border-subtle bg-white px-8 lg:ml-60 lg:flex">
+        <HeaderNotificationBell />
         <UserProfileMenu user={user} />
       </header>
 

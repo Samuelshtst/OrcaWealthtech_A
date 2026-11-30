@@ -11,6 +11,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed:investment": "node db/seed-investment.mjs",
+    "db:seed:sonar": "node db/seed-sonar.mjs",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },

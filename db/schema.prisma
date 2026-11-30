@@ -55,6 +55,7 @@ model User {
   acceptedCompanyAdminInvitations CompanyAdminInvitation[]      @relation("CompanyAdminAcceptedBy")
   revokedCompanyAdminInvitations  CompanyAdminInvitation[]      @relation("CompanyAdminInvitationRevokedBy")
   auditLogs                       AuditLog[]                    @relation("AuditLogActor")
+  subjectAuditLogs                AuditLog[]                    @relation("AuditLogSubject")
   createdCompanyInvitations       CompanyInvitation[]           @relation("CompanyInvitationCreatedBy")
   revokedCompanyInvitations       CompanyInvitation[]           @relation("CompanyInvitationRevokedBy")
   integrationAccesses             CompanyIntegrationAccess[]    @relation("CompanyIntegrationAccessUser")
@@ -66,19 +67,30 @@ model User {
   investmentProgramConsents       InvestmentProgramConsent[]
   investmentInstructions          InvestmentInstruction[]
   investmentInstructionHistories  InvestmentInstructionHistory[] @relation("InstructionHistoryActor")
+  investmentTransactions          InvestmentTransaction[]
+  partnerAccountLinks             PartnerAccountLink[]
+  portfolioSummarySnapshots       PortfolioSummarySnapshot[]
+  portfolioHoldingItems           PortfolioHoldingItem[]
+  financialGoals                  FinancialGoal[]
+  sonarReminderLogs               SonarReminderLog[]
+  notifications                   UserNotification[]
+  privacySecuritySetting          UserPrivacySecuritySetting?
 
   @@index([accountType])
   @@map("users")
 }
 
-/// Sesi autentikasi (PB-02). Token hanya disimpan dalam bentuk hash.
+/// Sesi autentikasi (PB-02, diperluas opsional untuk kontrol keamanan sesi PB-25). Token hanya disimpan dalam bentuk hash.
 model UserSession {
   id               String    @id @default(uuid())
   userId           String
   sessionTokenHash String    @unique
   expiresAt        DateTime
   revokedAt        DateTime?
+  revokeReason     String?
   lastSeenAt       DateTime?
+  ipAddress        String?
+  userAgent        String?
   createdAt        DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -194,6 +206,9 @@ model Company {
   investmentProgramConsents      InvestmentProgramConsent[]
   investmentInstructions         InvestmentInstruction[]
   investmentInstructionHistories InvestmentInstructionHistory[]
+  investmentTransactions         InvestmentTransaction[]
+  wellnessAggregateSnapshots     CompanyWellnessAggregateSnapshot[]
+  notifications                  UserNotification[]
 
   @@index([registeredByUserId])
   @@index([registrationStatus])
@@ -260,6 +275,7 @@ model EmployeeProfile {
   invitation                CompanyInvitation?         @relation(fields: [invitationId], references: [id], onDelete: SetNull)
   investmentProgramConsents InvestmentProgramConsent[]
   investmentInstructions    InvestmentInstruction[]
+  investmentTransactions    InvestmentTransaction[]
 
   @@index([companyId])
   @@index([invitationId])
@@ -424,27 +440,47 @@ model CompanyAdminInvitation {
   @@map("company_admin_invitations")
 }
 
-/// Pencatatan aktivitas audit bersama (fondasi PB-25; dipakai PB-12, PB-13, PB-14, PB-16).
+/// Pencatatan aktivitas audit bersama (fondasi PB-25; dipakai PB-12..PB-25 secara append-only).
 model AuditLog {
-  id           String   @id @default(uuid())
-  actorUserId  String?
-  companyId    String?
-  /// Contoh: company.profile.updated | company.invitation.created | hris.sandbox.tested | investment.consent.recorded
-  action       String
+  id              String   @id @default(uuid())
+  actorUserId     String?
+  /// Pemilik akun/objek yang terdampak (opsional; mendukung tampilan aktivitas akun sendiri sesuai PB-25)
+  subjectUserId   String?
+  companyId       String?
+  /// Snapshot peran aktor saat kejadian: employee | company_admin | individual | system_admin | anonymous
+  actorRole       String?
+  /// SECURITY | PRIVACY | CONSENT | INSTRUCTION | ORGANIZATION | INTEGRATION | DATA_ACCESS | GENERAL
+  eventCategory   String   @default("GENERAL")
+  /// Contoh: company.profile.updated | company.invitation.created | hris.sandbox.tested | investment.consent.recorded | auth.access.denied
+  action          String
   /// Contoh: company_profile | company_invitation | hris_payroll_integration | investment_program_consent
-  entityType   String
-  entityId     String
+  entityType      String
+  entityId        String
+  /// Hasil pemrosesan event: SUCCESS | DENIED | FAILED (mendukung AC-4 pencatatan akses ditolak)
+  outcome         String   @default("SUCCESS")
+  /// INFO | WARNING | CRITICAL
+  severity        String   @default("INFO")
+  /// Alasan aman penolakan otorisasi tanpa mengungkap isi data target (contoh: ROLE_FORBIDDEN, NOT_RESOURCE_OWNER)
+  denialReason    String?
+  /// Batas visibilitas log: USER_AND_ADMIN | COMPANY_ADMIN | SYSTEM_ADMIN_ONLY
+  visibilityScope String   @default("USER_AND_ADMIN")
+  /// Penanda bahwa payload metadata telah disanitasi bebas password, token, secret, atau data tak perlu (AF-06)
+  isSanitized     Boolean  @default(true)
   /// Ringkasan perubahan dalam JSON tanpa menyimpan rahasia/token mentah
-  metadataJson String?
-  ipAddress    String?
-  userAgent    String?
-  createdAt    DateTime @default(now())
+  metadataJson    String?
+  ipAddress       String?
+  userAgent       String?
+  createdAt       DateTime @default(now())
 
   actor   User?    @relation("AuditLogActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  subject User?    @relation("AuditLogSubject", fields: [subjectUserId], references: [id], onDelete: SetNull)
   company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
 
   @@index([companyId, createdAt])
   @@index([actorUserId, createdAt])
+  @@index([subjectUserId, createdAt])
+  @@index([outcome, createdAt])
+  @@index([eventCategory, createdAt])
   @@index([entityType, entityId])
   @@map("audit_logs")
 }
@@ -549,9 +585,10 @@ model HrisPayrollSyncRun {
   completedAt       DateTime?
   createdAt         DateTime  @default(now())
 
-  integration HrisPayrollIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
-  company     Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  triggeredBy User?                  @relation("HrisSyncRunTriggeredBy", fields: [triggeredByUserId], references: [id], onDelete: SetNull)
+  integration            HrisPayrollIntegration  @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  company                Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  triggeredBy            User?                   @relation("HrisSyncRunTriggeredBy", fields: [triggeredByUserId], references: [id], onDelete: SetNull)
+  investmentTransactions InvestmentTransaction[]
 
   @@index([integrationId, startedAt])
   @@index([companyId, startedAt])
@@ -579,7 +616,11 @@ model InvestmentPartner {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  products InvestmentProduct[]
+  products           InvestmentProduct[]
+  transactions       InvestmentTransaction[]
+  transactionEvents  InvestmentTransactionEvent[]
+  accountLinks       PartnerAccountLink[]
+  portfolioSnapshots PortfolioSummarySnapshot[]
 
   @@index([verificationStatus, isActive])
   @@map("investment_partners")
@@ -636,10 +677,13 @@ model InvestmentProduct {
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 
-  partner      InvestmentPartner          @relation(fields: [partnerId], references: [id], onDelete: Restrict)
-  programTerms InvestmentProgramTerm[]
-  consents     InvestmentProgramConsent[]
-  instructions InvestmentInstruction[]
+  partner           InvestmentPartner          @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  programTerms      InvestmentProgramTerm[]
+  consents          InvestmentProgramConsent[]
+  instructions      InvestmentInstruction[]
+  transactions      InvestmentTransaction[]
+  portfolioHoldings PortfolioHoldingItem[]
+  sonarContents     SonarContent[]
 
   @@index([partnerId])
   @@index([category, isMvpEligible, status])
@@ -833,6 +877,7 @@ model InvestmentInstruction {
   product         InvestmentProduct              @relation(fields: [productId], references: [id], onDelete: Restrict)
   programTerm     InvestmentProgramTerm          @relation(fields: [programTermId], references: [id], onDelete: Restrict)
   histories       InvestmentInstructionHistory[]
+  transactions    InvestmentTransaction[]
 
   @@index([userId, status])
   @@index([companyId, userId, status])
@@ -888,4 +933,460 @@ model InvestmentInstructionHistory {
   @@index([companyId, createdAt])
   @@index([actionType, requestStatus])
   @@map("investment_instruction_histories")
+}
+
+// -----------------------------------------------------------------------------
+// INVESTMENT: PB-19 Status dan Riwayat Instruksi/Transaksi
+// -----------------------------------------------------------------------------
+
+/// Eksekusi siklus instruksi Orca Stream (employee) maupun transaksi partner berizin (employee/individual) (PB-19).
+model InvestmentTransaction {
+  id                        String    @id @default(uuid())
+  /// Nomor referensi transaksi Orca, contoh: ORT-2026-000123
+  referenceCode             String    @unique
+  /// Pemilik data transaksi yang berhak mengakses riwayat (employee atau individual)
+  userId                    String
+  /// Referensi opsional instruksi Orca Stream (terisi bila berasal dari siklus payroll karyawan)
+  instructionId             String?
+  instructionVersion        Int?
+  employeeProfileId         String?
+  companyId                 String?
+  /// Referensi opsional proses sinkronisasi HRIS/payroll sandbox (PB-14)
+  hrisSyncRunId             String?
+  /// Partner berizin sumber status transaksi dan produk terkait (nullable bila sumber belum mengirim — AF-03)
+  partnerId                 String?
+  productId                 String?
+  productNameSnapshot       String?
+  /// ORCA_STREAM_PAYROLL | PARTNER_DIRECT
+  transactionSource         String
+  /// Snapshot status instruksi saat siklus berjalan: ACTIVE | PAUSED | CANCELED
+  instructionStatusSnapshot String?
+  /// Status pemrosesan payroll terpisah:
+  /// NOT_APPLICABLE | PENDING_PAYROLL | SUBMITTED_SANDBOX | PAYROLL_CONFIRMED | PAYROLL_DELAYED | PAYROLL_FAILED
+  payrollStatus             String    @default("NOT_APPLICABLE")
+  /// Status transaksi investasi dari partner:
+  /// UNCONFIRMED | PENDING_PARTNER | PROCESSING | DELAYED | CONFIRMED | FAILED
+  partnerTransactionStatus  String    @default("UNCONFIRMED")
+  /// Penegas eksplisit AC-5: selama false, sistem dilarang menyebut transaksi berhasil/selesai
+  isPartnerConfirmed        Boolean   @default(false)
+  currency                  String    @default("IDR")
+  /// Nilai faktual dari instruksi/sumber (nullable agar tidak dikarang bila belum tersedia — AF-03)
+  requestedAmount           Decimal?
+  confirmedAmount           Decimal?
+  unitCount                 Decimal?
+  navPerUnit                Decimal?
+  /// Periode siklus bulanan opsional, contoh: "2026-12"
+  periodYearMonth           String?
+  scheduledDate             DateTime?
+  payrollProcessedAt        DateTime?
+  transactionDate           DateTime?
+  settledAt                 DateTime?
+  /// Metadata respons terakhir dari sumber eksternal
+  externalTransactionRef    String?
+  rawPartnerStatus          String?
+  rawResponseCode           String?
+  /// INTERNAL_ORCA | HRIS_SANDBOX | PARTNER_API | PARTNER_WEBHOOK
+  statusSource              String    @default("INTERNAL_ORCA")
+  /// Waktu pembaruan dari sumber eksternal (dibedakan dari lastReceivedAt sesuai us19)
+  sourceUpdatedAt           DateTime?
+  /// Waktu respons terakhir diterima dan disimpan oleh Orca
+  lastReceivedAt            DateTime?
+  /// Penjelasan aman dan langkah tindak lanjut resmi bila tertunda/gagal (AC-3, AF-05, AF-06)
+  statusSummary             String?
+  followUpGuidance          String?
+  idempotencyKey            String?   @unique
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  user            User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instruction     InvestmentInstruction?       @relation(fields: [instructionId], references: [id], onDelete: SetNull)
+  employeeProfile EmployeeProfile?             @relation(fields: [employeeProfileId], references: [id], onDelete: SetNull)
+  company         Company?                     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  hrisSyncRun     HrisPayrollSyncRun?          @relation(fields: [hrisSyncRunId], references: [id], onDelete: SetNull)
+  partner         InvestmentPartner?           @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  product         InvestmentProduct?           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  events          InvestmentTransactionEvent[]
+
+  @@unique([partnerId, externalTransactionRef])
+  @@index([userId, createdAt])
+  @@index([instructionId, periodYearMonth])
+  @@index([companyId, payrollStatus])
+  @@index([partnerTransactionStatus])
+  @@index([scheduledDate])
+  @@map("investment_transactions")
+}
+
+/// Log event status append-only untuk kronologi, deduplikasi webhook, dan karantina rekonsiliasi (PB-19).
+model InvestmentTransactionEvent {
+  id                   String    @id @default(uuid())
+  /// Nullable agar respons tidak valid/tidak cocok (EF-03, EF-05) dapat dikarantina tanpa mengaitkan ke user salah
+  transactionId        String?
+  partnerId            String?
+  /// INTERNAL_ORCA | HRIS_SANDBOX | PARTNER_API | PARTNER_WEBHOOK
+  eventSource          String
+  /// INSTRUCTION | PAYROLL | PARTNER_TRANSACTION
+  stageType            String
+  /// Event ID dari sumber untuk idempotensi/deduplikasi webhook/sinkronisasi (EF-02)
+  externalEventId      String?
+  externalReference    String?
+  rawStatus            String?
+  /// UNCONFIRMED | PENDING | PROCESSING | DELAYED | CONFIRMED | FAILED | QUARANTINED
+  normalizedStatus     String
+  responseCode         String?
+  safeMessage          String?
+  followUpGuidance     String?
+  /// APPLIED | IGNORED_OUT_OF_ORDER | QUARANTINED_INVALID | UNMATCHED_RECONCILIATION (EF-03, EF-04, EF-05)
+  ingestionStatus      String    @default("APPLIED")
+  /// Ringkasan respons yang telah disanitasi tanpa secret/kredensial
+  sanitizedPayloadJson String?
+  /// Timestamp kejadian menurut sumber eksternal
+  sourceUpdatedAt      DateTime?
+  /// Timestamp respons diterima oleh Orca
+  receivedAt           DateTime  @default(now())
+  createdAt            DateTime  @default(now())
+
+  transaction InvestmentTransaction? @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  partner     InvestmentPartner?     @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+
+  @@unique([eventSource, externalEventId])
+  @@index([transactionId, sourceUpdatedAt])
+  @@index([transactionId, receivedAt])
+  @@index([ingestionStatus, receivedAt])
+  @@index([partnerId, externalReference])
+  @@map("investment_transaction_events")
+}
+
+// -----------------------------------------------------------------------------
+// INVESTMENT: PB-20 Ringkasan Portofolio & PB-21 Orca Goals
+// -----------------------------------------------------------------------------
+
+/// Pemetaan identitas akun pengguna Orca dengan akun investasi pada partner berizin (PB-20 Precondition 5 & EF-03).
+model PartnerAccountLink {
+  id                    String    @id @default(uuid())
+  userId                String
+  partnerId             String
+  /// Identitas/referensi akun investor tervalidasi pada partner (bukan password/token mentah)
+  externalInvestorIdRef String
+  /// Label aman tersamar untuk UI, contoh: "SID ••••4821"
+  maskedAccountLabel    String?
+  /// PENDING_VERIFICATION | ACTIVE | REVOKED | SUSPENDED
+  linkStatus            String    @default("ACTIVE")
+  /// Persetujuan hak baca ringkasan portofolio dari partner
+  accessScopeGranted    Boolean   @default(true)
+  verifiedAt            DateTime?
+  revokedAt             DateTime?
+  /// NEVER_SYNCED | AVAILABLE | UNAVAILABLE | SYNC_FAILED | INVALID_RESPONSE
+  lastSyncStatus        String    @default("NEVER_SYNCED")
+  lastSyncAttemptAt     DateTime?
+  lastSyncErrorCode     String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user               User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  partner            InvestmentPartner          @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  portfolioSnapshots PortfolioSummarySnapshot[]
+
+  @@unique([userId, partnerId])
+  @@unique([partnerId, externalInvestorIdRef])
+  @@index([userId, linkStatus])
+  @@map("partner_account_links")
+}
+
+/// Snapshot ringkasan nilai & komposisi portofolio berdasarkan data sumber partner (PB-20).
+model PortfolioSummarySnapshot {
+  id                    String    @id @default(uuid())
+  userId                String
+  partnerId             String
+  partnerAccountLinkId  String
+  externalSnapshotRef   String?
+  currency              String    @default("IDR")
+  /// Seluruh nilai bersifat nullable agar tidak mengarang estimasi saat sumber tidak menyediakan (AF-04, AF-06)
+  totalMarketValue      Decimal?
+  totalInvestedCost     Decimal?
+  unrealizedGainLoss    Decimal?
+  unrealizedGainLossBps Int?
+  totalUnits            Decimal?
+  /// Komposisi sesuai klasifikasi resmi yang disediakan partner dalam format JSON terstruktur
+  compositionJson       String?
+  /// AVAILABLE | EMPTY | STALE_SNAPSHOT | UNAVAILABLE
+  availabilityStatus    String    @default("AVAILABLE")
+  /// Waktu valuasi dari partner (nullable sesuai EF-04; jangan mengarang waktu valuasi)
+  sourceAsOf            DateTime?
+  /// Waktu data diterima oleh Orca
+  receivedAt            DateTime  @default(now())
+  /// Batas kelayakan kesegaran snapshot untuk fallback saat partner gangguan (AF-05)
+  freshUntil            DateTime?
+  isLatest              Boolean   @default(true)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  partner            InvestmentPartner      @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  partnerAccountLink PartnerAccountLink     @relation(fields: [partnerAccountLinkId], references: [id], onDelete: Cascade)
+  holdings           PortfolioHoldingItem[]
+
+  @@index([userId, isLatest])
+  @@index([partnerAccountLinkId, isLatest])
+  @@index([userId, partnerId, receivedAt])
+  @@map("portfolio_summary_snapshots")
+}
+
+/// Rincian kepemilikan posisi per produk di dalam snapshot portofolio tanpa menduplikasi katalog PB-15 (PB-20).
+model PortfolioHoldingItem {
+  id                      String    @id @default(uuid())
+  snapshotId              String
+  userId                  String
+  /// Tautan opsional ke master produk PB-15 bila kode produk partner terpetakan
+  productId               String?
+  externalProductCode     String?
+  productNameFromSource   String
+  /// Klasifikasi aset sesuai istilah resmi sumber partner
+  assetCategoryFromSource String?
+  currency                String    @default("IDR")
+  /// Field posisi nullable agar hanya menampilkan komponen yang benar-benar disediakan partner (AF-06)
+  units                   Decimal?
+  navPerUnit              Decimal?
+  navDate                 DateTime?
+  marketValue             Decimal?
+  investedCost            Decimal?
+  /// Bobot komposisi dalam basis points (misal 10000 = 100,00%) sesuai sumber partner
+  allocationBps           Int?
+  createdAt               DateTime  @default(now())
+
+  snapshot PortfolioSummarySnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  user     User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product  InvestmentProduct?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([snapshotId])
+  @@index([userId])
+  @@index([productId])
+  @@map("portfolio_holding_items")
+}
+
+/// Tujuan finansial pribadi Orca Goals milik karyawan atau customer individu (PB-21).
+model FinancialGoal {
+  id                  String    @id @default(uuid())
+  userId              String
+  name                String
+  /// EMERGENCY_FUND | EDUCATION | HOUSING | RETIREMENT | OTHER
+  category            String?
+  currency            String    @default("IDR")
+  /// Target nominal (> 0) dalam presisi desimal sesuai catatan implementasi us21
+  targetAmount        Decimal
+  /// Pencatatan nominal awal/manual opsional oleh pengguna (tanpa proyeksi/jaminan imbal hasil investasi)
+  manualCurrentAmount Decimal?
+  targetDate          DateTime
+  notes               String?
+  /// ACTIVE | COMPLETED | ARCHIVED | DELETED
+  status              String    @default("ACTIVE")
+  /// Mendukung soft delete terkonfirmasi selaras kebijakan retensi dan audit PB-25
+  deletedAt           DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([userId, targetDate])
+  @@map("financial_goals")
+}
+
+// -----------------------------------------------------------------------------
+// DASHBOARD: PB-22 Orca Sonar (Edukasi & Pengingat) & PB-23 Orca Pod (Agregat)
+// -----------------------------------------------------------------------------
+
+/// Materi edukasi finansial dan konten pengingat perilaku netral tanpa rekomendasi beli/jual personal (PB-22).
+model SonarContent {
+  id               String    @id @default(uuid())
+  slug             String    @unique
+  title            String
+  summary          String?
+  bodyContent      String
+  /// ARTICLE | BEHAVIORAL_REMINDER | RISK_LITERACY
+  contentType      String    @default("ARTICLE")
+  /// CONSISTENCY | RISK_UNDERSTANDING | EMERGENCY_HABIT | GENERAL_LITERACY
+  category         String?
+  /// Sumber dan tanggal bersifat nullable agar tidak dikarang bila belum tersedia (A2)
+  sourceName       String?
+  sourceUrl        String?
+  publishedAt      DateTime?
+  /// Masa berlaku konten opsional (A5)
+  effectiveUntil   DateTime?
+  /// DRAFT | PUBLISHED | RETRACTED | ARCHIVED
+  status           String    @default("DRAFT")
+  /// ALL_INVESTORS | EMPLOYEE_ONLY | INDIVIDUAL_ONLY
+  targetAudience   String    @default("ALL_INVESTORS")
+  /// Referensi informasi produk PB-15 opsional secara edukatif (bukan rekomendasi transaksi)
+  relatedProductId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  relatedProduct InvestmentProduct? @relation(fields: [relatedProductId], references: [id], onDelete: SetNull)
+  reminderLogs   SonarReminderLog[]
+
+  @@index([status, targetAudience, publishedAt])
+  @@index([contentType, status])
+  @@index([relatedProductId])
+  @@map("sonar_contents")
+}
+
+/// Log pengingat perilaku netral Orca Sonar dan interaksi pengguna tanpa memblokir transaksi valid (PB-22).
+model SonarReminderLog {
+  id             String    @id @default(uuid())
+  userId         String
+  contentId      String
+  /// Referensi opsional ke notifikasi inbox PB-24 saat pengingat diteruskan ke pusat pemberitahuan
+  notificationId String?   @unique
+  /// Konteks pemicu netral non-rekomendasi, misal: PERIODIC_LITERACY | GOAL_HABIT_CHECKIN
+  triggerContext String?
+  /// SUPPRESSED_BY_PREFERENCE | DELIVERED_TO_INBOX | SHOWN_IN_SONAR | READ | DISMISSED
+  status         String    @default("DELIVERED_TO_INBOX")
+  idempotencyKey String?   @unique
+  shownAt        DateTime?
+  readAt         DateTime?
+  dismissedAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content      SonarContent      @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  notification UserNotification? @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([contentId, status])
+  @@map("sonar_reminder_logs")
+}
+
+/// Snapshot metrik agregat partisipasi & indikator program khusus admin berwenang tanpa data individu (PB-23 Orca Pod).
+model CompanyWellnessAggregateSnapshot {
+  id                                String   @id @default(uuid())
+  companyId                         String
+  /// MONTHLY | QUARTERLY | CUSTOM
+  periodType                        String   @default("MONTHLY")
+  /// Kunci periode laporan, contoh: "2026-11"
+  periodKey                         String
+  periodStart                       DateTime
+  periodEnd                         DateTime
+  /// Ambang ukuran kelompok minimum (k-anonymity) yang diterapkan saat perhitungan (AC-1, AC-2)
+  privacyMinCohortThreshold         Int
+  meetsPrivacyThreshold             Boolean  @default(false)
+  eligibleEmployeeCount             Int
+  /// Metrik partisipasi disembunyikan (null) apabila kelompok di bawah ambang privasi (AC-2)
+  consentedParticipantCount         Int?
+  activeInstructionParticipantCount Int?
+  participationRateBps              Int?
+  /// Jumlah sub-kelompok kecil yang disembunyikan/digabung demi perlindungan privasi
+  suppressedCohortCount             Int      @default(0)
+  /// JSON agregat per kelompok yang sudah disensor/digabung (dilarang memuat userId, identitas, atau saldo individu)
+  cohortMetricsJson                 String?
+  /// AVAILABLE | INSUFFICIENT_COHORT | SOURCE_UNAVAILABLE
+  availabilityStatus                String   @default("AVAILABLE")
+  /// Waktu pembaruan data sumber yang wajib dicantumkan (AC-4)
+  sourceDataAsOf                    DateTime
+  computedAt                        DateTime @default(now())
+  isLatest                          Boolean  @default(true)
+  createdAt                         DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, isLatest])
+  @@index([companyId, periodType, periodKey])
+  @@map("company_wellness_aggregate_snapshots")
+}
+
+// -----------------------------------------------------------------------------
+// NOTIFICATIONS & SECURITY: PB-24 Pusat Pemberitahuan & PB-25 Privasi/Keamanan
+// -----------------------------------------------------------------------------
+
+/// Catatan notifikasi pada pusat pemberitahuan (in-app inbox) sesuai peran dan kewenangan penerima (PB-24).
+model UserNotification {
+  id               String    @id @default(uuid())
+  userId           String
+  /// Konteks perusahaan opsional untuk validasi kewenangan organisasi saat membuka detail (AC-2)
+  companyId        String?
+  /// employee | company_admin | individual
+  targetRole       String?
+  /// AUTH_SECURITY | ORGANIZATION | HRIS_SANDBOX | INVESTMENT_CONSENT | ORCA_STREAM | TRANSACTION_STATUS | PORTFOLIO | ORCA_SONAR | SYSTEM
+  sourceFeature    String
+  /// Contoh: instruction.status_updated | sonar.behavioral_reminder | security.password_changed
+  eventType        String
+  sourceEntityType String?
+  sourceEntityId   String?
+  /// ESSENTIAL | NON_ESSENTIAL (notifikasi non-esensial tunduk pada preferensi pengguna — AC-3)
+  classification   String    @default("ESSENTIAL")
+  title            String
+  /// Isi notifikasi untuk pusat pemberitahuan di dalam aplikasi setelah autentikasi
+  body             String
+  /// Isi ringkas yang telah dibatasi tanpa informasi finansial pribadi untuk kanal eksternal (AC-4 / A7)
+  externalSafeBody String?
+  /// Rute internal aman untuk navigasi detail; server tetap memvalidasi sesi & izin saat dibuka (AC-2)
+  actionPath       String?
+  isRead           Boolean   @default(false)
+  readAt           DateTime?
+  archivedAt       DateTime?
+  /// Kunci idempotensi (misal eventId:userId) untuk mencegah duplikasi notifikasi inbox (A3)
+  idempotencyKey   String?   @unique
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user             User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company          Company?                      @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  sonarReminderLog SonarReminderLog?
+  deliveryAttempts NotificationDeliveryAttempt[]
+
+  @@index([userId, isRead, createdAt])
+  @@index([userId, classification, createdAt])
+  @@index([companyId, createdAt])
+  @@map("user_notifications")
+}
+
+/// Catatan percobaan pengiriman notifikasi pada kanal eksternal yang terpisah dari inbox (PB-24 A6 & AC-4).
+model NotificationDeliveryAttempt {
+  id                 String    @id @default(uuid())
+  notificationId     String
+  /// EMAIL | PUSH
+  channel            String
+  /// PENDING | SENT | FAILED | SKIPPED_BY_PREFERENCE (gagal tidak boleh ditandai berhasil — A6)
+  status             String    @default("PENDING")
+  attemptNumber      Int       @default(1)
+  /// Penanda bahwa konten sensitif telah dibatasi sebelum dikirim ke kanal eksternal (AC-4)
+  isSanitized        Boolean   @default(true)
+  providerMessageRef String?
+  safeErrorCode      String?
+  safeErrorSummary   String?
+  sentAt             DateTime?
+  nextRetryAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  notification UserNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([notificationId, channel])
+  @@index([status, nextRetryAt])
+  @@map("notification_delivery_attempts")
+}
+
+/// Pengaturan privasi, kontrol keamanan akun, serta preferensi pengingat/notifikasi non-esensial 1:1 per pengguna (PB-22, PB-24, PB-25).
+model UserPrivacySecuritySetting {
+  id                        String    @id @default(uuid())
+  userId                    String    @unique
+  /// Preferensi pengingat perilaku non-esensial Orca Sonar (PB-22 AC-4)
+  sonarRemindersEnabled     Boolean   @default(true)
+  /// Preferensi notifikasi non-esensial pada inbox & kanal eksternal (PB-24 AC-3)
+  nonEssentialInAppEnabled  Boolean   @default(true)
+  nonEssentialEmailEnabled  Boolean   @default(false)
+  nonEssentialPushEnabled   Boolean   @default(false)
+  /// Kontrol privasi tampilan & keamanan akun (PB-25)
+  maskBalancesByDefault     Boolean   @default(false)
+  securityLoginAlertEnabled Boolean   @default(true)
+  recordSessionMetadata     Boolean   @default(true)
+  /// Izin menyertakan data akun dalam statistik agregat anonim (k-anonymity) untuk laporan program (PB-25)
+  shareAggregateDataEnabled Boolean   @default(true)
+  lastPasswordChangedAt     DateTime?
+  updatedByIp               String?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_privacy_security_settings")
 }

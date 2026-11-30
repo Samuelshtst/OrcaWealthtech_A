@@ -1,7 +1,8 @@
 import * as React from 'react';
 import Link from 'next/link';
-import { ShieldCheck, TrendingUp, User } from 'lucide-react';
+import { Bell, ShieldCheck, TrendingUp, User } from 'lucide-react';
 import { OrcaLogo } from '@/shared/components/brand/orca-logo';
+import { HeaderNotificationBell } from '@/shared/components/notifications/header-notification-bell';
 import { Badge } from '@/shared/components/ui/badge';
 import { Card } from '@/shared/components/ui/card';
 import { getAccountTypeOption } from '../constants/account-types';
@@ -44,6 +45,13 @@ export function DashboardPreviewView({ user }: DashboardPreviewViewProps) {
               </Link>
             )}
             <Link
+              href="/notifikasi"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-3 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <Bell className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+              <span>Notifikasi</span>
+            </Link>
+            <Link
               href={PROFILE_PATH}
               className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-3 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
             >
@@ -69,7 +77,10 @@ export function DashboardPreviewView({ user }: DashboardPreviewViewProps) {
               </h1>
             </div>
 
-            <UserProfileMenu user={user} />
+            <div className="flex items-center gap-2 sm:gap-3">
+              <HeaderNotificationBell />
+              <UserProfileMenu user={user} />
+            </div>
           </div>
         </header>
 

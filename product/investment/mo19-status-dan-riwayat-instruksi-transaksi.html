@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-19 — Status dan Riwayat | Orca Wealthtech</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+</head>
+<body class="bg-[#F8FAFC] text-[#334155] font-sans min-h-screen">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 48 48"><path fill="currentColor" d="M4 25C9 9 26 4 36 14c2 2 4 3 8 3-2 3-5 4-8 3 0 6-5 10-11 9 2-4 1-8-3-10-5-2-10 0-14 5z"/><path d="M4 34q5-4 10 0t10 0t10 0t10 0" stroke="#1A5F7A" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M4 39q5-4 10 0t10 0t10 0t10 0" stroke="#48CFCB" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M4 44q5-4 10 0t10 0t10 0t10 0" stroke="#48CFCB" fill="none" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-md z-50 shadow-lg"></div>
+
+<div class="lg:flex min-h-screen">
+  <aside class="hidden lg:flex flex-col w-60 shrink-0 bg-[#0B192C] p-4 sticky top-0 h-screen">
+    <div data-logo="1" class="flex items-center gap-2 px-2 py-4"></div>
+    <nav class="flex flex-col gap-1 mt-4">
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm"><i data-lucide="waves" class="w-5 h-5"></i>Orca Stream</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg bg-white/10 text-white border-l-2 border-[#48CFCB] font-semibold text-sm"><i data-lucide="receipt" class="w-5 h-5"></i>Riwayat</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-[#EF4444] hover:bg-white/10 font-semibold text-sm"><i data-lucide="log-out" class="w-5 h-5"></i>Keluar Akun</a>
+    </nav>
+  </aside>
+
+  <div class="flex-1 min-w-0">
+    <header class="lg:hidden bg-white border-b border-[#E2E8F0] px-4 h-14 flex items-center gap-2"><div data-logo="0" class="flex items-center gap-2"></div></header>
+    <header class="hidden lg:flex items-center justify-between bg-white border-b border-[#E2E8F0] px-8 h-16 text-sm">
+      <p class="text-[#64748B]">Orca Stream <span class="mx-1">/</span> <span class="text-[#0F172A] font-semibold">Status dan Riwayat</span></p>
+      <button class="min-h-[48px] flex items-center gap-2 px-3 rounded-lg hover:bg-[#F1F5F9] font-semibold text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="circle-user" class="w-5 h-5"></i>Budi Santoso<i data-lucide="chevron-down" class="w-4 h-4"></i></button>
+    </header>
+
+    <main class="max-w-[1200px] mx-auto p-4 pb-28 lg:p-8">
+      <h1 class="font-head font-bold text-2xl lg:text-[28px] leading-8 lg:leading-9 tracking-tight text-[#0F172A]">Status dan Riwayat</h1>
+      <div id="meta" class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#64748B]">
+        <span>Diperbarui terakhir: <b class="text-[#334155] tabular-nums">25 Nov 2026, 09.15</b></span>
+        <button id="ref" data-b="s" data-x="!w-auto" onclick="refresh()"></button>
+      </div>
+      <div id="info" class="mt-3"></div>
+      <div id="banner" class="mt-3"></div>
+      <div id="full" class="hidden mt-4"></div>
+
+      <div id="wrap" class="mt-4">
+        <section id="lst" class="lg:bg-white lg:border lg:border-[#E2E8F0] lg:rounded-2xl lg:shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)] lg:overflow-hidden">
+          <div id="tb" class="grid gap-3 lg:p-4 lg:grid-cols-[auto_1fr] lg:items-center">
+            <div class="flex gap-1 p-1 bg-[#F1F5F9] rounded-lg" role="group" aria-label="Filter riwayat">
+              <button data-f="Semua" onclick="setF('Semua')">Semua</button><button data-f="Instruksi" onclick="setF('Instruksi')">Instruksi</button><button data-f="Transaksi" onclick="setF('Transaksi')">Transaksi</button>
+            </div>
+            <div data-w><i data-lucide="search" class="w-5 h-5 text-[#64748B] shrink-0"></i><input id="q" oninput="render()" placeholder="Cari produk atau tanggal" aria-label="Cari produk atau tanggal" class="flex-1 min-w-0 min-h-[48px] bg-transparent outline-none text-[#0F172A] placeholder:text-[#64748B] disabled:text-[#64748B]"></div>
+          </div>
+          <div class="hidden lg:grid grid-cols-[120px_1fr_150px_220px_150px] px-4 min-h-[48px] items-center bg-[#F1F5F9] text-xs font-semibold text-[#64748B] border-y border-[#E2E8F0]"><span>Tanggal</span><span>Produk</span><span>Nominal</span><span>Status</span><span>Diperbarui</span></div>
+          <div id="rows" class="flex flex-col gap-3 lg:gap-0"></div>
+          <p id="cnt" class="text-xs text-[#64748B] mt-3 lg:px-4"></p>
+          <div class="flex items-center justify-between gap-3 mt-3 lg:p-4">
+            <button id="prev" data-b="s" data-x="!w-auto hidden lg:inline-flex" disabled><i data-lucide="chevron-left" class="w-5 h-5"></i>Sebelumnya</button>
+            <span class="hidden lg:inline text-sm text-[#64748B]">Halaman 1 dari 1</span>
+            <button id="next" data-b="s" data-x="lg:!w-auto" disabled><span class="lg:hidden">Muat Lebih Banyak</span><span class="hidden lg:inline">Berikutnya</span><i data-lucide="chevron-right" class="w-5 h-5 hidden lg:block"></i></button>
+          </div>
+        </section>
+        <section id="det" data-card class="mt-4 lg:mt-6"></section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] flex" aria-label="Menu utama">
+  <a href="#" class="flex-1 min-h-[56px] flex flex-col items-center justify-center text-xs font-semibold text-[#64748B]"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+  <a href="#" class="flex-1 min-h-[56px] flex flex-col items-center justify-center text-xs font-semibold text-[#64748B]"><i data-lucide="waves" class="w-5 h-5"></i>Stream</a>
+  <a href="#" class="flex-1 min-h-[56px] flex flex-col items-center justify-center text-xs font-semibold text-[#1A5F7A] border-t-2 border-[#48CFCB]"><i data-lucide="receipt" class="w-5 h-5"></i>Riwayat</a>
+</nav>
+
+<div class="fixed bottom-[72px] lg:bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="sw" class="hidden w-72 max-h-[60vh] overflow-auto bg-white border border-[#E2E8F0] rounded-2xl p-2 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)]"></div>
+  <button id="swb" class="min-h-[48px] flex items-center gap-2 px-4 rounded-full bg-[#0B192C] text-white font-semibold text-sm shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layers" class="w-5 h-5"></i>State: <span id="swl">Default</span></button>
+</div>
+
+<script>
+const STATES={
+default:{l:'Default'},
+loading:{l:'Loading data',load:1},
+ref:{l:'Loading: Muat Ulang',ref:1},
+empty:{l:'AF-02 Tidak ada riwayat',empty:1},
+af01:{l:'AF-01 Sesi tidak valid',full:['lock','Sesi berakhir','Sesi Anda telah berakhir. Silakan masuk kembali untuk melihat riwayat.','Masuk ke Akun','#1A5F7A']},
+af03:{l:'AF-03 Nominal/produk tidak tersedia',hl:1},
+af04:{l:'AF-04/AC-5 Belum dikonfirmasi partner',sel:1},
+af05:{l:'AF-05 Status tertunda',sel:0},
+af06:{l:'AF-06 Status gagal',sel:3},
+af07:{l:'AF-07 Akses data orang lain',full:['shield-alert','Akses ditolak','Anda tidak memiliki akses ke data ini.','Kembali ke Orca Stream','#EF4444']},
+ef01:{l:'EF-01 Sinkronisasi gagal',bn:['error','Pembaruan terbaru belum dapat dimuat. Menampilkan data terakhir 25 Nov 2026, 09.15.',1]},
+ef02:{l:'EF-02 Event duplikat (tanpa pesan)',sel:0},
+ef03:{l:'EF-03 Respons tidak valid',sel:0,note:['warning','Pembaruan sedang kami periksa. Status Anda belum diubah.']},
+ef04:{l:'EF-04 Event tidak berurutan',sel:0,cap:'Diurutkan menurut waktu dari sumber.'},
+ef05:{l:'EF-05 Data tidak cocok',extra:{t:'Transaksi',d:'24 Nov 2026',p:'Orca Pasar Uang',n:null,u:'24 Nov 2026, 16.40',s:'Belum Terkonfirmasi',i:'Belum Tersedia',y:'Belum Tersedia',z:'Belum Terkonfirmasi',src:'Partner Sandbox',w:'Transaksi ini sedang kami cocokkan dan belum ditautkan ke instruksi Anda.',e:[['24 Nov 2026, 16.40','Pembaruan diterima, menunggu pencocokan']],ex:['warning','Sedang dicocokkan','Transaksi ini sedang kami cocokkan dan belum ditautkan ke instruksi Anda.','']}},
+ef06:{l:'EF-06 Database tidak tersedia',full:['alert-circle','Riwayat belum dapat dimuat','Silakan coba lagi beberapa saat lagi.','Coba Lagi','#EF4444']},
+ok:{l:'Success: Terkonfirmasi partner',sel:2,toast:'Status mengikuti respons terakhir dari Partner Sandbox, diperbarui 25 Sep 2026, 14.02.'}
+};
+const D=[
+{t:'Instruksi',d:'25 Nov 2026',p:'Orca Pasar Uang',n:500000,u:'25 Nov 2026, 09.15',s:'Tertunda',i:'Aktif',y:'Tertunda',z:'Belum Terkonfirmasi',src:'Partner Sandbox',e:[['25 Nov 2026, 09.15','Menunggu konfirmasi'],['25 Nov 2026, 06.00','Dikirim ke partner'],['20 Nov 2026, 10.30','Instruksi dibuat']],ex:['warning','Proses sedang tertunda','Pemotongan payroll periode ini belum diselesaikan oleh sistem payroll perusahaan.','Langkah berikutnya: tunggu pembaruan berikutnya atau hubungi HR perusahaan Anda.']},
+{t:'Transaksi',d:'25 Okt 2026',p:null,n:null,u:'25 Okt 2026, 08.40',s:'Belum Terkonfirmasi',i:'Aktif',y:'Terkonfirmasi',z:'Belum Terkonfirmasi',src:'Partner Sandbox',e:[['25 Okt 2026, 08.40','Menunggu konfirmasi'],['25 Okt 2026, 06.00','Dikirim ke partner'],['20 Okt 2026, 10.30','Instruksi dibuat']],ex:['warning','Belum Terkonfirmasi','Kami belum menerima konfirmasi dari partner. Pembaruan terakhir 25 Okt 2026, 08.40.','']},
+{t:'Transaksi',d:'25 Sep 2026',p:'Orca Pasar Uang',n:500000,u:'25 Sep 2026, 14.02',s:'Terkonfirmasi',i:'Aktif',y:'Terkonfirmasi',z:'Terkonfirmasi',src:'Partner Sandbox',e:[['25 Sep 2026, 14.02','Terkonfirmasi oleh partner'],['25 Sep 2026, 06.00','Dikirim ke partner'],['20 Sep 2026, 10.30','Instruksi dibuat']],ex:['success','Terkonfirmasi oleh Partner Sandbox','Status mengikuti konfirmasi dari sumber.','']},
+{t:'Instruksi',d:'25 Agu 2026',p:'Orca Pasar Uang',n:500000,u:'25 Agu 2026, 10.20',s:'Gagal',i:'Aktif',y:'Gagal',z:'Belum Tersedia',src:'Partner Sandbox',e:[['25 Agu 2026, 10.20','Gagal diproses'],['25 Agu 2026, 06.00','Dikirim ke partner'],['20 Agu 2026, 10.30','Instruksi dibuat']],ex:['error','Proses belum berhasil','Instruksi tidak dapat diproses oleh sistem payroll perusahaan.','Langkah berikutnya: hubungi HR perusahaan atau tunggu periode berikutnya.']}
+];
+const $=i=>document.getElementById(i);
+const T={success:['#10B981','#ECFDF5','check-circle-2'],warning:['#F59E0B','#FFFBEB','alert-triangle'],error:['#EF4444','#FEF2F2','alert-circle'],info:['#0284C7','#F0F9FF','info'],muted:['#64748B','#F1F5F9','minus-circle']};
+const ST={'Aktif':'success','Terkonfirmasi':'success','Tertunda':'warning','Belum Terkonfirmasi':'warning','Gagal':'error','Belum Tersedia':'muted'};
+const BI={success:'check-circle-2',warning:'clock',error:'alert-circle',muted:'minus-circle'};
+const BASE='min-h-[48px] w-full rounded-xl px-4 font-semibold text-base inline-flex items-center justify-center gap-2 transition disabled:bg-[#CBD5E1] disabled:text-[#64748B] disabled:border-transparent disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25';
+const B={p:'bg-[#0B192C] hover:bg-[#162B47] text-white',s:'bg-white border-[1.5px] border-[#CBD5E1] text-[#0B192C] hover:bg-[#F1F5F9]'};
+const WR='flex items-center gap-2 min-h-[48px] bg-white border-[1.5px] border-[#CBD5E1] rounded-lg px-4 focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25';
+const CARD='bg-white border border-[#E2E8F0] rounded-2xl p-4 lg:p-6 shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)]';
+const SEG='min-h-[48px] flex-1 rounded-md px-3 font-semibold text-sm disabled:opacity-60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25';
+const MU='<span class="italic text-[#64748B]">Tidak tersedia</span>';
+const logo=r=>{const k=r?'text-white':'text-[#0B192C]';return `<svg class="w-9 h-9 ${k}"><use href="#orca"/></svg><div class="leading-none"><div class="font-head font-bold text-xl ${k}">orca</div><div class="text-[8px] tracking-[0.25em] font-semibold ${k}">WEALTHTECH</div></div><span class="ml-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#48CFCB] text-[#0B192C]">B2B2C</span>`};
+const bn=(t,x,r)=>{const[c,g,i]=T[t];return `<div role="alert" class="flex gap-3 rounded-xl border p-4 text-sm" style="border-color:${c};background:${g}"><i data-lucide="${i}" class="w-5 h-5 shrink-0" style="color:${c}"></i><div class="flex-1"><p>${x}</p>${r?`<button onclick="set('default')" class="min-h-[48px] -mb-2 font-semibold text-[#1A5F7A] underline focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 rounded">Coba Lagi</button>`:''}</div></div>`};
+const bd=t=>{const k=ST[t]||'muted',c=T[k];return `<span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-[#0F172A] whitespace-nowrap" style="background:${c[1]}"><i data-lucide="${BI[k]}" class="w-4 h-4" style="color:${c[0]}"></i>${t}</span>`};
+const nm=r=>r.n==null?MU:'Rp '+r.n.toLocaleString('id-ID');
+const pr=r=>r.p||MU;
+const sk=n=>'<div class="animate-pulse space-y-3">'+Array.from({length:n},()=>'<div class="bg-[#E2E8F0] rounded-2xl h-[88px] lg:h-12"></div>').join('')+'</div><p class="text-sm text-[#64748B] mt-3">Memuat riwayat Anda...</p>';
+let key='default',sel=null,closed=false,f='Semua',tm;
+const COL='lg:grid-cols-[120px_1fr_150px_220px_150px]';
+const row=(r,i,hl)=>`<button onclick="pick(${i})" aria-current="${sel===i}" class="min-h-[48px] w-full text-left grid gap-1 lg:gap-0 ${COL} items-center bg-white border lg:border-0 lg:border-t border-[#E2E8F0] rounded-2xl lg:rounded-none p-4 hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25 ${sel===i?'lg:bg-[#F1F5F9]':''} ${hl===i?'ring-2 ring-[#48CFCB]':''}">
+<span class="order-1 lg:order-none font-semibold text-[#0F172A] tabular-nums">${r.d}</span>
+<span class="order-3 lg:order-none text-sm">${pr(r)}</span>
+<span class="order-4 lg:order-none text-sm tabular-nums text-[#0F172A]">${nm(r)}</span>
+<span class="order-2 lg:order-none">${bd(r.s)}</span>
+<span class="order-5 lg:order-none text-xs text-[#64748B] tabular-nums"><span class="lg:hidden">Diperbarui </span>${r.u}</span>
+${r.w?`<span class="order-6 lg:col-span-5 lg:pt-1 text-xs flex items-center gap-1"><i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 text-[#F59E0B]"></i>${r.w}</span>`:''}</button>`;
+const kv=(a,b)=>`<dt class="text-[#64748B]">${a}</dt><dd class="text-right text-[#0F172A]">${b}</dd>`;
+function det(r,s){const[tn,tt,tx,st]=r.ex,c=T[tn];
+return `<div class="flex items-center gap-2 mb-4"><button onclick="back()" class="lg:hidden ${BASE} ${B.s} !w-auto !px-3" aria-label="Kembali ke Riwayat"><i data-lucide="arrow-left" class="w-5 h-5"></i>Riwayat</button><h2 class="font-head font-semibold text-lg text-[#0F172A]">Detail Riwayat · ${r.d}</h2></div>
+<div class="grid lg:grid-cols-2 gap-6">
+<div class="space-y-4">
+<div><h3 class="font-head font-semibold text-lg text-[#0F172A] mb-2">Ringkasan</h3>
+<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm tabular-nums">${kv('Tanggal',r.d)}${kv('Produk',pr(r))}${kv('Nominal',nm(r))}${kv('Sumber',r.src)}${kv('Diperbarui',r.u)}</dl>
+<p class="text-xs text-[#64748B] mt-2">Status mengikuti respons terakhir dari ${r.src}, diperbarui ${r.u}.</p></div>
+<div class="border-t border-[#E2E8F0] pt-4 space-y-2 text-sm">
+<div class="flex items-center justify-between gap-2"><span>Status Instruksi</span>${bd(r.i)}</div>
+<div class="flex items-center justify-between gap-2"><span>Status Payroll</span>${bd(r.y)}</div>
+<div class="flex items-center justify-between gap-2"><span>Status Transaksi Partner</span>${bd(r.z)}</div></div>
+${s.note?bn(s.note[0],s.note[1]):''}
+<div role="status" class="flex gap-3 rounded-xl border p-4 text-sm" style="border-color:${c[0]};background:${c[1]}"><i data-lucide="${c[2]}" class="w-5 h-5 shrink-0" style="color:${c[0]}"></i><div><p class="font-semibold text-[#0F172A]">${tt}</p><p>${tx}</p>${st?`<p class="mt-1">${st}</p>`:''}</div></div>
+</div>
+<div class="space-y-4">
+<div><h3 class="font-head font-semibold text-lg text-[#0F172A]">Kronologi Status</h3>${s.cap?`<p class="text-xs text-[#64748B] mt-1">${s.cap}</p>`:''}</div>
+<ol class="border-l-2 border-[#E2E8F0] ml-1.5 space-y-4 text-sm">${r.e.map((v,i)=>`<li class="relative pl-5"><span class="absolute -left-[7px] top-1 w-3 h-3 rounded-full ${i?'bg-white border-2 border-[#CBD5E1]':'bg-[#48CFCB]'}"></span><p class="font-semibold text-[#0F172A]">${v[1]}</p><p class="text-xs text-[#64748B] tabular-nums">${v[0]}</p></li>`).join('')}</ol>
+<p class="text-xs text-[#64748B]">Sumber status: ${r.src}</p>
+<button onclick="closeDet()" class="hidden lg:inline-flex ${BASE} ${B.s} !w-auto">Tutup Detail</button>
+<button onclick="back()" class="lg:hidden ${BASE} ${B.s}">Kembali ke Riwayat</button>
+</div></div>`}
+function seg(lk){document.querySelectorAll('[data-f]').forEach(b=>{const a=b.dataset.f==f;b.className=SEG+(a?' bg-white border border-[#48CFCB] text-[#0B192C] shadow-sm':' text-[#64748B]');b.setAttribute('aria-pressed',a);b.disabled=lk})}
+function render(){
+ const s=STATES[key],all=s.extra?[s.extra,...D]:D,L=!!s.load,lk=L||!!s.ref;
+ const FF=s.empty?['receipt','Belum ada riwayat instruksi','Riwayat akan muncul setelah Anda membuat instruksi investasi berkala.','Ke Orca Stream','#1A5F7A']:s.full;
+ $('swl').textContent=s.l;$('sw').classList.add('hidden');
+ document.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('bg-[#48CFCB]/25',b.dataset.k==key));
+ $('info').innerHTML=FF?'':bn('info','Halaman ini hanya menampilkan data Anda dan tidak dapat diubah.');
+ $('banner').innerHTML=s.bn?bn(s.bn[0],s.bn[1],s.bn[2]):'';
+ $('meta').classList.toggle('hidden',!!FF);
+ $('ref').innerHTML=s.ref?'<i data-lucide="loader-2" class="animate-spin w-5 h-5"></i>Memperbarui...':'<i data-lucide="refresh-cw" class="w-5 h-5"></i>Muat Ulang';
+ $('ref').disabled=lk;
+ $('full').classList.toggle('hidden',!FF);$('wrap').classList.toggle('hidden',!!FF);
+ if(FF)$('full').innerHTML=`<div class="${CARD} !p-8 text-center flex flex-col items-center gap-3"><i data-lucide="${FF[0]}" class="w-12 h-12" style="color:${FF[4]}"></i><h2 class="font-head font-bold text-2xl text-[#0F172A]">${FF[1]}</h2><p class="max-w-md">${FF[2]}</p><button onclick="set('default')" class="${BASE} ${B.p}" style="max-width:320px">${FF[3]}</button></div>`;
+ seg(lk);$('q').disabled=lk;
+ const q=$('q').value.trim().toLowerCase();
+ const vis=all.map((r,i)=>[r,i]).filter(([r])=>(f=='Semua'||r.t==f)&&(!q||[r.d,r.p||'',r.s].join(' ').toLowerCase().includes(q)));
+ $('rows').innerHTML=L?sk(4):vis.length?vis.map(([r,i])=>row(r,i,s.hl)).join(''):'<p class="text-sm text-center py-8 text-[#64748B]">Tidak ada riwayat yang cocok dengan pencarian Anda.</p>';
+ $('cnt').textContent=L?'':`Menampilkan ${vis.length} riwayat terbaru.`;
+ $('lst').className=(sel!==null?'hidden lg:block ':'')+'lg:bg-white lg:border lg:border-[#E2E8F0] lg:rounded-2xl lg:shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)] lg:overflow-hidden';
+ $('det').className=CARD+' mt-4 lg:mt-6 '+(sel!==null?'':'hidden ')+(closed?'lg:hidden':'lg:block');
+ $('det').innerHTML=L?sk(3):det(all[sel??0],s);
+ const T0=$('toast');T0.classList.toggle('hidden',!s.toast);clearTimeout(tm);
+ if(s.toast){T0.innerHTML=bn('success',s.toast);tm=setTimeout(()=>T0.classList.add('hidden'),6000)}
+ initB()}
+function initB(){document.querySelectorAll('[data-b]').forEach(e=>e.className=BASE+' '+B[e.dataset.b]+' '+(e.dataset.x||''));window.lucide&&lucide.createIcons()}
+function set(k){key=k;sel=STATES[k].sel??null;closed=false;render()}
+function pick(i){sel=i;closed=false;render();window.scrollTo({top:0})}
+function back(){sel=null;render()}
+function closeDet(){closed=true;render()}
+function setF(x){f=x;render()}
+function refresh(){set('ref');setTimeout(()=>key=='ref'&&set('default'),1200)}
+document.querySelectorAll('[data-logo]').forEach(e=>e.innerHTML=logo(e.dataset.logo=='1'));
+document.querySelectorAll('[data-w]').forEach(e=>e.className=WR);
+$('sw').innerHTML=Object.entries(STATES).map(([k,s])=>`<button data-k="${k}" onclick="set('${k}')" class="w-full text-left min-h-[48px] px-3 rounded-lg text-sm font-semibold hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25">${s.l}</button>`).join('');
+$('swb').onclick=()=>$('sw').classList.toggle('hidden');
+set('default');
+</script>
+</body>
+</html>

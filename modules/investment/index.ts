@@ -1,4 +1,4 @@
-// Barrel export client-safe untuk modul investasi (PB-15 RDPU, PB-16 Persetujuan, PB-17 & PB-18 Orca Stream).
+// Barrel export client-safe untuk modul investasi (PB-15 RDPU, PB-16 Persetujuan, PB-17 & PB-18 Orca Stream, PB-19 Riwayat, PB-20 Portofolio, PB-21 Orca Goals).
 
 export * from './types/rdpu-catalog';
 export * from './constants/rdpu-catalog';
@@ -24,3 +24,22 @@ export * from './constants/orca-stream-manage';
 export * from './schemas/orca-stream-manage-schema';
 export { OrcaStreamManageView } from './views/orca-stream-manage-view';
 export { OrcaStreamManageLoading } from './views/orca-stream-manage-loading';
+
+export * from './types/transaction-history';
+export * from './constants/transaction-history';
+export * from './schemas/transaction-history-schema';
+export { TransactionHistoryView } from './views/transaction-history-view';
+export { TransactionHistoryLoading } from './views/transaction-history-loading';
+
+export * from './types/portfolio';
+export * from './constants/portfolio';
+export * from './schemas/portfolio-schema';
+export { PortfolioView } from './views/portfolio-view';
+export { PortfolioLoading } from './views/portfolio-loading';
+
+export * from './types/orca-goals';
+export * from './constants/orca-goals';
+export * from './utils/orca-goals-calculator';
+export * from './schemas/orca-goals-schema';
+export { OrcaGoalsView } from './views/orca-goals-view';
+export { OrcaGoalsLoading } from './views/orca-goals-loading';

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-22 — Orca Sonar | Orca Wealthtech</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+</head>
+<body class="bg-[#F8FAFC] text-[#334155] font-sans min-h-screen">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 48 48"><path fill="currentColor" d="M4 25C9 9 26 4 36 14c2 2 4 3 8 3-2 3-5 4-8 3 0 6-5 10-11 9 2-4 1-8-3-10-5-2-10 0-14 5z"/><path d="M4 34q5-4 10 0t10 0t10 0t10 0" stroke="#1A5F7A" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M4 39q5-4 10 0t10 0t10 0t10 0" stroke="#48CFCB" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M4 44q5-4 10 0t10 0t10 0t10 0" stroke="#48CFCB" fill="none" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-md z-50 shadow-lg"></div>
+
+<div class="lg:flex min-h-screen">
+  <aside class="hidden lg:flex flex-col w-60 shrink-0 bg-[#0B192C] p-4 sticky top-0 h-screen">
+    <div data-logo="1" class="flex items-center gap-2 px-2 py-4"></div>
+    <nav class="flex flex-col gap-1 mt-4">
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="waves" class="w-5 h-5"></i>Orca Stream</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="pie-chart" class="w-5 h-5"></i>Portofolio</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="target" class="w-5 h-5"></i>Orca Goals</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg bg-white/10 text-white border-l-2 border-[#48CFCB] font-semibold text-sm"><i data-lucide="radar" class="w-5 h-5"></i>Orca Sonar</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-[#EF4444] hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="log-out" class="w-5 h-5"></i>Keluar Akun</a>
+    </nav>
+  </aside>
+
+  <div class="flex-1 min-w-0">
+    <header class="lg:hidden bg-white border-b border-[#E2E8F0] px-4 h-14 flex items-center gap-2"><div data-logo="0" class="flex items-center gap-2"></div></header>
+    <header class="hidden lg:flex items-center justify-between bg-white border-b border-[#E2E8F0] px-8 h-16 text-sm">
+      <p class="text-[#64748B]">Orca Stream <span class="mx-1">/</span> <span class="text-[#0F172A] font-semibold">Orca Sonar</span></p>
+      <button class="min-h-[48px] flex items-center gap-2 px-3 rounded-lg hover:bg-[#F1F5F9] font-semibold text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="circle-user" class="w-5 h-5"></i>Budi Santoso<i data-lucide="chevron-down" class="w-4 h-4"></i></button>
+    </header>
+
+    <main class="max-w-[1200px] mx-auto p-4 pb-40 lg:p-8">
+      <h1 class="font-head font-bold text-2xl lg:text-[28px] leading-8 lg:leading-9 tracking-tight text-[#0F172A]">Orca Sonar</h1>
+      <p class="text-sm text-[#64748B] mt-1">Edukasi finansial netral</p>
+      <div id="info" class="mt-3"></div>
+      <div id="banner" class="mt-3"></div>
+      <div id="full" class="hidden mt-4"></div>
+
+      <div id="wrap" class="mt-4 space-y-4 lg:space-y-6">
+        <section id="prefm" data-card></section>
+        <section id="prf" data-card></section>
+        <div id="grid" class="grid gap-4 lg:gap-6 items-start">
+          <section id="lst" class="space-y-3"></section>
+          <section id="det" data-card></section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] flex" aria-label="Menu utama">
+  <a href="#" class="flex-1 min-h-[48px] py-2 flex flex-col items-center justify-center text-xs font-semibold text-[#64748B]"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+  <a href="#" class="flex-1 min-h-[48px] py-2 flex flex-col items-center justify-center text-xs font-semibold text-[#1A5F7A] border-t-2 border-[#48CFCB]"><i data-lucide="radar" class="w-5 h-5"></i>Sonar</a>
+  <a href="#" class="flex-1 min-h-[48px] py-2 flex flex-col items-center justify-center text-xs font-semibold text-[#64748B]"><i data-lucide="pie-chart" class="w-5 h-5"></i>Portofolio</a>
+</nav>
+
+<div class="fixed bottom-[72px] lg:bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="sw" class="hidden w-72 max-h-[60vh] overflow-auto bg-white border border-[#E2E8F0] rounded-2xl p-2 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)] focus-within:border-[#48CFCB]"></div>
+  <button id="swb" class="min-h-[48px] flex items-center gap-2 px-4 rounded-full bg-[#0B192C] text-white font-semibold text-sm shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layers" class="w-5 h-5"></i>State: <span id="swl">Default</span></button>
+</div>
+
+<script>
+const STATES={
+default:{l:'Default'},
+loading:{l:'Loading data',load:1},
+empty:{l:'A1 Materi belum tersedia / Empty',empty:1},
+a8:{l:'A8 Sesi tidak valid',full:['lock','Sesi berakhir','Sesi Anda telah berakhir. Silakan masuk kembali untuk membuka Orca Sonar.','Masuk ke Akun','#1A5F7A']},
+akun:{l:'Tipe akun/hak akses tidak sesuai',full:['shield-alert','Orca Sonar tidak tersedia','Orca Sonar hanya tersedia untuk karyawan peserta program dan customer individu.','Kembali ke Dashboard','#EF4444']},
+a2:{l:'A2 Sumber/tanggal tidak tersedia',view:'detail',sel:1},
+a3:{l:'A3 Preferensi nonaktif',pref:0},
+a4:{l:'A4/AC-3 Pengingat diabaikan',view:'detail',sel:0,closed:1},
+a5:{l:'A5 Materi tidak lagi tersedia',view:'detail',sel:0,gone:1},
+a6:{l:'A6 Gagal memuat materi',nolist:1,bn:['error','Materi belum dapat dimuat. Silakan coba lagi.',"set('default')"]},
+a7:{l:'A7 Gagal mengambil preferensi',unk:1,bn:['warning','Preferensi pengingat belum dapat dipastikan. Materi tetap ditampilkan tanpa pengingat non-esensial.',"set('default')"]},
+sv:{l:'Gagal menyimpan preferensi',view:'prefs',fbn:'Preferensi belum tersimpan. Silakan coba lagi.'},
+saving:{l:'Loading: Menyimpan',view:'prefs',saving:1},
+ok1:{l:'Success: Preferensi tersimpan',toast:'Preferensi pengingat berhasil disimpan.'},
+ok0:{l:'Success: Pengingat dinonaktifkan',pref:0,toast:'Pengingat non-esensial telah dinonaktifkan.'}
+};
+const M=[
+{t:'Kebiasaan Menabung Rutin',s:'Tim Edukasi Orca',d:'12 Okt 2026',b:['Menyisihkan sebagian penghasilan secara rutin membantu membangun kebiasaan finansial yang konsisten dari waktu ke waktu.','Mulailah dari jumlah yang terasa ringan, lalu tinjau kembali secara berkala sesuai kebutuhan Anda.','Nilai investasi dapat naik dan turun, sehingga hasil di masa lalu tidak menjamin hasil di masa depan.']},
+{t:'Mengenal Risiko Investasi',s:null,d:null,b:['Setiap instrumen investasi memiliki risiko. Memahami jenis risiko membantu Anda menilai kenyamanan terhadap fluktuasi nilai.','Pelajari karakteristik produk sebelum memutuskan, dan gunakan informasi resmi dari penyedia produk.']},
+{t:'Tujuan dan Kebiasaan Keuangan',s:'Tim Edukasi Orca',d:'3 Nov 2026',b:['Tujuan finansial yang jelas dapat membantu Anda memahami target dan menjaga konsistensi.','Orca Goals adalah alat perencanaan dan tidak menjamin pencapaian tujuan.']}
+];
+const $=i=>document.getElementById(i);
+const C={info:['#0284C7','#F0F9FF','info'],warning:['#F59E0B','#FFFBEB','alert-triangle'],error:['#EF4444','#FEF2F2','alert-circle'],success:['#10B981','#ECFDF5','check-circle-2']};
+const BASE='min-h-[48px] w-full rounded-xl px-4 font-semibold text-base inline-flex items-center justify-center gap-2 transition disabled:bg-[#CBD5E1] disabled:text-[#64748B] disabled:border-transparent disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25';
+const B={p:'bg-[#0B192C] hover:bg-[#162B47] text-white',s:'bg-white border-[1.5px] border-[#CBD5E1] text-[#0B192C] hover:bg-[#F1F5F9]'};
+const CARD='bg-white border border-[#E2E8F0] rounded-2xl p-4 lg:p-6 shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)]';
+const SPIN='<i data-lucide="loader-2" class="animate-spin w-5 h-5"></i>';
+const MU='<span class="italic text-[#64748B]">Tidak tersedia</span>';
+const logo=r=>{const k=r?'text-white':'text-[#0B192C]';return `<svg class="w-9 h-9 ${k}"><use href="#orca"/></svg><div class="leading-none"><div class="font-head font-bold text-xl ${k}">orca</div><div class="text-[8px] tracking-[0.25em] font-semibold ${k}">WEALTHTECH</div></div><span class="ml-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#48CFCB] text-[#0B192C]">B2B2C</span>`};
+const bn=(t,x,r)=>{const[c,g,i]=C[t];return `<div role="alert" class="flex gap-3 rounded-xl border p-4 text-sm" style="border-color:${c};background:${g}"><i data-lucide="${i}" class="w-5 h-5 shrink-0" style="color:${c}"></i><div class="flex-1"><p>${x}</p>${r?`<button onclick="${r}" class="min-h-[48px] -mb-2 font-semibold text-[#1A5F7A] underline rounded focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25">Coba Lagi</button>`:''}</div></div>`};
+const sk=n=>'<div class="animate-pulse space-y-3">'+Array.from({length:n},(_,i)=>`<div class="bg-[#E2E8F0] rounded-lg ${i?'h-5 w-full':'h-7 w-2/3'}"></div>`).join('')+'</div><p class="text-sm text-[#64748B] mt-3">Memuat materi edukasi...</p>';
+const H=t=>`<h2 class="font-head font-semibold text-lg text-[#0F172A]">${t}</h2>`;
+let key='default',view='list',sel=0,pref=1,draft=1,remClosed=false,tm;
+
+function meta(m){return `Sumber: ${m.s||MU}${m.d?' · '+m.d:m.s?' · Tanggal: '+MU:''}`}
+function item(m,i,on){return `<div class="bg-white border rounded-2xl p-4 shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)] ${on?'border-[#48CFCB] lg:border-2':'border-[#E2E8F0]'}"><h3 class="font-head font-semibold text-lg text-[#0F172A]">${m.t}</h3><p class="text-xs text-[#64748B] mt-1">${meta(m)}</p><button data-b="s" data-x="mt-3" onclick="openDet(${i})">Baca Materi<i data-lucide="chevron-right" class="w-5 h-5"></i></button></div>`}
+function det(s,pk){
+ if(s.gone)return bn('warning','Materi ini sudah tidak tersedia. Silakan pilih materi lain.')+`<button data-b="p" data-x="mt-4 lg:!w-auto" onclick="back()">Ke Daftar Materi</button>`;
+ const m=M[sel],show=pref&&!s.unk&&!s.closed&&!remClosed,note=pref&&!s.unk&&(s.closed||remClosed);
+ return `<button data-b="s" data-x="!w-auto lg:hidden mb-3" onclick="back()"><i data-lucide="arrow-left" class="w-5 h-5"></i>Orca Sonar</button>
+ ${H(m.t)}<p class="text-xs text-[#64748B] mt-1">${meta(m)}</p>
+ <div class="mt-4 space-y-3 text-sm leading-6">${m.b.map(x=>`<p>${x}</p>`).join('')}</div>
+ ${show?`<div class="mt-4 rounded-xl border p-4 text-sm" style="border-color:#0284C7;background:#F0F9FF"><div class="flex gap-3"><i data-lucide="bell" class="w-5 h-5 shrink-0 text-[#0284C7]"></i><div><p class="font-semibold text-[#0F172A]">Pengingat</p><p>Meninjau tujuan finansial secara berkala dapat membantu menjaga konsistensi.</p><p class="text-xs text-[#64748B] mt-1">Anda tetap dapat melanjutkan instruksi tanpa membaca pengingat ini.</p></div></div><button data-b="s" data-x="mt-3 lg:!w-auto" onclick="closeRem()">Tutup Pengingat</button></div>`:''}
+ ${note?`<div class="mt-4">${bn('info','Pengingat ditutup. Anda tetap dapat melanjutkan instruksi seperti biasa.')}</div>`:''}
+ <p class="text-xs text-[#64748B] mt-4 pt-4 border-t border-[#E2E8F0]">Materi ini bersifat edukatif dan bukan rekomendasi beli/jual atau jaminan imbal hasil.</p>`}
+
+function render(){
+ const s=STATES[key],L=!!s.load,FU=s.full,busy=!!s.saving,em=!!s.empty,nl=!!s.nolist,unk=!!s.unk;
+ const ps=unk?'Belum dapat dipastikan':pref?'Aktif':'Nonaktif';
+ $('swl').textContent=s.l;$('sw').classList.add('hidden');
+ document.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('bg-[#48CFCB]/25',b.dataset.k==key));
+ const ib=bn('info','Materi edukatif, bukan rekomendasi beli/jual atau jaminan imbal hasil.');
+ $('info').className='mt-3 '+(view=='list'?'':'hidden lg:block');$('info').innerHTML=FU?'':ib;
+ $('banner').innerHTML=FU?'':s.bn?bn(s.bn[0],s.bn[1],s.bn[2]):(!pref&&!unk?bn('info','Pengingat non-esensial sedang dinonaktifkan. Pemberitahuan keamanan dan status layanan tetap dikirim.'):'');
+ $('wrap').classList.toggle('hidden',!!FU);$('full').classList.toggle('hidden',!FU);
+ if(FU)$('full').innerHTML=`<div class="${CARD} !p-8 text-center flex flex-col items-center gap-3"><i data-lucide="${FU[0]}" class="w-12 h-12" style="color:${FU[4]}"></i><h2 class="font-head font-bold text-2xl text-[#0F172A]">${FU[1]}</h2><p class="max-w-md">${FU[2]}</p><button data-b="p" data-x="!max-w-[320px]" onclick="set('default')">${FU[3]}</button></div>`;
+ /* ringkasan preferensi (mobile) */
+ $('prefm').className=CARD+' '+(view=='list'?'lg:hidden':'hidden');
+ $('prefm').innerHTML=L?sk(2):`${H('Pengingat Non-Esensial')}<p class="text-sm mt-1">Status: <b class="text-[#0F172A]">${ps}</b></p><button data-b="s" data-x="mt-3" onclick="openPrefs()">Atur Pengingat</button>`;
+ /* kartu preferensi */
+ $('prf').className=CARD+' '+(view=='prefs'?'':'hidden lg:block');
+ const dis=busy||unk;
+ $('prf').innerHTML=L?sk(3):`<button data-b="s" data-x="!w-auto lg:hidden mb-3" onclick="back()"><i data-lucide="arrow-left" class="w-5 h-5"></i>Orca Sonar</button>${H('Preferensi Pengingat')}
+ <div class="mt-4 flex items-center justify-between gap-3 min-h-[48px] bg-white border-[1.5px] border-[#CBD5E1] rounded-lg px-4 focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25"><span id="pl" class="text-sm font-semibold text-[#0F172A]">Pengingat non-esensial</span>
+ <button role="switch" aria-labelledby="pl" aria-checked="${!!draft}" ${dis?'disabled':''} onclick="tog()" class="min-h-[48px] inline-flex items-center gap-2 text-sm font-semibold text-[#0F172A] disabled:text-[#64748B] focus-visible:outline-none"><span class="w-11 h-6 rounded-full p-0.5 flex ${draft?'bg-[#10B981] justify-end':'bg-[#CBD5E1] justify-start'} ${dis?'opacity-60':''}"><span class="w-5 h-5 rounded-full bg-white shadow"></span></span>${unk?'Belum dapat dipastikan':draft?'Aktif':'Nonaktif'}</button></div>
+ <p class="text-xs text-[#64748B] mt-2">Pemberitahuan keamanan dan status layanan tetap dikirim.</p>
+ ${s.fbn?`<div class="mt-4">${bn('error',s.fbn,"save()")}</div>`:''}
+ <div class="grid lg:flex gap-3 mt-4"><button data-b="p" data-x="lg:!w-auto" ${dis?'disabled':''} onclick="save()">${s.saving?SPIN+'Menyimpan...':'Simpan Perubahan'}</button><button data-b="s" data-x="lg:!w-auto" ${busy?'disabled':''} onclick="cancel()">Batalkan</button></div>`;
+ /* daftar + detail */
+ const one=em||nl;
+ $('grid').className='grid gap-4 lg:gap-6 items-start '+(one||FU?'lg:grid-cols-1':'lg:grid-cols-[340px_1fr]');
+ $('lst').className='space-y-3 '+(view=='list'?'':'hidden lg:block');
+ $('lst').innerHTML=L?`<div class="${CARD}">${sk(3)}</div>`:nl?'':em?`<div class="${CARD} text-center flex flex-col items-center gap-3 !py-10"><i data-lucide="book-open" class="w-12 h-12 text-[#1A5F7A]"></i><h2 class="font-head font-bold text-2xl text-[#0F172A]">Belum ada materi edukasi</h2><p class="max-w-sm">Materi akan tampil di sini setelah tersedia.</p><button data-b="p" data-x="!max-w-[320px]" onclick="set('default')">Kembali ke Dashboard</button></div>`:M.map((m,i)=>item(m,i,i==sel&&!s.gone)).join('');
+ $('det').className=CARD+' '+(one?'hidden':view=='detail'?'':'hidden lg:block');
+ $('det').innerHTML=L?sk(5):one?'':det(s);
+ const T=$('toast');T.classList.toggle('hidden',!s.toast);clearTimeout(tm);
+ if(s.toast){T.innerHTML=bn('success',s.toast);tm=setTimeout(()=>T.classList.add('hidden'),6000)}
+ document.querySelectorAll('[data-card]').forEach(e=>e.classList.add(...CARD.split(' ')));
+ document.querySelectorAll('[data-b]').forEach(e=>e.className=BASE+' '+B[e.dataset.b]+' '+(e.dataset.x||''));
+ window.lucide&&lucide.createIcons()}
+
+function set(k){key=k;const s=STATES[k];pref=s.pref??1;draft=pref;remClosed=false;view=s.view||'list';sel=s.sel??0;render()}
+function openDet(i){key='default';sel=i;view='detail';render();window.scrollTo({top:0})}
+function openPrefs(){key='default';draft=pref;view='prefs';render();window.scrollTo({top:0})}
+function back(){key='default';view='list';render()}
+function cancel(){draft=pref;key='default';view='list';render()}
+function tog(){draft=draft?0:1;render()}
+function closeRem(){remClosed=true;render()}
+function save(){key='saving';render();setTimeout(()=>{pref=draft;key=pref?'ok1':'ok0';view='list';render()},900)}
+
+document.querySelectorAll('[data-logo]').forEach(e=>e.innerHTML=logo(e.dataset.logo=='1'));
+$('sw').innerHTML=Object.entries(STATES).map(([k,s])=>`<button data-k="${k}" onclick="set('${k}')" class="w-full text-left min-h-[48px] px-3 rounded-lg text-sm font-semibold hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25">${s.l}</button>`).join('');
+$('swb').onclick=()=>$('sw').classList.toggle('hidden');
+set('default');
+</script>
+</body>
+</html>

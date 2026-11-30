@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PB-23 — Orca Pod | Orca Wealthtech</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+</head>
+<body class="font-sans bg-[#F8FAFC] text-[#334155] min-h-screen">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 48 50"><path d="M5 31C7 19 19 9 32 13c-3 2-3 5 0 7 3 2 6 5 10 1 0 8-9 12-18 11-7 0-14-1-19-1z" fill="currentColor"/><circle cx="31" cy="18" r="1.4" fill="#48CFCB"/><path d="M4 37q5-4 10 0t10 0 10 0 10 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/><path d="M4 42q5-4 10 0t10 0 10 0 10 0" fill="none" stroke="#1A5F7A" stroke-width="2.5" stroke-linecap="round"/><path d="M4 47q5-4 10 0t10 0 10 0 10 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<aside class="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col bg-[#0B192C] text-white p-4 gap-1 z-30">
+  <div id="logoD" class="px-2 py-4 mb-4"></div>
+  <a href="#" class="flex items-center gap-3 min-h-[48px] px-3 rounded-xl text-white/80 hover:bg-white/10 text-sm font-semibold"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+  <a href="#" class="flex items-center gap-3 min-h-[48px] px-3 rounded-xl text-white/80 hover:bg-white/10 text-sm font-semibold"><i data-lucide="users" class="w-5 h-5"></i>Peserta</a>
+  <a href="#" class="flex items-center gap-3 min-h-[48px] px-3 rounded-xl bg-white/10 border-l-4 border-[#48CFCB] text-white text-sm font-semibold"><i data-lucide="pie-chart" class="w-5 h-5 text-[#48CFCB]"></i>Orca Pod</a>
+  <a href="#" class="flex items-center gap-3 min-h-[48px] px-3 rounded-xl text-white/80 hover:bg-white/10 text-sm font-semibold"><i data-lucide="shield-check" class="w-5 h-5"></i>Pengaturan Akun</a>
+  <a href="#" class="mt-auto flex items-center gap-3 min-h-[48px] px-3 rounded-xl text-[#EF4444] hover:bg-white/10 text-sm font-semibold"><i data-lucide="log-out" class="w-5 h-5"></i>Keluar Akun</a>
+</aside>
+
+<div class="lg:pl-60">
+  <header class="lg:hidden sticky top-0 z-20 bg-white border-b border-[#E2E8F0] px-4 flex items-center justify-between min-h-[64px]">
+    <div id="logoM"></div>
+    <button class="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-[#0B192C] focus:outline-none focus:ring-4 focus:ring-[#48CFCB]/25" aria-label="Buka menu"><i data-lucide="menu" class="w-6 h-6"></i></button>
+  </header>
+  <main id="app" class="max-w-[1000px] mx-auto px-4 md:px-6 lg:px-8 py-6 lg:py-8 space-y-4 pb-32"></main>
+</div>
+<div id="mdl"></div>
+
+<div class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="sw" class="hidden w-[300px] max-h-[60vh] overflow-y-auto bg-white rounded-2xl border border-[#E2E8F0] p-3 shadow-[0_20px_25px_-5px_rgba(11,25,44,.15)]"><div id="chips" class="grid grid-cols-2 gap-2"></div></div>
+  <button id="swb" class="min-h-[48px] px-4 rounded-xl bg-[#0B192C] text-white text-sm font-semibold flex items-center gap-2 shadow-lg focus:outline-none focus:ring-4 focus:ring-[#48CFCB]/40"><i data-lucide="sliders-horizontal" class="w-5 h-5"></i>State: <span id="cs">Default</span></button>
+</div>
+
+<script>
+const G0=[{n:'Operasional',v:72},{n:'Keuangan',v:58},{n:'Kelompok Lainnya',v:41,m:1}];
+const MD={a7:{h:'Akses Ditolak',x:'Akses ditolak. Orca Pod hanya menampilkan data agregat, bukan identitas, saldo, atau transaksi individu.',a:'Mengerti'}};
+const STATES={
+  default:{l:'Default',d:'Dashboard agregat'},
+  loading:{l:'Loading',d:'Skeleton data',skel:1},
+  empty:{l:'Empty',d:'Periode tanpa data',empty:1,f:{p:'Agustus 2026'}},
+  success:{l:'Success',d:'Data berhasil dimuat',bn:['success','Data berhasil dimuat. Diperbarui: 27 Nov 2026, 08.00 WIB.']},
+  a1:{l:'A1',d:'Sesi tidak valid',blk:{ic:'lock',h:'Sesi Anda Berakhir',x:'Sesi Anda telah berakhir. Silakan masuk kembali.',a:'Masuk ke Akun'}},
+  a2:{l:'A2',d:'Admin tidak berwenang',blk:{ic:'shield-check',h:'Akses Dibatasi',x:'Anda tidak memiliki kewenangan atas organisasi ini, sehingga Orca Pod tidak dapat dibuka.',a:'Kembali ke Dashboard'}},
+  a3:{l:'A3',d:'Kelompok di bawah ambang',g:[...G0.slice(0,2),{n:'Kelompok kecil',h:1},G0[2]],bn:['warning','Kelompok ini disembunyikan atau digabung demi menjaga privasi karyawan.']},
+  a4:{l:'A4',d:'Filter berisiko',f:{g:'Pemasaran',t:'< 1 tahun'},fe:1,mask:1,bn:['warning','Kombinasi filter ini dapat mengungkap data individu. Silakan ubah pilihan filter Anda.']},
+  a5:{l:'A5',d:'Data belum tersedia',na:1},
+  a6:{l:'A6',d:'Data belum diperbarui',fresh:['Belum Diperbarui','warning'],upd:'25 Nov 2026, 08.00 WIB',bn:['warning','Data belum diperbarui. Pembaruan terakhir: 25 Nov 2026, 08.00 WIB.']},
+  a7:{l:'A7',d:'Drill-down individu',md:'a7'},
+  a8:{l:'A8',d:'Gagal memuat metrik',err:1,bn:['error','Metrik gagal dimuat. Silakan coba lagi.','Coba Lagi']}
+};
+const T={error:['#FEF2F2','#EF4444','alert-circle'],warning:['#FFFBEB','#F59E0B','alert-triangle'],info:['#F0F9FF','#0284C7','info'],success:['#ECFDF5','#10B981','check-circle-2']};
+const K={
+  card:'bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_4px_20px_-2px_rgba(11,25,44,.06)] p-4 sm:p-6',
+  wrap:'flex items-center min-h-[48px] rounded-lg border-[1.5px] border-[#CBD5E1] bg-white px-4 gap-2 focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25',
+  sel:'flex-1 w-full min-h-[48px] bg-transparent outline-none text-[#0F172A] text-sm',
+  pri:'min-h-[48px] rounded-xl bg-[#0B192C] hover:bg-[#162B47] text-white font-semibold px-5 flex items-center justify-center gap-2 focus:outline-none focus:ring-4 focus:ring-[#48CFCB]/40 disabled:bg-[#CBD5E1] disabled:text-[#64748B]',
+  sec:'min-h-[48px] rounded-xl bg-white border-[1.5px] border-[#CBD5E1] text-[#0B192C] font-semibold px-5 flex items-center justify-center gap-2 hover:bg-[#F1F5F9] focus:outline-none focus:ring-4 focus:ring-[#48CFCB]/40',
+  lab:'block text-sm font-semibold text-[#0F172A] mb-2'
+};
+const $=i=>document.getElementById(i);
+const logo=d=>`<div class="flex items-center gap-2 ${d?'text-white':'text-[#0B192C]'}"><svg class="w-9 h-9" aria-label="Logo Orca"><use href="#orca"/></svg><div class="leading-none"><div class="font-head font-extrabold text-xl lowercase">orca</div><div class="text-[8px] font-semibold tracking-[0.3em] mt-0.5">WEALTHTECH</div></div><span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#48CFCB] text-[#0B192C]">B2B2C</span></div>`;
+$('logoD').innerHTML=logo(1);$('logoM').innerHTML=logo(0);
+const badge=(t,k)=>`<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-[#0F172A] border" style="background:${T[k][0]};border-color:${T[k][1]}"><span class="w-1.5 h-1.5 rounded-full" style="background:${T[k][1]}"></span>${t}</span>`;
+const banner=b=>{const [k,x,c]=b,[bg,cl,ic]=T[k];return `<div class="flex gap-3 p-4 rounded-2xl border" style="background:${bg};border-color:${cl}" role="alert"><i data-lucide="${ic}" class="w-5 h-5 shrink-0 mt-0.5" style="color:${cl}"></i><div class="text-sm flex-1"><p class="text-[#0F172A]">${x}</p>${c?`<button onclick="reload()" class="${K.sec} mt-3 text-sm">${c}</button>`:''}</div></div>`};
+const DF={p:'November 2026',g:'Semua Kelompok',t:'Semua'};
+let F={...DF},cur='default',S=STATES.default;
+const sk=w=>`<div class="h-12 rounded-lg bg-[#E2E8F0] animate-pulse ${w}"></div>`;
+const opts=(a,v)=>a.map(o=>`<option ${o==v?'selected':''}>${o}</option>`).join('');
+
+function render(k,keep){
+  cur=k;S=STATES[k];if(!keep)F={...DF,...(S.f||{})};
+  $('cs').textContent=S.l;
+  const fresh=S.fresh||['Data Terkini','success'],upd=S.upd||'27 Nov 2026, 08.00 WIB';
+  const head=`<div class="hidden lg:flex items-center justify-between min-h-[48px]"><p class="text-sm text-[#64748B]">Dashboard › Orca Pod</p><div class="flex items-center gap-2 min-h-[48px] px-3 rounded-xl bg-white border border-[#E2E8F0] text-sm font-semibold text-[#0F172A]"><i data-lucide="user" class="w-5 h-5"></i>Sarah Wijaya</div></div>
+  <div><h1 class="font-head font-bold text-2xl lg:text-[28px] leading-8 text-[#0F172A] tracking-tight">Orca Pod</h1>
+  <p class="mt-1 text-sm">Lihat ringkasan partisipasi dan indikator program tanpa mengakses data pribadi karyawan.</p>
+  <div class="flex flex-wrap items-center gap-2 mt-3"><span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A]"><i data-lucide="building-2" class="w-4 h-4"></i>PT Contoh Sejahtera</span>${badge('Aktif','success')}</div></div>`;
+  let body='';
+  if(S.blk){const b=S.blk;body=`<div class="${K.card} text-center py-10 max-w-[520px] mx-auto"><div class="w-14 h-14 mx-auto rounded-full bg-[#FEF2F2] flex items-center justify-center"><i data-lucide="${b.ic}" class="w-6 h-6 text-[#EF4444]"></i></div><h2 class="font-head font-bold text-xl text-[#0F172A] mt-4">${b.h}</h2><p class="text-sm mt-2 mb-6">${b.x}</p><button class="${K.pri} w-full sm:w-auto">${b.a}</button></div>`;}
+  else{
+    const info=banner(['info','Data bersifat agregat. Identitas, saldo, portofolio, dan transaksi individu tidak ditampilkan.']);
+    const dis=S.skel?'disabled':'';
+    const filt=`<div class="${K.card} grid gap-4 md:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_auto] items-end">
+      <div><label class="${K.lab}" for="fp">Periode Laporan</label><div class="${K.wrap}"><select id="fp" class="${K.sel}" onchange="onF()" ${dis}>${opts(['November 2026','Oktober 2026','September 2026','Agustus 2026'],F.p)}</select></div></div>
+      <div><label class="${K.lab}" for="fg">Kelompok</label><div class="${K.wrap} ${S.fe?'!border-[#EF4444]':''}"><select id="fg" class="${K.sel}" onchange="onF()" ${dis}>${opts(['Semua Kelompok','Operasional','Keuangan','Pemasaran'],F.g)}</select></div></div>
+      <div><label class="${K.lab}" for="ft">Masa Kerja</label><div class="${K.wrap} ${S.fe?'!border-[#EF4444]':''}"><select id="ft" class="${K.sel}" onchange="onF()" ${dis}>${opts(['Semua','< 1 tahun','1–3 tahun','> 3 tahun'],F.t)}</select></div></div>
+      <button onclick="reload()" class="${K.sec}" ${dis}><i data-lucide="refresh-cw" class="w-5 h-5"></i>Muat Ulang Data</button>
+      <div class="md:col-span-3 lg:col-span-4 flex flex-wrap items-center gap-2 text-xs text-[#64748B]"><i data-lucide="clock" class="w-4 h-4"></i>Diperbarui: <span class="tabular-nums">${upd}</span>${S.skel?'':badge(...fresh)}</div></div>`;
+    let main='';
+    if(S.skel){main=`<p class="text-sm text-[#64748B]">Memuat data agregat program...</p><div class="grid sm:grid-cols-3 gap-4">${[1,2,3].map(()=>`<div class="${K.card} space-y-3">${sk('!h-4 w-2/3')}${sk('w-1/2')}</div>`).join('')}</div><div class="${K.card} space-y-4">${sk('!h-5 w-1/3')}${sk('')}${sk('')}${sk('')}</div>`;}
+    else if(S.empty){main=`<div class="${K.card} text-center py-10"><div class="w-14 h-14 mx-auto rounded-full bg-[#F1F5F9] flex items-center justify-center"><i data-lucide="pie-chart" class="w-6 h-6 text-[#64748B]"></i></div><h2 class="font-head font-semibold text-lg text-[#0F172A] mt-4">Belum Ada Data Periode Ini</h2><p class="text-sm mt-1 mb-5">Belum ada data program pada periode ini. Pilih periode lain untuk melihat ringkasan.</p><button onclick="F.p='November 2026';render('default',1)" class="${K.sec} w-full sm:w-auto mx-auto">Pilih Periode Lain</button></div>`;}
+    else if(S.na){main=`<div class="${K.card} text-center py-10"><div class="w-14 h-14 mx-auto rounded-full bg-[#FFFBEB] flex items-center justify-center"><i data-lucide="clock" class="w-6 h-6 text-[#F59E0B]"></i></div><h2 class="font-head font-semibold text-lg text-[#0F172A] mt-4">Data Belum Tersedia</h2><p class="text-sm mt-1 mb-5">Data belum tersedia saat ini. Silakan coba lagi nanti.</p><button onclick="reload()" class="${K.pri} w-full sm:w-auto mx-auto">Coba Lagi</button></div>`;}
+    else{
+      const kp=[['users','Peserta Program Aktif','248','orang'],['trending-up','Tingkat Partisipasi','62','%'],['calendar-clock','Instruksi Berkala Aktif (agregat)','154','instruksi']];
+      const cards=kp.map(([ic,t,v,u])=>`<div class="${K.card}"><div class="flex items-center gap-2 text-sm font-semibold text-[#334155]"><i data-lucide="${ic}" class="w-5 h-5 text-[#1A5F7A]"></i>${t}</div><p class="mt-3 font-head font-bold text-3xl text-[#0F172A] tabular-nums">${S.err?'—':`${v} <span class="text-base font-semibold text-[#64748B]">${u}</span>`}</p></div>`).join('');
+      const row=r=>r.h?`<div class="flex items-center gap-3 min-h-[48px] rounded-lg px-2 -mx-2" style="background:${T.warning[0]}"><span class="w-28 sm:w-44 text-sm font-semibold text-[#0F172A] shrink-0 flex items-center gap-1.5"><i data-lucide="lock" class="w-4 h-4 text-[#F59E0B]"></i>${r.n}</span><div class="flex-1 h-3 rounded-full bg-[#E2E8F0]"></div><span class="w-12 text-right text-xs text-[#64748B]">Disembunyikan</span></div>`:
+        `<div class="flex items-center gap-3 min-h-[48px]"><span class="w-28 sm:w-44 text-sm font-semibold text-[#0F172A] shrink-0 flex items-center gap-1.5">${r.m?'<i data-lucide="lock" class="w-4 h-4 text-[#64748B]"></i>':''}${r.n}</span><div class="flex-1 h-3 rounded-full bg-[#F1F5F9]"><div class="h-3 rounded-full ${r.m?'bg-[#48CFCB]':'bg-[#1A5F7A]'}" style="width:${r.v}%"></div></div><span class="w-12 text-right text-sm font-semibold tabular-nums text-[#0F172A]">${r.v}%</span></div>`;
+      const chart=S.err?`<p class="text-sm text-[#64748B] py-6 text-center">Grafik belum dapat ditampilkan.</p>`:S.mask?`<div class="text-center py-8"><i data-lucide="lock" class="w-6 h-6 mx-auto text-[#64748B]"></i><p class="text-sm font-semibold text-[#0F172A] mt-2">Hasil disamarkan</p><p class="text-xs mt-1">Kelompok kecil disamarkan sesuai aturan privasi.</p></div>`:`<div class="divide-y divide-[#E2E8F0]">${(S.g||G0).map(row).join('')}</div><p class="mt-3 flex gap-2 text-xs text-[#64748B]"><i data-lucide="lock" class="w-4 h-4 shrink-0"></i>Kelompok kecil disembunyikan atau digabung demi menjaga privasi karyawan.</p>`;
+      main=`<div class="grid sm:grid-cols-3 gap-4">${cards}</div><div class="${K.card}"><h3 class="font-head font-semibold text-lg text-[#0F172A] mb-2">Partisipasi per Kelompok</h3>${chart}</div>`;
+    }
+    body=info+(S.bn?banner(S.bn):'')+filt+main;
+  }
+  $('app').innerHTML=head+body;
+  const m=MD[S.md];
+  $('mdl').innerHTML=m?`<div class="fixed inset-0 z-40 flex items-center justify-center p-4" style="background:rgba(11,25,44,.55)" role="dialog"><div class="${K.card} w-full max-w-[420px] !p-6 shadow-[0_20px_25px_-5px_rgba(11,25,44,.15)]"><div class="w-12 h-12 rounded-full bg-[#FFFBEB] flex items-center justify-center"><i data-lucide="alert-triangle" class="w-6 h-6 text-[#F59E0B]"></i></div><h3 class="font-head font-semibold text-lg text-[#0F172A] mt-3">${m.h}</h3><p class="text-sm mt-1">${m.x}</p><button onclick="render('default')" class="${K.pri} w-full mt-6">${m.a}</button></div></div>`:'';
+  lucide.createIcons();
+  document.querySelectorAll('#chips button').forEach(b=>{const on=b.dataset.k==k;b.className=`min-h-[48px] rounded-lg border-[1.5px] px-2 text-left focus:outline-none focus:ring-4 focus:ring-[#48CFCB]/25 ${on?'border-[#48CFCB] bg-[#F0FDFA]':'border-[#CBD5E1] bg-white'}`});
+}
+function onF(){
+  F={p:$('fp').value,g:$('fg').value,t:$('ft').value};
+  if(F.p=='Agustus 2026')return render('empty',1);
+  if(F.g!=DF.g&&F.t!=DF.t)return render('a4',1);
+  render('default',1);
+}
+function reload(){render('loading',1);setTimeout(()=>render('success',1),900)}
+$('chips').innerHTML=Object.entries(STATES).map(([k,s])=>`<button data-k="${k}" onclick="render('${k}')"><span class="block text-xs font-semibold text-[#0F172A]">${s.l}</span><span class="block text-[10px] leading-3 text-[#64748B]">${s.d}</span></button>`).join('');
+$('swb').onclick=()=>$('sw').classList.toggle('hidden');
+render('default');
+</script>
+</body>
+</html>

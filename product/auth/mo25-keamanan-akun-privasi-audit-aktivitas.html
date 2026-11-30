@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PB-25 — Aktivitas Akun | Orca Wealthtech</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+</head>
+<body class="font-sans bg-[#F8FAFC] text-[#334155] min-h-screen">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 48 50"><path d="M5 31C7 19 19 9 32 13c-3 2-3 5 0 7 3 2 6 5 10 1 0 8-9 12-18 11-7 0-14-1-19-1z" fill="currentColor"/><circle cx="31" cy="18" r="1.4" fill="#48CFCB"/><path d="M4 37q5-4 10 0t10 0 10 0 10 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/><path d="M4 42q5-4 10 0t10 0 10 0 10 0" fill="none" stroke="#1A5F7A" stroke-width="2.5" stroke-linecap="round"/><path d="M4 47q5-4 10 0t10 0 10 0 10 0" fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<aside class="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col bg-[#0B192C] text-white p-4 gap-1 z-30">
+  <div id="logoD" class="px-2 py-4 mb-4"></div>
+  <a href="#" class="flex items-center gap-3 min-h-[48px] px-3 rounded-xl text-white/80 hover:bg-white/10 text-sm font-semibold"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+  <a href="#" class="flex items-center gap-3 min-h-[48px] px-3 rounded-xl text-white/80 hover:bg-white/10 text-sm font-semibold"><i data-lucide="users" class="w-5 h-5"></i>Peserta</a>
+  <a href="#" class="flex items-center gap-3 min-h-[48px] px-3 rounded-xl bg-white/10 border-l-4 border-[#48CFCB] text-white text-sm font-semibold"><i data-lucide="shield-check" class="w-5 h-5 text-[#48CFCB]"></i>Aktivitas</a>
+  <a href="#" class="flex items-center gap-3 min-h-[48px] px-3 rounded-xl text-white/80 hover:bg-white/10 text-sm font-semibold"><i data-lucide="user" class="w-5 h-5"></i>Pengaturan Akun</a>
+  <a href="#" class="mt-auto flex items-center gap-3 min-h-[48px] px-3 rounded-xl text-[#EF4444] hover:bg-white/10 text-sm font-semibold"><i data-lucide="log-out" class="w-5 h-5"></i>Keluar Akun</a>
+</aside>
+
+<div class="lg:pl-60">
+  <header class="lg:hidden sticky top-0 z-20 bg-white border-b border-[#E2E8F0] px-4 flex items-center justify-between min-h-[64px]">
+    <div id="logoM"></div>
+    <button class="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-[#0B192C] focus:outline-none focus:ring-4 focus:ring-[#48CFCB]/25" aria-label="Buka menu"><i data-lucide="menu" class="w-6 h-6"></i></button>
+  </header>
+  <main id="app" class="max-w-[1000px] mx-auto px-4 md:px-6 lg:px-8 py-6 lg:py-8 space-y-4 pb-32"></main>
+</div>
+
+<div class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="sw" class="hidden w-[300px] max-h-[60vh] overflow-y-auto bg-white rounded-2xl border border-[#E2E8F0] p-3 shadow-[0_20px_25px_-5px_rgba(11,25,44,.15)]"><div id="chips" class="grid grid-cols-2 gap-2"></div></div>
+  <button id="swb" class="min-h-[48px] px-4 rounded-xl bg-[#0B192C] text-white text-sm font-semibold flex items-center gap-2 shadow-lg focus:outline-none focus:ring-4 focus:ring-[#48CFCB]/40"><i data-lucide="sliders-horizontal" class="w-5 h-5"></i>State: <span id="cs">Default</span></button>
+</div>
+
+<script>
+const ROWS=[
+ {t:'27 Nov 2026, 08.15 WIB',j:'Persetujuan diberikan',o:'Program Investasi',c:'Status: Belum → Disetujui',h:1,a:'Karyawan'},
+ {t:'26 Nov 2026, 19.40 WIB',j:'Instruksi diubah',o:'Instruksi Berkala',c:'Nilai kontribusi diperbarui',h:1,a:'Karyawan',s:1},
+ {t:'25 Nov 2026, 10.02 WIB',j:'Akses ditolak',o:'Data di luar kewenangan',c:'Permintaan ditolak oleh sistem',h:0,a:'Karyawan'},
+ {t:'24 Nov 2026, 09.30 WIB',j:'Konfigurasi perusahaan diubah',o:'Organisasi',c:'Profil organisasi diperbarui',h:1,a:'Admin Perusahaan',s:1}
+];
+const STATES={
+  default:{l:'Default',d:'Daftar aktivitas'},
+  loading:{l:'Loading',d:'Skeleton daftar',skel:1},
+  empty:{l:'Empty',d:'Belum ada aktivitas',f:{p:'Hari ini'}},
+  success:{l:'Success',d:'Catatan dimuat',bn:['success','Menampilkan catatan aktivitas yang sesuai hak akses Anda.']},
+  af01:{l:'AF-01',d:'Sesi tidak valid',blk:{ic:'lock',h:'Sesi Anda Berakhir',x:'Sesi Anda telah berakhir. Silakan masuk kembali.',a:'Masuk ke Akun'}},
+  af02:{l:'AF-02',d:'Akses tidak berwenang',blk:{ic:'shield-check',h:'Akses Dibatasi',x:'Anda tidak memiliki izin untuk membuka halaman ini. Percobaan akses ini telah dicatat.',a:'Kembali ke Dashboard'}},
+  af03:{l:'AF-03',d:'Perubahan tidak valid',bn:['error','Perubahan tidak valid dan tidak disimpan. Periksa kembali data Anda lalu coba lagi.']},
+  af04:{l:'AF-04',d:'Layanan audit gagal',bn:['error','Perubahan belum dapat disimpan karena pencatatan aktivitas belum tersedia. Silakan coba lagi.','Coba Lagi']},
+  af05:{l:'AF-05',d:'Di luar cakupan',bn:['warning','Sebagian catatan tidak ditampilkan karena di luar kewenangan Anda.'],part:1},
+  af06:{l:'AF-06',d:'Data sensitif disamarkan',mask:1}
+};
+const T={error:['#FEF2F2','#EF4444','alert-circle'],warning:['#FFFBEB','#F59E0B','alert-triangle'],info:['#F0F9FF','#0284C7','info'],success:['#ECFDF5','#10B981','check-circle-2']};
+const K={
+  card:'bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_4px_20px_-2px_rgba(11,25,44,.06)] p-4 sm:p-6',
+  wrap:'flex items-center min-h-[48px] rounded-lg border-[1.5px] border-[#CBD5E1] bg-white px-4 gap-2 focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25',
+  sel:'flex-1 w-full min-h-[48px] bg-transparent outline-none text-[#0F172A] text-sm',
+  pri:'min-h-[48px] rounded-xl bg-[#0B192C] hover:bg-[#162B47] text-white font-semibold px-5 flex items-center justify-center gap-2 focus:outline-none focus:ring-4 focus:ring-[#48CFCB]/40 disabled:bg-[#CBD5E1] disabled:text-[#64748B] disabled:cursor-not-allowed',
+  sec:'min-h-[48px] rounded-xl bg-white border-[1.5px] border-[#CBD5E1] text-[#0B192C] font-semibold px-5 flex items-center justify-center gap-2 hover:bg-[#F1F5F9] focus:outline-none focus:ring-4 focus:ring-[#48CFCB]/40 disabled:opacity-50 disabled:cursor-not-allowed',
+  lab:'block text-sm font-semibold text-[#0F172A] mb-2'
+};
+const $=i=>document.getElementById(i);
+const logo=d=>`<div class="flex items-center gap-2 ${d?'text-white':'text-[#0B192C]'}"><svg class="w-9 h-9" aria-label="Logo Orca"><use href="#orca"/></svg><div class="leading-none"><div class="font-head font-extrabold text-xl lowercase">orca</div><div class="text-[8px] font-semibold tracking-[0.3em] mt-0.5">WEALTHTECH</div></div><span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#48CFCB] text-[#0B192C]">B2B2C</span></div>`;
+$('logoD').innerHTML=logo(1);$('logoM').innerHTML=logo(0);
+const badge=(t,k)=>`<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-[#0F172A] border whitespace-nowrap" style="background:${T[k][0]};border-color:${T[k][1]}"><span class="w-1.5 h-1.5 rounded-full" style="background:${T[k][1]}"></span>${t}</span>`;
+const banner=b=>{const [k,x,c]=b,[bg,cl,ic]=T[k];return `<div class="flex gap-3 p-4 rounded-2xl border" style="background:${bg};border-color:${cl}" role="alert"><i data-lucide="${ic}" class="w-5 h-5 shrink-0 mt-0.5" style="color:${cl}"></i><div class="text-sm flex-1"><p class="text-[#0F172A]">${x}</p>${c?`<button onclick="more()" class="${K.sec} mt-3 text-sm">${c}</button>`:''}</div></div>`};
+const sk=w=>`<div class="h-12 rounded-lg bg-[#E2E8F0] animate-pulse ${w}"></div>`;
+const opts=(a,v)=>a.map(o=>`<option ${o==v?'selected':''}>${o}</option>`).join('');
+const DF={tab:'me',j:'Semua jenis',p:'30 hari terakhir'};
+let F={...DF},cur='default',S=STATES.default;
+
+function render(k,keep){
+  cur=k;S=STATES[k];if(!keep)F={...DF,...(S.f||{})};
+  $('cs').textContent=S.l;
+  const head=`<div class="hidden lg:flex items-center justify-between min-h-[48px]"><p class="text-sm text-[#64748B]">Dashboard › Aktivitas</p><div class="flex items-center gap-2 min-h-[48px] px-3 rounded-xl bg-white border border-[#E2E8F0] text-sm font-semibold text-[#0F172A]"><i data-lucide="user" class="w-5 h-5"></i>Sarah Wijaya</div></div>
+  <div><h1 class="font-head font-bold text-2xl lg:text-[28px] leading-8 text-[#0F172A] tracking-tight">Aktivitas Akun</h1><p class="mt-1 text-sm">Lihat riwayat aktivitas penting sesuai hak akses Anda.</p></div>`;
+  let body='';
+  if(S.blk){const b=S.blk;body=`<div class="${K.card} text-center py-10 max-w-[520px] mx-auto"><div class="w-14 h-14 mx-auto rounded-full bg-[#FEF2F2] flex items-center justify-center"><i data-lucide="${b.ic}" class="w-6 h-6 text-[#EF4444]"></i></div><h2 class="font-head font-bold text-xl text-[#0F172A] mt-4">${b.h}</h2><p class="text-sm mt-2 mb-6">${b.x}</p><button class="${K.pri} w-full sm:w-auto mx-auto">${b.a}</button></div>`;}
+  else{
+    const tab=(t,l,ic)=>`<button onclick="F.tab='${t}';render(cur,1)" class="min-h-[48px] rounded-lg text-sm font-semibold flex items-center justify-center gap-2 focus:outline-none focus:ring-4 focus:ring-[#48CFCB]/25 ${F.tab==t?'bg-white text-[#0B192C] border-2 border-[#48CFCB]':'text-[#64748B]'}">${l}${ic?`<i data-lucide="${ic}" class="w-4 h-4"></i>`:''}</button>`;
+    const dis=S.skel?'disabled':'';
+    const tabs=`<div class="grid grid-cols-2 gap-1 p-1 bg-[#F1F5F9] rounded-lg lg:max-w-[420px]">${tab('me','Aktivitas Saya')}${tab('audit','Audit Sistem','lock')}</div>`;
+    const info=S.bn?banner(S.bn):banner(['info','Kata sandi, token, dan data rahasia tidak pernah ditampilkan. Catatan bersifat hanya-baca.']);
+    const filt=`<div class="${K.card} grid gap-4 md:grid-cols-2"><div><label class="${K.lab}" for="fj">Jenis Aktivitas</label><div class="${K.wrap}"><select id="fj" class="${K.sel}" onchange="onF()" ${dis}>${opts(['Semua jenis','Persetujuan','Instruksi','Konfigurasi','Akses ditolak'],F.j)}</select></div></div><div><label class="${K.lab}" for="fp">Periode</label><div class="${K.wrap}"><select id="fp" class="${K.sel}" onchange="onF()" ${dis}>${opts(['30 hari terakhir','7 hari terakhir','Hari ini'],F.p)}</select></div></div></div>`;
+    let list='';
+    let rows=F.p=='Hari ini'?[]:ROWS.filter(r=>F.j=='Semua jenis'||r.j.toLowerCase().includes(F.j.toLowerCase()));
+    if(S.part)rows=rows.filter(r=>r.h);
+    if(S.skel){list=`<p class="text-sm text-[#64748B] mb-3">Memuat catatan aktivitas...</p><div class="space-y-3">${sk('')}${sk('')}${sk('')}${sk('')}</div>`;}
+    else if(!rows.length){list=`<div class="text-center py-10"><div class="w-14 h-14 mx-auto rounded-full bg-[#F1F5F9] flex items-center justify-center"><i data-lucide="shield-check" class="w-6 h-6 text-[#64748B]"></i></div><h2 class="font-head font-semibold text-lg text-[#0F172A] mt-4">Belum Ada Aktivitas</h2><p class="text-sm mt-1 mb-5">Belum ada aktivitas pada periode ini. Pilih periode lain untuk melihat catatan.</p><button onclick="F.p='30 hari terakhir';F.j='Semua jenis';render('default',1)" class="${K.sec} mx-auto">Pilih Periode Lain</button></div>`;}
+    else{
+      const row=r=>`<div class="relative grid lg:grid-cols-[170px_1fr_180px_110px] gap-x-4 gap-y-1 py-4 border-b border-[#E2E8F0] last:border-0 text-sm items-start"><span class="text-xs lg:text-sm text-[#64748B] tabular-nums order-2 lg:order-none">${r.t}</span><div class="order-1 lg:order-none pr-28 lg:pr-0"><p class="font-semibold text-[#0F172A]">${r.j}</p><p class="text-xs text-[#64748B] mt-0.5 flex items-center gap-1">${(S.mask||r.s)&&r.h?'<i data-lucide="lock" class="w-3 h-3"></i>'+(S.mask?'•••••• (disamarkan)':r.c+' ••••'):r.c}</p>${F.tab=='audit'?`<p class="text-xs text-[#64748B]">Aktor: ${r.a}</p>`:''}</div><span class="order-3 lg:order-none text-[#334155]">${r.o}</span><span class="absolute top-4 right-0 lg:static order-1">${badge(r.h?'Berhasil':'Ditolak',r.h?'success':'error')}</span></div>`;
+      list=`<div class="hidden lg:grid grid-cols-[170px_1fr_180px_110px] gap-x-4 pb-2 border-b border-[#CBD5E1] text-xs font-semibold text-[#64748B]"><span>Waktu</span><span>Jenis Aktivitas</span><span>Objek</span><span>Hasil</span></div>${rows.map(row).join('')}${S.mask?'<p class="mt-3 flex gap-2 text-xs text-[#64748B]"><i data-lucide="lock" class="w-4 h-4 shrink-0"></i>Sebagian data sensitif disamarkan demi keamanan.</p>':''}
+      <div class="mt-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"><span class="text-xs text-[#64748B]">Menampilkan ${rows.length} catatan</span><div class="flex gap-3"><button class="${K.sec} flex-1 lg:flex-none hidden lg:flex" disabled><i data-lucide="arrow-left" class="w-4 h-4"></i>Sebelumnya</button><button onclick="more()" class="${K.sec} flex-1 lg:flex-none">Muat Lebih Banyak</button></div></div>`;
+    }
+    body=tabs+info+filt+`<div class="${K.card} !pb-4">${list}</div>`;
+  }
+  $('app').innerHTML=head+body;
+  lucide.createIcons();
+  document.querySelectorAll('#chips button').forEach(b=>{const on=b.dataset.k==k;b.className=`min-h-[48px] rounded-lg border-[1.5px] px-2 text-left focus:outline-none focus:ring-4 focus:ring-[#48CFCB]/25 ${on?'border-[#48CFCB] bg-[#F0FDFA]':'border-[#CBD5E1] bg-white'}`});
+}
+function onF(){F.j=$('fj').value;F.p=$('fp').value;render(cur=='empty'?'default':cur,1)}
+function more(){const t=F.tab;render('loading',1);setTimeout(()=>{F.tab=t;render('success',1)},900)}
+$('chips').innerHTML=Object.entries(STATES).map(([k,s])=>`<button data-k="${k}" onclick="render('${k}')"><span class="block text-xs font-semibold text-[#0F172A]">${s.l}</span><span class="block text-[10px] leading-3 text-[#64748B]">${s.d}</span></button>`).join('');
+$('swb').onclick=()=>$('sw').classList.toggle('hidden');
+render('default');
+</script>
+</body>
+</html>

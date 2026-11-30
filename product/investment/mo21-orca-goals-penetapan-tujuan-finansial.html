@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-21 — Orca Goals | Orca Wealthtech</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+</head>
+<body class="bg-[#F8FAFC] text-[#334155] font-sans min-h-screen">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 48 48"><path fill="currentColor" d="M4 25C9 9 26 4 36 14c2 2 4 3 8 3-2 3-5 4-8 3 0 6-5 10-11 9 2-4 1-8-3-10-5-2-10 0-14 5z"/><path d="M4 34q5-4 10 0t10 0t10 0t10 0" stroke="#1A5F7A" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M4 39q5-4 10 0t10 0t10 0t10 0" stroke="#48CFCB" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M4 44q5-4 10 0t10 0t10 0t10 0" stroke="#48CFCB" fill="none" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-md z-50 shadow-lg"></div>
+
+<div class="lg:flex min-h-screen">
+  <aside class="hidden lg:flex flex-col w-60 shrink-0 bg-[#0B192C] p-4 sticky top-0 h-screen">
+    <div data-logo="1" class="flex items-center gap-2 px-2 py-4"></div>
+    <nav class="flex flex-col gap-1 mt-4">
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="waves" class="w-5 h-5"></i>Orca Stream</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="pie-chart" class="w-5 h-5"></i>Portofolio</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg bg-white/10 text-white border-l-2 border-[#48CFCB] font-semibold text-sm"><i data-lucide="target" class="w-5 h-5"></i>Orca Goals</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-[#EF4444] hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="log-out" class="w-5 h-5"></i>Keluar Akun</a>
+    </nav>
+  </aside>
+
+  <div class="flex-1 min-w-0">
+    <header class="lg:hidden bg-white border-b border-[#E2E8F0] px-4 h-14 flex items-center gap-2"><div data-logo="0" class="flex items-center gap-2"></div></header>
+    <header class="hidden lg:flex items-center justify-between bg-white border-b border-[#E2E8F0] px-8 h-16 text-sm">
+      <p class="text-[#64748B]">Orca Stream <span class="mx-1">/</span> <span class="text-[#0F172A] font-semibold">Orca Goals</span></p>
+      <button class="min-h-[48px] flex items-center gap-2 px-3 rounded-lg hover:bg-[#F1F5F9] font-semibold text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="circle-user" class="w-5 h-5"></i>Budi Santoso<i data-lucide="chevron-down" class="w-4 h-4"></i></button>
+    </header>
+
+    <main class="max-w-[1200px] mx-auto p-4 pb-40 lg:p-8">
+      <div class="flex items-center justify-between gap-3">
+        <h1 class="font-head font-bold text-2xl lg:text-[28px] leading-8 lg:leading-9 tracking-tight text-[#0F172A]">Orca Goals</h1>
+        <button id="add" data-b="p" data-x="!w-auto" onclick="openForm()"><i data-lucide="plus" class="w-5 h-5"></i>Tambah Tujuan</button>
+      </div>
+      <div id="info" class="mt-3"></div>
+      <div id="banner" class="mt-3"></div>
+      <div id="full" class="hidden mt-4"></div>
+
+      <div id="wrap" class="mt-4 space-y-4 lg:space-y-6">
+        <section id="lst">
+          <div class="hidden lg:block px-6 pt-6 pb-3"><h2 class="font-head font-semibold text-lg text-[#0F172A]">Tujuan Saya</h2></div>
+          <div id="th" class="hidden lg:grid lg:grid-cols-[1.6fr_1.2fr_1fr_200px] px-6 min-h-[48px] items-center bg-[#F1F5F9] text-xs font-semibold text-[#64748B] border-y border-[#E2E8F0]"><span>Nama Tujuan</span><span>Target Nominal</span><span>Target Waktu</span><span>Aksi</span></div>
+          <div id="rows" class="flex flex-col gap-3 lg:gap-0"></div>
+        </section>
+
+        <section id="det" data-card class="hidden"></section>
+
+        <section id="frm" data-card class="hidden">
+          <div class="flex items-center gap-2 mb-4">
+            <button data-b="s" data-x="!w-auto lg:hidden" onclick="cancel()" aria-label="Kembali"><i data-lucide="arrow-left" class="w-5 h-5"></i>Kembali</button>
+            <h2 id="ft" class="font-head font-semibold text-lg text-[#0F172A]"></h2>
+          </div>
+          <div class="grid lg:grid-cols-3 gap-4">
+            <div>
+              <label for="nm" class="block text-sm font-semibold text-[#0F172A] mb-1">Nama tujuan *</label>
+              <div data-w id="w-nm"><input id="nm" maxlength="60" placeholder="Contoh: Dana Darurat" oninput="inp('nm',this.value)" class="flex-1 min-w-0 min-h-[48px] bg-transparent outline-none text-[#0F172A] placeholder:text-[#64748B] disabled:text-[#64748B]"></div>
+              <p id="e-nm" class="hidden text-xs text-[#EF4444] mt-1" role="alert"></p>
+              <p class="text-xs text-[#64748B] mt-1">Wajib diisi</p>
+            </div>
+            <div>
+              <label for="nom" class="block text-sm font-semibold text-[#0F172A] mb-1">Target nominal *</label>
+              <div data-w id="w-nom"><span class="font-semibold text-[#64748B]">Rp</span><input id="nom" inputmode="numeric" placeholder="30.000.000" oninput="inp('nom',this.value)" class="flex-1 min-w-0 min-h-[48px] bg-transparent outline-none tabular-nums text-[#0F172A] placeholder:text-[#64748B] disabled:text-[#64748B]"></div>
+              <p id="e-nom" class="hidden text-xs text-[#EF4444] mt-1" role="alert"></p>
+              <p class="text-xs text-[#64748B] mt-1">Harus lebih dari Rp 0</p>
+            </div>
+            <div>
+              <label for="tgl" class="block text-sm font-semibold text-[#0F172A] mb-1">Target waktu *</label>
+              <div data-w id="w-tgl"><input id="tgl" type="date" oninput="inp('tgl',this.value)" class="flex-1 min-w-0 min-h-[48px] bg-transparent outline-none text-[#0F172A] disabled:text-[#64748B]"></div>
+              <p id="e-tgl" class="hidden text-xs text-[#EF4444] mt-1" role="alert"></p>
+              <p class="text-xs text-[#64748B] mt-1">Gunakan tanggal yang valid</p>
+            </div>
+          </div>
+          <div class="lg:hidden mt-4" id="finfo"></div>
+          <div id="fbn" class="mt-4"></div>
+          <div class="grid lg:flex gap-3 mt-4">
+            <button id="save" data-b="p" data-x="lg:!w-auto" onclick="save()"></button>
+            <button id="cancel" data-b="s" data-x="lg:!w-auto" onclick="cancel()">Batalkan</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="modal" class="hidden fixed inset-0 z-40 flex items-end lg:items-center justify-center bg-[#0B192C]/55 lg:p-4" role="dialog" aria-modal="true">
+  <div class="bg-white w-full lg:max-w-[480px] rounded-t-2xl lg:rounded-2xl p-6 space-y-4 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)]">
+    <div class="flex items-center gap-3"><i data-lucide="alert-triangle" class="w-6 h-6 shrink-0 text-[#F59E0B]"></i><h3 id="mt" class="font-head font-semibold text-lg text-[#0F172A]"></h3></div>
+    <p id="mx" class="text-sm"></p>
+    <div id="mbn"></div>
+    <div class="grid gap-3"><button id="mok"></button><button id="mno" data-b="s"></button></div>
+  </div>
+</div>
+
+<nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] flex" aria-label="Menu utama">
+  <a href="#" class="flex-1 min-h-[48px] py-2 flex flex-col items-center justify-center text-xs font-semibold text-[#64748B]"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+  <a href="#" class="flex-1 min-h-[48px] py-2 flex flex-col items-center justify-center text-xs font-semibold text-[#64748B]"><i data-lucide="waves" class="w-5 h-5"></i>Stream</a>
+  <a href="#" class="flex-1 min-h-[48px] py-2 flex flex-col items-center justify-center text-xs font-semibold text-[#64748B]"><i data-lucide="pie-chart" class="w-5 h-5"></i>Portofolio</a>
+  <a href="#" class="flex-1 min-h-[48px] py-2 flex flex-col items-center justify-center text-xs font-semibold text-[#1A5F7A] border-t-2 border-[#48CFCB]"><i data-lucide="target" class="w-5 h-5"></i>Goals</a>
+</nav>
+
+<div class="fixed bottom-[72px] lg:bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="sw" class="hidden w-72 max-h-[60vh] overflow-auto bg-white border border-[#E2E8F0] rounded-2xl p-2 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)] focus-within:border-[#48CFCB]"></div>
+  <button id="swb" class="min-h-[48px] flex items-center gap-2 px-4 rounded-full bg-[#0B192C] text-white font-semibold text-sm shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layers" class="w-5 h-5"></i>State: <span id="swl">Default</span></button>
+</div>
+
+<script>
+const DEL=['Hapus tujuan ini?','Tujuan {nama} akan dihapus dari daftar Anda.','Ya, Hapus','d','Batalkan','del'];
+const V1={nm:'Dana Darurat',nom:'30000000',tgl:'2027-12-31'};
+const STATES={
+default:{l:'Default'},
+loading:{l:'Loading data',load:1},
+empty:{l:'A1 Belum punya tujuan / Empty',empty:1},
+a8:{l:'A8 Sesi berakhir',full:['lock','Sesi berakhir','Sesi Anda telah berakhir. Silakan masuk kembali untuk mengelola tujuan Anda.','Masuk ke Akun','#1A5F7A']},
+akun:{l:'Tipe akun tidak sesuai',full:['shield-alert','Orca Goals tidak tersedia','Orca Goals hanya tersedia untuk karyawan dan customer individu.','Kembali ke Dashboard','#EF4444']},
+a6:{l:'A6/AC-4 Bukan milik pengguna',full:['shield-alert','Akses ditolak','Anda tidak memiliki akses ke tujuan ini.','Kembali ke Orca Goals','#EF4444']},
+a7load:{l:'A7 Gagal memuat data',nolist:1,bn:['error','Tujuan belum dapat dimuat. Silakan coba lagi.',"set('default')"]},
+a2n:{l:'A2 Nama tujuan kosong',view:'form',val:{nm:'',nom:'30000000',tgl:'2027-12-31'},err:{nm:'Nama tujuan wajib diisi.'}},
+a2t:{l:'A2 Nominal kosong/nol',view:'form',val:{nm:'Dana Darurat',nom:'0',tgl:'2027-12-31'},err:{nom:'Target nominal harus lebih besar dari Rp 0.'}},
+a2d:{l:'A2 Tanggal tidak valid',view:'form',val:{nm:'Dana Darurat',nom:'30000000',tgl:''},err:{tgl:'Masukkan tanggal target waktu yang valid.'}},
+a3:{l:'A3 Batal sebelum menyimpan',view:'form',val:V1,modal:['Batalkan pengisian?','Data yang Anda isi tidak akan disimpan.','Ya, Batalkan','d','Lanjutkan Mengisi','can']},
+a7save:{l:'A7 Gagal menyimpan',view:'form',val:V1,fbn:'Tujuan belum tersimpan. Periksa koneksi Anda lalu coba lagi.'},
+a5:{l:'A5 Konfirmasi hapus',view:'detail',sel:0,modal:DEL},
+a7del:{l:'A7 Gagal menghapus',view:'detail',sel:0,modal:DEL,mbn:'Tujuan belum berhasil dihapus. Silakan coba lagi.'},
+saving:{l:'Loading: Menyimpan',view:'form',val:V1,saving:1},
+deleting:{l:'Loading: Menghapus',view:'detail',sel:0,modal:DEL,deleting:1},
+oksave:{l:'Success: Tujuan tersimpan',toast:'Tujuan berhasil disimpan dan kini muncul di daftar Anda.'},
+okedit:{l:'Success: Perubahan tersimpan',toast:'Perubahan tujuan berhasil disimpan.'},
+okdel:{l:'Success: Tujuan dihapus',toast:'Tujuan berhasil dihapus.'}
+};
+const $=i=>document.getElementById(i);
+const MON=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const fd=s=>+s.slice(8,10)+' '+MON[+s.slice(5,7)-1]+' '+s.slice(0,4);
+const rp=n=>'Rp '+(+n).toLocaleString('id-ID');
+const pn=v=>+String(v).replace(/\D/g,'');
+const C={info:['#0284C7','#F0F9FF','info'],error:['#EF4444','#FEF2F2','alert-circle'],success:['#10B981','#ECFDF5','check-circle-2']};
+const BASE='min-h-[48px] w-full rounded-xl px-4 font-semibold text-base inline-flex items-center justify-center gap-2 transition disabled:bg-[#CBD5E1] disabled:text-[#64748B] disabled:border-transparent disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25';
+const B={p:'bg-[#0B192C] hover:bg-[#162B47] text-white',s:'bg-white border-[1.5px] border-[#CBD5E1] text-[#0B192C] hover:bg-[#F1F5F9]',d:'bg-[#EF4444] text-white hover:opacity-90',dg:'bg-white border-[1.5px] border-[#EF4444] text-[#EF4444] hover:bg-[#FEF2F2]'};
+const WR='flex items-center gap-2 min-h-[48px] bg-white border-[1.5px] border-[#CBD5E1] rounded-lg px-4 focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25';
+const CARD='bg-white border border-[#E2E8F0] rounded-2xl p-4 lg:p-6 shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)]';
+const LST='lg:bg-white lg:border lg:border-[#E2E8F0] lg:rounded-2xl lg:shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)] lg:overflow-hidden';
+const SPIN='<i data-lucide="loader-2" class="animate-spin w-5 h-5"></i>';
+const logo=r=>{const k=r?'text-white':'text-[#0B192C]';return `<svg class="w-9 h-9 ${k}"><use href="#orca"/></svg><div class="leading-none"><div class="font-head font-bold text-xl ${k}">orca</div><div class="text-[8px] tracking-[0.25em] font-semibold ${k}">WEALTHTECH</div></div><span class="ml-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#48CFCB] text-[#0B192C]">B2B2C</span>`};
+const bn=(t,x,r)=>{const[c,g,i]=C[t];return `<div role="alert" class="flex gap-3 rounded-xl border p-4 text-sm" style="border-color:${c};background:${g}"><i data-lucide="${i}" class="w-5 h-5 shrink-0" style="color:${c}"></i><div class="flex-1"><p>${x}</p>${r?`<button onclick="${r}" class="min-h-[48px] -mb-2 font-semibold text-[#1A5F7A] underline rounded focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25">Coba Lagi</button>`:''}</div></div>`};
+const sk=n=>'<div class="animate-pulse space-y-3 lg:p-6">'+Array.from({length:n},()=>'<div class="bg-[#E2E8F0] rounded-2xl h-[104px] lg:h-12"></div>').join('')+'</div><p class="text-sm text-[#64748B] mt-3 lg:px-6 lg:pb-6">Memuat tujuan Anda...</p>';
+let G=[{n:'Dana Darurat',v:30000000,d:'2027-12-31'},{n:'Liburan Keluarga',v:15000000,d:'2027-06-30'},{n:'Dana Pendidikan',v:100000000,d:'2030-12-31'}];
+const BF={nm:'',nom:'',tgl:'',id:null};
+let key='default',view='list',sel=null,F={...BF},errs={},tm;
+
+const row=(g,i)=>`<div class="bg-white border border-[#E2E8F0] rounded-2xl p-4 grid gap-1 lg:gap-0 lg:rounded-none lg:border-0 lg:border-t lg:px-6 lg:py-1 lg:grid-cols-[1.6fr_1.2fr_1fr_200px] lg:items-center">
+<button onclick="openDet(${i})" class="text-left min-h-[48px] font-semibold text-[#0F172A] rounded focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25">${g.n}</button>
+<span class="text-sm tabular-nums"><span class="lg:hidden text-[#64748B]">Target </span><span class="text-[#0F172A] font-semibold lg:font-normal">${rp(g.v)}</span></span>
+<span class="text-sm tabular-nums"><span class="lg:hidden text-[#64748B]">Target waktu </span>${fd(g.d)}</span>
+<div class="flex gap-2 mt-2 lg:mt-0">
+<button data-b="s" data-x="!w-auto lg:hidden" onclick="openDet(${i})">Lihat Detail<i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+<button data-b="s" data-x="!w-auto !px-4 hidden lg:inline-flex" onclick="openForm(${i})" aria-label="Ubah ${g.n}">Ubah</button>
+<button data-b="dg" data-x="!w-auto !px-4 hidden lg:inline-flex" onclick="askDel(${i})" aria-label="Hapus ${g.n}">Hapus</button>
+</div></div>`;
+
+function paintErr(){['nm','nom','tgl'].forEach(k=>{const e=errs[k];$('e-'+k).textContent=e||'';$('e-'+k).classList.toggle('hidden',!e);$('w-'+k).classList.toggle('!border-[#EF4444]',!!e);$(k).setAttribute('aria-invalid',!!e)})}
+function validate(){const e={};
+ if(!F.nm.trim())e.nm='Nama tujuan wajib diisi.';
+ if(!(pn(F.nom)>0))e.nom='Target nominal harus lebih besar dari Rp 0.';
+ if(!F.tgl||isNaN(Date.parse(F.tgl)))e.tgl='Masukkan tanggal target waktu yang valid.';
+ return e}
+function inp(k,v){
+ if(k=='nom'){F.nom=String(pn(v));$('nom').value=F.nom==='0'&&!v?'':(+F.nom).toLocaleString('id-ID')}else F[k]=v;
+ if(errs[k]){const e=validate();if(e[k])errs[k]=e[k];else delete errs[k];paintErr()}}
+
+function render(){
+ const s=STATES[key],L=!!s.load,busy=!!(s.saving||s.deleting),FU=s.full,G0=s.empty?[]:G;
+ if(view=='detail'&&!G0[sel??0])view='list';
+ const em=!FU&&!L&&!s.nolist&&!G0.length;
+ $('swl').textContent=s.l;$('sw').classList.add('hidden');
+ document.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('bg-[#48CFCB]/25',b.dataset.k==key));
+ $('info').className='mt-3 '+(view=='list'?'':'hidden lg:block');
+ $('info').innerHTML=FU?'':bn('info','Orca Goals hanya alat perencanaan dan tidak menjamin hasil investasi.');
+ $('banner').innerHTML=s.bn?bn(s.bn[0],s.bn[1],s.bn[2]):'';
+ $('wrap').classList.toggle('hidden',!!FU);$('full').classList.toggle('hidden',!FU);
+ if(FU)$('full').innerHTML=`<div class="${CARD} !p-8 text-center flex flex-col items-center gap-3"><i data-lucide="${FU[0]}" class="w-12 h-12" style="color:${FU[4]}"></i><h2 class="font-head font-bold text-2xl text-[#0F172A]">${FU[1]}</h2><p class="max-w-md">${FU[2]}</p><button data-b="p" data-x="!max-w-[320px]" onclick="set('default')">${FU[3]}</button></div>`;
+ /* daftar */
+ $('lst').className=(view=='list'?'':'hidden lg:block ')+LST;
+ $('th').className=(G0.length&&!L&&!s.nolist?'hidden lg:grid ':'hidden ')+'lg:grid-cols-[1.6fr_1.2fr_1fr_200px] px-6 min-h-[48px] items-center bg-[#F1F5F9] text-xs font-semibold text-[#64748B] border-y border-[#E2E8F0]';
+ $('rows').innerHTML=L?sk(3):s.nolist?'':em?`<div class="${CARD} lg:!border-0 lg:!shadow-none text-center flex flex-col items-center gap-3 !py-10"><i data-lucide="target" class="w-12 h-12 text-[#1A5F7A]"></i><h2 class="font-head font-bold text-2xl text-[#0F172A]">Belum ada tujuan finansial</h2><p class="max-w-sm">Buat tujuan pertama Anda untuk merencanakan target.</p><button data-b="p" data-x="!max-w-[320px]" onclick="openForm()">Buat Tujuan Pertama</button></div>`:G0.map(row).join('');
+ /* detail */
+ const g=G0[sel??0];
+ $('det').className=CARD+' '+(view=='detail'?'':'hidden');
+ $('det').innerHTML=view=='detail'&&g?`<div class="flex items-center gap-2 mb-4"><button data-b="s" data-x="!w-auto" onclick="back()"><i data-lucide="arrow-left" class="w-5 h-5"></i>Orca Goals</button><h2 class="font-head font-semibold text-lg text-[#0F172A]">Detail Tujuan</h2></div>
+ <h3 class="font-head font-semibold text-lg text-[#0F172A]">${g.n}</h3>
+ <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm mt-3 tabular-nums"><dt class="text-[#64748B]">Target nominal</dt><dd class="text-right text-[#0F172A] font-semibold">${rp(g.v)}</dd><dt class="text-[#64748B]">Target waktu</dt><dd class="text-right text-[#0F172A]">${fd(g.d)}</dd></dl>
+ <div class="lg:hidden mt-4">${bn('info','Hanya alat perencanaan. Tidak menjamin target tercapai atau hasil investasi.')}</div>
+ <div class="grid lg:flex gap-3 mt-4"><button data-b="s" data-x="lg:!w-auto" onclick="openForm(${sel??0})"><i data-lucide="pencil" class="w-5 h-5"></i>Ubah Tujuan</button><button data-b="dg" data-x="lg:!w-auto" onclick="askDel(${sel??0})"><i data-lucide="trash-2" class="w-5 h-5"></i>Hapus Tujuan</button></div>`:'';
+ /* formulir */
+ const fs=view=='form'||(view=='list'&&!em&&!L&&!s.nolist);
+ $('frm').className=CARD+' '+(view=='form'?'':fs?'hidden lg:block':'hidden');
+ $('ft').textContent=F.id!=null?'Ubah Tujuan':'Tambah Tujuan';
+ $('nm').value=F.nm;$('nom').value=F.nom?(+F.nom).toLocaleString('id-ID'):'';$('tgl').value=F.tgl;
+ ['nm','nom','tgl'].forEach(k=>$(k).disabled=busy);
+ $('finfo').innerHTML=bn('info','Hanya alat perencanaan. Tidak menjamin hasil.');
+ $('fbn').innerHTML=s.fbn?bn('error',s.fbn,'save()'):'';
+ $('save').innerHTML=s.saving?SPIN+'Menyimpan...':'Simpan';
+ $('save').disabled=busy;$('cancel').disabled=busy;paintErr();
+ /* modal */
+ const m=s.modal,mg=G[sel??0]||{n:''};$('modal').classList.toggle('hidden',!m);
+ if(m){$('mt').textContent=m[0];$('mx').textContent=m[1].replace('{nama}','“'+mg.n+'”');$('mbn').innerHTML=s.mbn?bn('error',s.mbn):'';
+  $('mok').dataset.b=m[3];$('mok').dataset.x='';$('mok').innerHTML=s.deleting?SPIN+'Menghapus...':m[2];$('mok').disabled=busy;
+  $('mno').textContent=m[4];$('mno').disabled=busy;$('mok').onclick=()=>m[5]=='del'?doDel():doCancel();$('mno').onclick=close}
+ /* toast */
+ const T=$('toast');T.classList.toggle('hidden',!s.toast);clearTimeout(tm);
+ if(s.toast){T.innerHTML=bn('success',s.toast);tm=setTimeout(()=>T.classList.add('hidden'),6000)}
+ document.querySelectorAll('[data-card]').forEach(e=>e.className=e.id=='det'||e.id=='frm'?e.className:CARD);
+ initB();
+ $('add').classList.toggle('hidden',!!FU);$('add').classList.toggle('max-lg:hidden',view!='list');$('add').disabled=L||busy;
+}
+function initB(){document.querySelectorAll('[data-b]').forEach(e=>e.className=BASE+' '+B[e.dataset.b]+' '+(e.dataset.x||''));window.lucide&&lucide.createIcons()}
+function set(k){key=k;const s=STATES[k];view=s.view||'list';sel=s.sel??null;F=s.val?{...s.val,id:null}:{...BF};errs={...(s.err||{})};render()}
+function close(){key='default';render()}
+function openForm(i){key='default';view='form';errs={};if(i==null){sel=null;F={...BF}}else{sel=i;const g=G[i];F={nm:g.n,nom:String(g.v),tgl:g.d,id:i}}render();window.scrollTo({top:0})}
+function openDet(i){key='default';view='detail';sel=i;render();window.scrollTo({top:0})}
+function back(){key='default';view='list';sel=null;render()}
+function cancel(){if(F.nm||F.nom||F.tgl){key='a3';render()}else back()}
+function doCancel(){key='default';view='list';sel=null;errs={};render()}
+function askDel(i){sel=i;key='a5';render()}
+function save(){errs=validate();if(Object.keys(errs).length){key='default';render();return}
+ key='saving';render();
+ setTimeout(()=>{const o={n:F.nm.trim(),v:pn(F.nom),d:F.tgl},ed=F.id!=null;if(ed)G[F.id]=o;else G.push(o);key=ed?'okedit':'oksave';view='list';sel=null;render()},900)}
+function doDel(){key='deleting';render();setTimeout(()=>{G.splice(sel??0,1);key='okdel';view='list';sel=null;render()},900)}
+
+document.querySelectorAll('[data-logo]').forEach(e=>e.innerHTML=logo(e.dataset.logo=='1'));
+document.querySelectorAll('[data-w]').forEach(e=>e.className=WR);
+$('sw').innerHTML=Object.entries(STATES).map(([k,s])=>`<button data-k="${k}" onclick="set('${k}')" class="w-full text-left min-h-[48px] px-3 rounded-lg text-sm font-semibold hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25">${s.l}</button>`).join('');
+$('swb').onclick=()=>$('sw').classList.toggle('hidden');
+set('default');
+</script>
+</body>
+</html>

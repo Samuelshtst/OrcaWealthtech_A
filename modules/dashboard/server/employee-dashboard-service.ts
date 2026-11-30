@@ -26,6 +26,7 @@ import {
   fetchOfficialContributionSummary,
   type ContributionSourceFetcher,
 } from './contribution-source';
+import { getEmployeeSonarDashboardSummary } from './orca-sonar-service';
 
 const UNAVAILABLE_CODES = new Set(['P1001', 'P1002', 'P1008', 'P1017', 'P2024']);
 
@@ -250,18 +251,26 @@ export async function getEmployeeDashboardBySession(
 
     const { companyId, membership } = mapMembership(record);
 
-    let contribution: EmployeeContributionSummary = createEmptyContributionSummary();
-    if (membership.isLinkedActive && companyId) {
-      try {
-        contribution = await contributionFetcher({
-          userId: record.id,
-          companyId,
-        });
-      } catch {
-        // AF-04: Sebagian sumber data tidak tersedia — tetap tampilkan status keanggotaan & pintasan.
-        contribution = createUnavailableContributionSummary();
-      }
-    }
+    const [contribution, sonarSummary] = await Promise.all([
+      (async (): Promise<EmployeeContributionSummary> => {
+        if (!membership.isLinkedActive || !companyId) {
+          return createEmptyContributionSummary();
+        }
+        try {
+          return await contributionFetcher({
+            userId: record.id,
+            companyId,
+          });
+        } catch {
+          // AF-04: Sebagian sumber data tidak tersedia — tetap tampilkan status keanggotaan & pintasan.
+          return createUnavailableContributionSummary();
+        }
+      })(),
+      getEmployeeSonarDashboardSummary({
+        userId: record.id,
+        companyId,
+      }),
+    ]);
 
     return {
       ok: true,
@@ -276,6 +285,7 @@ export async function getEmployeeDashboardBySession(
         firstName: extractFirstName(record.fullName),
         membership,
         contribution,
+        sonarSummary,
         shortcuts: buildShortcuts(membership.isLinkedActive),
         fetchedAt: new Date().toISOString(),
       },

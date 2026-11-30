@@ -2,16 +2,27 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Building2, CalendarClock, FileCheck, LayoutDashboard, Plug, TrendingUp, User, Users } from 'lucide-react';
+import { Bell, Building2, CalendarClock, FileCheck, LayoutDashboard, Lock, PieChart, Plug, Radar, ShieldCheck, Target, TrendingUp, User, Users } from 'lucide-react';
 import { OrcaLogo } from '@/shared/components/brand/orca-logo';
+import { HeaderNotificationBell } from '@/shared/components/notifications/header-notification-bell';
 import { DASHBOARD_ROUTES } from '../constants/login';
 import { ACCOUNT_TYPE_DISPLAY_LABELS, PROFILE_PATH } from '../constants/profile';
+import { ACTIVITY_PATH, SECURITY_PATH } from '../constants/security';
 import type { AuthSessionUser } from '../types/login';
 import { UserProfileMenu } from './user-profile-menu';
+
+export type ProfileShellNav = 'profile' | 'security' | 'activity';
+
+const NAV_IDLE_CLASS =
+  'flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25';
+const NAV_ACTIVE_CLASS =
+  'flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-orca-accent bg-white/10 px-4 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25';
 
 interface ProfileShellProps {
   user: Pick<AuthSessionUser, 'fullName' | 'email' | 'accountType'>;
   children: React.ReactNode;
+  /** Menu sidebar yang aktif (default: Profil Saya). */
+  activeNav?: ProfileShellNav;
 }
 
 function getInitials(fullName: string): string {
@@ -26,7 +37,7 @@ function getInitials(fullName: string): string {
  * - Desktop: fixed left sidebar 240px (#0B192C) + konten utama maks 960px
  * - Mobile: sticky header 64px + bottom navigation bar 48px
  */
-export function ProfileShell({ user, children }: ProfileShellProps) {
+export function ProfileShell({ user, children, activeNav = 'profile' }: ProfileShellProps) {
   const dashboardMeta = DASHBOARD_ROUTES[user.accountType];
   const roleLabel = ACCOUNT_TYPE_DISPLAY_LABELS[user.accountType];
   const initials = getInitials(user.fullName);
@@ -62,6 +73,13 @@ export function ProfileShell({ user, children }: ProfileShellProps) {
                   <span>Peserta</span>
                 </Link>
                 <Link
+                  href="/orca-pod"
+                  className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+                >
+                  <PieChart className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Orca Pod</span>
+                </Link>
+                <Link
                   href="/integrasi"
                   className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
                 >
@@ -71,13 +89,36 @@ export function ProfileShell({ user, children }: ProfileShellProps) {
               </>
             )}
             {user.accountType !== 'company_admin' && (
-              <Link
-                href="/produk"
-                className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
-              >
-                <TrendingUp className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                <span>Produk</span>
-              </Link>
+              <>
+                <Link
+                  href="/produk"
+                  className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+                >
+                  <TrendingUp className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Produk</span>
+                </Link>
+                <Link
+                  href="/orca-stream/portofolio"
+                  className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+                >
+                  <PieChart className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Portofolio</span>
+                </Link>
+                <Link
+                  href="/orca-goals"
+                  className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+                >
+                  <Target className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Orca Goals</span>
+                </Link>
+                <Link
+                  href="/orca-sonar"
+                  className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+                >
+                  <Radar className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Orca Sonar</span>
+                </Link>
+              </>
             )}
             {user.accountType === 'employee' && (
               <>
@@ -98,12 +139,47 @@ export function ProfileShell({ user, children }: ProfileShellProps) {
               </>
             )}
             <Link
-              href={PROFILE_PATH}
-              aria-current="page"
-              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-orca-accent bg-white/10 px-4 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+              href="/notifikasi"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
             >
-              <User className="h-5 w-5 shrink-0 text-orca-accent" strokeWidth={2} aria-hidden="true" />
+              <Bell className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Notifikasi</span>
+            </Link>
+            <Link
+              href={PROFILE_PATH}
+              aria-current={activeNav === 'profile' ? 'page' : undefined}
+              className={activeNav === 'profile' ? NAV_ACTIVE_CLASS : NAV_IDLE_CLASS}
+            >
+              <User
+                className={`h-5 w-5 shrink-0 ${activeNav === 'profile' ? 'text-orca-accent' : ''}`}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
               <span>Profil Saya</span>
+            </Link>
+            <Link
+              href={SECURITY_PATH}
+              aria-current={activeNav === 'security' ? 'page' : undefined}
+              className={activeNav === 'security' ? NAV_ACTIVE_CLASS : NAV_IDLE_CLASS}
+            >
+              <Lock
+                className={`h-5 w-5 shrink-0 ${activeNav === 'security' ? 'text-orca-accent' : ''}`}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Keamanan &amp; Privasi</span>
+            </Link>
+            <Link
+              href={ACTIVITY_PATH}
+              aria-current={activeNav === 'activity' ? 'page' : undefined}
+              className={activeNav === 'activity' ? NAV_ACTIVE_CLASS : NAV_IDLE_CLASS}
+            >
+              <ShieldCheck
+                className={`h-5 w-5 shrink-0 ${activeNav === 'activity' ? 'text-orca-accent' : ''}`}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Aktivitas</span>
             </Link>
           </nav>
         </div>
@@ -123,8 +199,17 @@ export function ProfileShell({ user, children }: ProfileShellProps) {
       </aside>
 
       {/* Header Mobile (<1024px) */}
-      <header className="sticky top-0 z-30 flex min-h-[64px] items-center justify-between border-b border-orca-border-subtle bg-white px-4 lg:hidden">
+      <header className="sticky top-0 z-30 flex min-h-[64px] items-center justify-between gap-2 border-b border-orca-border-subtle bg-white px-4 lg:hidden">
         <OrcaLogo href={dashboardMeta.path} showBadge={false} />
+        <div className="flex items-center gap-2">
+          <HeaderNotificationBell />
+          <UserProfileMenu user={user} />
+        </div>
+      </header>
+
+      {/* Header Desktop (>=1024px) */}
+      <header className="sticky top-0 z-30 hidden h-16 items-center justify-end gap-3 border-b border-orca-border-subtle bg-white px-8 lg:ml-60 lg:flex">
+        <HeaderNotificationBell />
         <UserProfileMenu user={user} />
       </header>
 
@@ -195,11 +280,11 @@ export function ProfileShell({ user, children }: ProfileShellProps) {
               <span className="mt-0.5">Peserta</span>
             </Link>
             <Link
-              href="/integrasi"
+              href="/orca-pod"
               className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-xs font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
             >
-              <Plug className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-              <span className="mt-0.5">Integrasi</span>
+              <PieChart className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+              <span className="mt-0.5">Orca Pod</span>
             </Link>
           </>
         )}

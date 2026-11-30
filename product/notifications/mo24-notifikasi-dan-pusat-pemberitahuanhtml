@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PB-24 Notifikasi dan Pusat Pemberitahuan — Orca Wealthtech</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['Plus Jakarta Sans','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+</head>
+<body class="bg-[#F8FAFC] font-sans text-[#334155] min-h-screen">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 40 40"><path d="M5 23C9 11 20 6 30 10c-3 1-5 3-5 6 4 0 8 2 10 6-4-1-8 0-10 3-4 3-14 3-20-2z" fill="currentColor"/><path d="M3 29q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#1A5F7A" stroke-width="2" stroke-linecap="round"/><path d="M3 33q4-3 8 0t8 0 8 0 8 0M3 37q4-3 8 0t8 0 8 0 8 0" fill="none" stroke="#48CFCB" stroke-width="2" stroke-linecap="round"/></symbol></svg>
+
+<aside id="side" class="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col gap-1 bg-[#0B192C] p-4"></aside>
+
+<div class="lg:ml-60">
+  <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#E2E8F0] bg-white px-4 lg:px-8">
+    <div id="hl" class="flex items-center gap-2 lg:invisible"></div>
+    <button class="min-h-[48px] outline-none flex items-center gap-2 rounded-xl border-2 border-transparent px-3 text-sm font-semibold text-[#0F172A] focus-within:border-[#48CFCB] focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="user" class="h-5 w-5"></i><span class="hidden sm:inline">Akun Saya</span></button>
+  </header>
+  <main id="app" class="mx-auto max-w-[1200px] px-4 py-6 pb-28 lg:px-8"></main>
+</div>
+
+<nav id="bot" class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-[#E2E8F0] bg-white lg:hidden"></nav>
+<div id="toast" class="fixed left-1/2 top-20 z-[60] hidden w-[calc(100%-32px)] max-w-md -translate-x-1/2 shadow-lg"></div>
+
+<div class="fixed bottom-24 right-4 z-50 flex flex-col items-end gap-2 lg:bottom-6">
+  <div id="swp" class="hidden max-h-[60vh] w-64 overflow-y-auto rounded-2xl border-2 border-[#E2E8F0] bg-white p-2 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)]"></div>
+  <button data-a="swt" class="min-h-[48px] outline-none flex items-center gap-2 rounded-xl border-2 border-[#0B192C] bg-[#0B192C] px-5 font-semibold text-white shadow-lg hover:bg-[#162B47] focus-within:border-[#48CFCB] focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layers" class="h-5 w-5"></i>State</button>
+</div>
+
+<script>
+const $=i=>document.getElementById(i);
+const F='min-h-[48px] outline-none focus-within:border-[#48CFCB] focus-visible:border-[#48CFCB] focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25';
+const BTN=F+' px-6 rounded-xl border-2 border-[#0B192C] bg-[#0B192C] hover:bg-[#162B47] text-white font-semibold text-base';
+const BT2=F+' px-5 rounded-xl border-2 border-[#CBD5E1] bg-white text-[#0B192C] font-semibold text-sm';
+const SH='shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)]';
+const TONE={info:['#F0F9FF','#0284C7','info'],warn:['#FFFBEB','#F59E0B','triangle-alert'],err:['#FEF2F2','#EF4444','circle-alert'],ok:['#ECFDF5','#10B981','circle-check']};
+const M='Kembali ke Pusat Pemberitahuan',SA='Catatan SA — tidak tampil ke pengguna';
+
+/* ===== Konfigurasi seluruh state & validasi SA PB-24 ===== */
+const STATES={
+  default:{l:'Default',T:0,P:1},
+  loading:{l:'Loading',v:'skel'},
+  openLoading:{l:'Loading Buka Detail',busy:1},
+  empty:{l:'Empty Semua',v:'empty',T:0,e:['bell','Belum ada notifikasi','Pembaruan penting akun dan program Anda akan muncul di sini.','Kembali ke Dashboard']},
+  emptyUnread:{l:'Empty Belum Dibaca',v:'empty',T:1,e:['circle-check','Semua notifikasi sudah Anda baca.','','Lihat Semua Notifikasi','default']},
+  success:{l:'Success',P:1,toast:['ok','Preferensi tersimpan. Notifikasi penting tetap Anda terima.']},
+  prefErr:{l:'Preferensi Gagal',pref:['err','Preferensi belum tersimpan. Periksa koneksi Anda, lalu coba lagi.']},
+  a1:{l:'A1 Sesi tidak valid',v:'page',p:['lock','warn','Sesi berakhir','Sesi Anda telah berakhir. Silakan masuk kembali.','Masuk ke Akun']},
+  a2:{l:'A2 Peristiwa tidak valid',b:['info','Ditolak dan dicatat di log operasional.',SA]},
+  a3:{l:'A3 Peristiwa duplikat',b:['info','Tidak ada notifikasi ganda untuk peristiwa yang sama.',SA]},
+  a4:{l:'A4 Bukan penerima',b:['info','Notifikasi tidak muncul bagi pengguna yang tidak berhak.',SA]},
+  a5:{l:'A5 Non-esensial nonaktif',P:0,pref:['warn','Notifikasi non-esensial tidak akan dikirim kepada Anda. Notifikasi penting tetap diterima.']},
+  a6:{l:'A6 Kanal eksternal gagal',b:['warn','Pengiriman ke kanal lain belum berhasil. Notifikasi tetap dapat Anda baca di sini.']},
+  a7:{l:'A7 Konten sensitif',b:['info','Ada pembaruan di akun Orca Anda. Masuk ke aplikasi untuk melihat detailnya.','Pratinjau pesan kanal eksternal']},
+  a8:{l:'A8 Detail tidak tersedia',v:'page',p:['circle-alert','warn','Detail tidak tersedia','Detail ini sudah tidak tersedia.',M]},
+  a9:{l:'A9 Akses detail ditolak',v:'page',p:['lock','err','Akses ditolak','Anda tidak lagi memiliki akses ke halaman ini.',M]},
+  a10:{l:'A10 Gagal memuat',v:'err'},
+  a11:{l:'A11 Notifikasi milik orang lain',v:'page',p:['circle-alert','err','Notifikasi tidak dapat dibuka','Notifikasi ini tidak dapat dibuka dari akun Anda.',M]}
+};
+const BASIC=['default','loading','openLoading','empty','emptyUnread','success'];
+
+const N=[
+  {id:1,i:'bell',t:'Status program diperbarui',d:'Buka untuk melihat detailnya.',w:'2 jam lalu',u:1},
+  {id:2,i:'clock',t:'Pengajuan sedang ditinjau',d:'Buka untuk melihat statusnya.',w:'Kemarin',u:0},
+  {id:3,i:'users',t:'Undangan peserta baru',d:'Buka untuk melihat detailnya.',w:'3 hari lalu',u:0}
+];
+let cur='default',T=0,P=1,bid=1,tt;
+
+const logo=d=>`<svg class="h-9 w-9 ${d?'text-white':'text-[#0B192C]'}" aria-hidden="true"><use href="#orca"/></svg><span class="font-head leading-none ${d?'text-white':'text-[#0B192C]'}"><b class="block text-xl">orca</b><span class="block text-[9px] font-semibold tracking-[.25em]">WEALTHTECH</span></span><span class="ml-1 rounded-full bg-[#48CFCB] px-2 py-0.5 text-[10px] font-semibold text-[#0B192C]">B2B2C</span>`;
+const box=(t,m,h)=>{const c=TONE[t];return `<div role="alert" class="flex gap-3 rounded-2xl border-2 p-4" style="background:${c[0]};border-color:${c[1]}"><i data-lucide="${c[2]}" class="h-5 w-5 shrink-0" style="color:${c[1]}"></i><div class="text-sm">${h?`<p class="font-semibold text-[#0F172A]">${h}</p>`:''}<p>${m}</p></div></div>`};
+const iconBox=(i,t)=>`<div class="mx-auto grid h-14 w-14 place-items-center rounded-full" style="background:${TONE[t][0]}"><i data-lucide="${i}" class="h-6 w-6" style="color:${TONE[t][1]}"></i></div>`;
+const card=`rounded-2xl border-2 border-[#E2E8F0] bg-white ${SH}`;
+
+const row=n=>{const b=cur==='openLoading';return `<button data-a="open:${n.id}" ${b?'disabled':''} class="${F} ${card} flex w-full items-start gap-3 p-4 text-left ${b?'opacity-70':'hover:border-[#1A5F7A]'}"><span class="mt-2 h-2.5 w-2.5 shrink-0 rounded-full ${n.u?'bg-[#48CFCB]':'border-2 border-[#CBD5E1]'}"><span class="sr-only">${n.u?'Belum dibaca':'Sudah dibaca'}</span></span><i data-lucide="${n.i}" class="h-6 w-6 shrink-0 text-[#1A5F7A]"></i><span class="min-w-0 flex-1"><span class="block text-[#0F172A] ${n.u?'font-semibold':''}">${n.t}</span><span class="block text-sm">${n.d}</span><span class="mt-1 block text-xs text-[#64748B]">${b&&n.id==bid?'<i data-lucide="loader-circle" class="mr-1 inline h-4 w-4 animate-spin"></i>Membuka detail...':n.w}</span></span></button>`};
+
+const emptyCard=e=>`<div class="${card} p-8 text-center">${iconBox(e[0],'info')}<h3 class="mt-4 font-head text-lg font-semibold text-[#0F172A]">${e[1]}</h3>${e[2]?`<p class="mt-1 text-sm">${e[2]}</p>`:''}${e[3]?`<button ${e[4]?`data-a="go:${e[4]}"`:''} class="${BTN} mt-5">${e[3]}</button>`:''}</div>`;
+
+function render(){
+  const c=STATES[cur],A=$('app');
+  if(c.v==='page'){
+    const[i,t,h,m,b]=c.p;
+    A.innerHTML=`<div class="mx-auto mt-8 max-w-[520px] ${card} p-8 text-center">${iconBox(i,t)}<h2 class="mt-4 font-head text-2xl font-bold text-[#0F172A]">${h}</h2><p class="mt-2">${m}</p><button data-a="go:default" class="${BTN} mt-6 w-full">${b}</button></div>`;
+  }else{
+    const L=N.filter(n=>!T||n.u);
+    let list;
+    if(c.v==='skel')list=`<p aria-live="polite" class="text-sm text-[#64748B]">Memuat notifikasi...</p>`+[1,2,3].map(()=>`<div class="h-24 animate-pulse rounded-2xl bg-[#E2E8F0]"></div>`).join('');
+    else if(c.v==='empty')list=emptyCard(c.e);
+    else if(c.v==='err')list=`<div class="rounded-2xl border-2 border-[#EF4444] bg-white p-8 text-center">${iconBox('circle-alert','err')}<p class="mt-4 text-[#0F172A]">Pusat pemberitahuan belum dapat dimuat. Periksa koneksi Anda, lalu coba lagi.</p><button data-a="retry" class="${BTN} mt-5"><i data-lucide="refresh-cw" class="mr-2 inline h-5 w-5"></i>Coba Lagi</button></div>`;
+    else list=L.length?L.map(row).join(''):emptyCard(STATES.emptyUnread.e);
+    const tabs=`<div role="tablist" class="grid grid-cols-2 gap-1 rounded-lg bg-[#F1F5F9] p-1 lg:max-w-sm">${['Semua','Belum Dibaca'].map((x,i)=>`<button role="tab" aria-selected="${T==i}" data-a="tab:${i}" class="${F} rounded-lg border-2 text-sm font-semibold ${T==i?'border-[#48CFCB] bg-white text-[#0B192C]':'border-transparent text-[#334155]'}">${x}</button>`).join('')}</div>`;
+    const pm=c.pref?box(c.pref[0],c.pref[1])+(c.pref[0]==='err'?`<button data-a="pretry" class="${BT2} w-full">Coba Lagi</button>`:''):'';
+    const pref=`<div class="${card} space-y-4 p-6"><h3 class="flex items-center gap-2 font-head text-lg font-semibold text-[#0F172A]"><i data-lucide="settings" class="h-5 w-5 text-[#1A5F7A]"></i>Preferensi Notifikasi</h3><div class="flex items-center justify-between gap-3"><span id="lb" class="text-sm font-semibold text-[#0F172A]">Notifikasi non-esensial</span><button data-a="sw" role="switch" aria-checked="${!!P}" aria-labelledby="lb" class="${F} flex min-w-[56px] items-center justify-end rounded-lg border-2 border-transparent"><span class="flex h-7 w-12 rounded-full p-1 ${P?'justify-end bg-[#1A5F7A]':'bg-[#CBD5E1]'}"><span class="h-5 w-5 rounded-full bg-white"></span></span></button></div><p class="text-xs text-[#64748B]">Notifikasi penting tetap diterima.</p>${pm}<p class="flex gap-2 text-xs text-[#64748B]"><i data-lucide="shield-check" class="h-4 w-4 shrink-0"></i>Detail finansial hanya dibuka di dalam aplikasi setelah Anda masuk.</p></div>`;
+    A.innerHTML=`<h1 class="font-head text-2xl font-bold tracking-tight text-[#0F172A] lg:text-[28px]">Pusat Pemberitahuan</h1><p class="mt-1 text-sm">Pantau perubahan penting akun Anda.</p>${c.b?`<div class="mt-5">${box(...c.b)}</div>`:''}<div class="mt-5 grid gap-6 lg:grid-cols-[1fr_320px]"><div class="space-y-4">${tabs}${list}</div><aside class="order-first lg:order-none">${pref}</aside></div>`;
+  }
+  if(c.toast)toast(...c.toast);
+  panel();lucide.createIcons();
+}
+function toast(t,m){$('toast').innerHTML=box(t,m);$('toast').classList.remove('hidden');lucide.createIcons();clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.add('hidden'),4500)}
+function set(k){clearTimeout(tt);$('toast').classList.add('hidden');cur=k;const c=STATES[k];if('T'in c)T=c.T;if('P'in c)P=c.P;if(c.busy)bid=1;render()}
+function open(id){bid=id;cur='openLoading';render();setTimeout(()=>{N.find(n=>n.id==id).u=0;cur='default';render();toast('ok','Detail dibuka dan notifikasi ditandai sudah dibaca.')},900)}
+function panel(){
+  const b=k=>`<button data-a="st:${k}" class="${F} w-full rounded-lg border-2 px-3 text-left text-sm ${k===cur?'border-[#48CFCB] bg-[#F1F5F9] font-semibold text-[#0F172A]':'border-transparent hover:bg-[#F1F5F9]'}">${STATES[k].l}</button>`;
+  const rest=Object.keys(STATES).filter(k=>!BASIC.includes(k));
+  $('swp').innerHTML=`<p class="px-3 py-2 text-xs font-semibold text-[#64748B]">Dasar</p>${BASIC.map(b).join('')}<p class="px-3 py-2 text-xs font-semibold text-[#64748B]">Error / Warning</p>${rest.map(b).join('')}`;
+}
+
+/* Navigasi */
+const NAV=[['house','Dashboard'],['bell','Notifikasi',1],['user','Profil Akun']];
+$('hl').innerHTML=logo(0);
+$('side').innerHTML=`<div class="mb-6 flex h-12 items-center gap-2 px-2">${logo(1)}</div>`+NAV.map(([i,t,on])=>`<button class="${F} flex items-center gap-3 rounded-xl border-2 px-3 text-left text-sm font-semibold ${on?'border-transparent border-l-[#48CFCB] bg-white/10 text-white':'border-transparent text-[#CBD5E1] hover:bg-white/5'}"><i data-lucide="${i}" class="h-5 w-5"></i>${t}</button>`).join('')+`<button class="${F} mt-auto flex items-center gap-3 rounded-xl border-2 border-transparent px-3 text-left text-sm font-semibold text-[#EF4444]"><i data-lucide="log-out" class="h-5 w-5"></i>Keluar Akun</button>`;
+$('bot').innerHTML=NAV.map(([i,t,on])=>`<button class="${F} flex flex-col items-center justify-center gap-0.5 border-t-2 text-xs font-semibold ${on?'border-[#48CFCB] text-[#0B192C]':'border-transparent text-[#64748B]'}"><i data-lucide="${i}" class="h-5 w-5"></i>${t}</button>`).join('')+`<button class="${F} flex flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-xs font-semibold text-[#EF4444]"><i data-lucide="log-out" class="h-5 w-5"></i>Keluar</button>`;
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;
+  const[a,v]=b.dataset.a.split(':');
+  if(a==='swt')$('swp').classList.toggle('hidden');
+  else if(a==='st'){if(v==='default')N[0].u=1;$('swp').classList.add('hidden');set(v)}
+  else if(a==='tab'){T=+v;if(STATES[cur].v==='empty')cur='default';render()}
+  else if(a==='go')set(v);
+  else if(a==='open')open(+v);
+  else if(a==='retry'){set('loading');setTimeout(()=>set('default'),900)}
+  else if(a==='sw')set(P?'a5':'success');
+  else if(a==='pretry')set('success');
+});
+set('default');
+</script>
+</body>
+</html>

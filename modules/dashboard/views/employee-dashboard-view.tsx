@@ -20,6 +20,7 @@ import {
 } from '../components/dashboard-status-screen';
 import { EmployeeDashboardShell } from '../components/employee-dashboard-shell';
 import { MembershipStatusCard } from '../components/membership-status-card';
+import { OrcaSonarDashboardCard } from '../components/orca-sonar-dashboard-card';
 import {
   EMPLOYEE_DASHBOARD_COPY as C,
   extractFirstName,
@@ -309,6 +310,8 @@ export function EmployeeDashboardView({ initialState }: EmployeeDashboardViewPro
             />
           )}
         </div>
+
+        <OrcaSonarDashboardCard initialSummary={data.sonarSummary} />
 
         <DashboardShortcuts
           shortcuts={data.shortcuts}

@@ -1,7 +1,11 @@
 import 'server-only';
 import { Prisma } from '@prisma/client';
+import { headers } from 'next/headers';
 import { prisma } from '@/shared/lib/prisma';
+import { recordAuditEvent } from '@/shared/lib/audit-log';
+import { notifySecurityEvent } from '@/modules/notifications/server';
 import { DASHBOARD_ROUTES } from '../constants/login';
+import { SECURITY_AUDIT_ACTIONS } from '../constants/security';
 import type { LoginInput } from '../schemas/login-schema';
 import type { LoginResult } from '../types/login';
 import type { AccountType } from '../types/register';
@@ -73,6 +77,19 @@ export async function verifyAndCreateSession(
     () => false
   );
   if (!passwordValid) {
+    // PB-25: catat percobaan masuk gagal pada akun yang ada (tanpa email/kata sandi di metadata).
+    await recordAuditEvent({
+      actorUserId: null,
+      subjectUserId: user.id,
+      actorRole: 'anonymous',
+      action: SECURITY_AUDIT_ACTIONS.loginFailed,
+      entityType: 'user_account',
+      entityId: user.id,
+      eventCategory: 'SECURITY',
+      outcome: 'FAILED',
+      severity: 'WARNING',
+      denialReason: 'INVALID_CREDENTIALS',
+    }).catch(() => logFailure('AUDIT_FAILED', 'login_failed_event'));
     return { ok: false, code: 'INVALID_CREDENTIALS' };
   }
 
@@ -132,11 +149,77 @@ export async function authenticateUser(input: LoginInput): Promise<LoginResult> 
     return { ok: false, code: 'SESSION_FAILED' };
   }
 
+  await recordLoginSucceeded(outcome).catch(() =>
+    logFailure('AUDIT_FAILED', 'login_succeeded_event')
+  );
+
   return {
     ok: true,
     accountType: outcome.accountType,
     redirectTo: outcome.redirectTo,
   };
+}
+
+/**
+ * PB-25: jejak audit login berhasil + peringatan masuk (bila diaktifkan pengguna).
+ * Metadata perangkat hanya disimpan bila preferensi `recordSessionMetadata` aktif.
+ */
+async function recordLoginSucceeded(
+  outcome: Extract<VerifiedLoginOutcome, { ok: true }>
+): Promise<void> {
+  const session = await prisma.userSession.findUnique({
+    where: { id: outcome.sessionId },
+    select: { userId: true },
+  });
+  if (!session) return;
+
+  const setting = await prisma.userPrivacySecuritySetting.findUnique({
+    where: { userId: session.userId },
+    select: { recordSessionMetadata: true, securityLoginAlertEnabled: true },
+  });
+  const recordMeta = setting?.recordSessionMetadata ?? true;
+
+  let ipAddress: string | null = null;
+  let userAgent: string | null = null;
+  if (recordMeta) {
+    try {
+      const h = headers();
+      ipAddress = h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || null;
+      userAgent = h.get('user-agent')?.trim() || null;
+    } catch {
+      // headers() tidak tersedia di luar konteks request.
+    }
+    if (ipAddress || userAgent) {
+      await prisma.userSession
+        .update({
+          where: { id: outcome.sessionId },
+          data: { ipAddress: ipAddress?.slice(0, 128), userAgent: userAgent?.slice(0, 512) },
+        })
+        .catch(() => {});
+    }
+  }
+
+  await recordAuditEvent({
+    actorUserId: session.userId,
+    subjectUserId: session.userId,
+    actorRole: outcome.accountType,
+    action: SECURITY_AUDIT_ACTIONS.loginSucceeded,
+    entityType: 'user_session',
+    entityId: outcome.sessionId,
+    eventCategory: 'SECURITY',
+    outcome: 'SUCCESS',
+    ipAddress,
+    userAgent,
+  });
+
+  if (setting?.securityLoginAlertEnabled ?? true) {
+    await notifySecurityEvent({
+      recipientUserId: session.userId,
+      recipientRole: outcome.accountType,
+      activityType: 'login_alert',
+      activityRefId: outcome.sessionId,
+    }).catch(() => logFailure('NOTIFY_FAILED', 'login_alert'));
+  }
 }
 
 function mapLookupError(error: unknown): Extract<LoginResult, { ok: false }> {

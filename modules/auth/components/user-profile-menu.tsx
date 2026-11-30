@@ -2,10 +2,11 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ChevronDown, LogOut, User } from 'lucide-react';
+import { ChevronDown, Lock, LogOut, ShieldCheck, User } from 'lucide-react';
 import { getAccountTypeOption } from '../constants/account-types';
 import { LOGOUT_COPY } from '../constants/login';
 import { PROFILE_PATH } from '../constants/profile';
+import { ACTIVITY_PATH, SECURITY_PATH } from '../constants/security';
 import type { AuthSessionUser } from '../types/login';
 import { LogoutConfirmModal } from './logout-button';
 
@@ -109,6 +110,26 @@ export function UserProfileMenu({ user }: UserProfileMenuProps) {
           >
             <User className="h-5 w-5 shrink-0 text-orca-secondary" strokeWidth={2} aria-hidden="true" />
             <span>Profil Saya</span>
+          </Link>
+
+          <Link
+            href={SECURITY_PATH}
+            role="menuitem"
+            onClick={() => setIsMenuOpen(false)}
+            className="flex min-h-[48px] w-full items-center gap-2.5 rounded-orca-input px-3 text-left text-sm font-semibold text-orca-ink-heading transition-colors hover:bg-orca-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent"
+          >
+            <Lock className="h-5 w-5 shrink-0 text-orca-secondary" strokeWidth={2} aria-hidden="true" />
+            <span>Keamanan &amp; Privasi</span>
+          </Link>
+
+          <Link
+            href={ACTIVITY_PATH}
+            role="menuitem"
+            onClick={() => setIsMenuOpen(false)}
+            className="flex min-h-[48px] w-full items-center gap-2.5 rounded-orca-input px-3 text-left text-sm font-semibold text-orca-ink-heading transition-colors hover:bg-orca-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent"
+          >
+            <ShieldCheck className="h-5 w-5 shrink-0 text-orca-secondary" strokeWidth={2} aria-hidden="true" />
+            <span>Aktivitas Akun</span>
           </Link>
 
           <button

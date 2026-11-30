@@ -376,6 +376,33 @@ export function ProfileViewCard({
           </div>
         </dl>
 
+        <div className="mt-4 grid gap-3 border-t border-orca-border-subtle pt-4 sm:grid-cols-2">
+          <Link
+            href="/keamanan"
+            className="flex min-h-[48px] items-center justify-between rounded-orca-input border border-orca-border-subtle bg-orca-surface-canvas px-4 py-3 text-sm font-semibold text-orca-ink-heading transition-colors hover:border-orca-secondary hover:bg-orca-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent"
+          >
+            <span className="flex items-center gap-2.5">
+              <Lock className="h-4 w-4 text-orca-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Keamanan &amp; Privasi</span>
+            </span>
+            <span className="text-xs font-medium text-orca-secondary">Kelola →</span>
+          </Link>
+          <Link
+            href="/aktivitas"
+            className="flex min-h-[48px] items-center justify-between rounded-orca-input border border-orca-border-subtle bg-orca-surface-canvas px-4 py-3 text-sm font-semibold text-orca-ink-heading transition-colors hover:border-orca-secondary hover:bg-orca-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent"
+          >
+            <span className="flex items-center gap-2.5">
+              <ShieldCheck
+                className="h-4 w-4 text-orca-secondary"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Aktivitas Akun</span>
+            </span>
+            <span className="text-xs font-medium text-orca-secondary">Lihat →</span>
+          </Link>
+        </div>
+
         <div className="mt-5 flex flex-col gap-3 border-t border-orca-border-subtle pt-4 sm:flex-row sm:items-center sm:justify-between">
           <Link
             href={dashboardMeta.path}

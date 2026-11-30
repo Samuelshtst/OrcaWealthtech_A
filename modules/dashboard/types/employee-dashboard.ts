@@ -1,4 +1,5 @@
 import type { AuthSessionUser } from '@/modules/auth/types/login';
+import type { OrcaSonarDashboardSummary } from './orca-sonar';
 
 export type EmployeeMembershipStatus =
   | 'active'
@@ -56,6 +57,7 @@ export interface EmployeeDashboardData {
   firstName: string;
   membership: EmployeeMembershipSummary;
   contribution: EmployeeContributionSummary;
+  sonarSummary: OrcaSonarDashboardSummary;
   shortcuts: DashboardShortcutItem[];
   fetchedAt: string;
 }

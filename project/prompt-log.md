@@ -4,6 +4,449 @@ Format pencatatan sesi untuk menjamin transparansi perubahan arsitektur, basis k
 
 ---
 
+## Sesi 13H (Tahap 13H): 2026-11-30 — Implementasi Keamanan Akun, Privasi, dan Audit Aktivitas (PB-25)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan kode pengaturan akun di @modules/auth/.
+> Kemudian baca seluruh dokumen PB25 di @product/auth/ (us25-...md, uf25-...md, wf25-...md, mo25-...html).
+>
+> Tugas:
+>
+> Implementasikan fitur PB25 di modules/auth/:
+>
+> Skema validasi Zod dan Server Action untuk pembaruan password (verifikasi password lama dengan bcrypt + hash password baru), pengaturan preferensi privasi/berbagi data agregat, serta pencatatan & tampilan Audit Log aktivitas penting akun (login, ubah password, persetujuan investasi, perubahan instruksi).
+>
+> Antarmuka keamanan, privasi, dan tabel riwayat audit aktivitas sesuai wf25 dan mo25 menggunakan komponen shared/.
+>
+> Hubungkan ke rute tipis di app/ dengan proteksi sesi JWT.
+>
+> Jalankan npm run build di lokal untuk memastikan seluruh proyek dari PB01 hingga PB25 lolos kompilasi Next.js & TypeScript tanpa error, lalu perbarui project/prompt-log.md.
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database & Migrasi (`db/schema.prisma`)**
+- Menambahkan kolom `shareAggregateDataEnabled Boolean @default(true)` pada model `UserPrivacySecuritySetting` (`user_privacy_security_settings`) untuk menyimpan preferensi izin berbagi data agregat anonim (PB-25) tanpa mengubah tabel fitur lain.
+- Menjalankan migrasi Prisma: `20261130132314_add_privacy_aggregate_sharing` (`npx prisma migrate dev --name add_privacy_aggregate_sharing`) dan meregenerasi Prisma Client.
+
+**2. Penguatan Layanan Audit Terpusat (`shared/lib/audit-log.ts`)**
+- Memperluas `recordAuditEvent()` untuk mendukung seluruh kolom audit PB-25 (`subjectUserId`, `actorRole`, `eventCategory`, `outcome`, `severity`, `denialReason`, `visibilityScope`, `isSanitized`) secara *append-only* dan transaksional (`tx`).
+- Menambahkan sanitasi rekursif `sanitizeAuditMetadata()` (AF-06) agar field sensitif (`password`, `token`, `secret`, `hash`, `authorization`, `cookie`, `credential`, `apiKey`) tidak pernah tersimpan ke log audit, serta inferensi otomatis kategori & outcome untuk kompatibilitas seluruh event lintas fitur (PB-12..PB-24).
+
+**3. Fondasi Domain, Skema Zod, Layanan Server, & Server Actions (`modules/auth/`)**
+- `modules/auth/constants/security.ts` & `modules/auth/types/security.ts`: Konstanta rute `/keamanan` & `/aktivitas`, nama event `SECURITY_AUDIT_ACTIONS`, pemetaan label ramah pengguna untuk aktivitas login, ubah kata sandi, privasi, persetujuan investasi, instruksi berkala, konfigurasi organisasi/integrasi, dan akses ditolak, serta microcopy Bahasa Indonesia baku (sapaan "Anda") sesuai `wf25` & `mo25`.
+- `modules/auth/schemas/security-schema.ts`: Skema validasi Zod `changePasswordSchema` (panjang 8–72 karakter, kombinasi huruf & angka, konfirmasi cocok, wajib berbeda dari sandi lama), `privacySettingsSchema` (`.strict()`), dan `activityLogQuerySchema` (tab, jenis aktivitas, periode, paginasi).
+- `modules/auth/server/security-service.ts`:
+  - `getSecurityOverviewBySession()`: Memuat preferensi privasi & waktu terakhir ubah kata sandi milik sesi aktif.
+  - `changePasswordBySession()`: Memverifikasi kata sandi saat ini via `bcrypt.compare`, mencatat percobaan gagal bila salah, melakukan hash kata sandi baru (bcrypt cost 12), mencabut sesi perangkat lain, dan mencatat event `auth.password.changed` secara atomik dalam satu transaksi (kebijakan AF-04: bila pencatatan audit gagal, perubahan dibatalkan), plus mengirim notifikasi keamanan esensial PB-24.
+  - `updatePrivacySettingsBySession()`: Menyimpan preferensi privasi & berbagi data agregat (`shareAggregateDataEnabled`, `maskBalancesByDefault`, `securityLoginAlertEnabled`, `recordSessionMetadata`) disertai jejak audit atomik `privacy.settings.updated`.
+- `modules/auth/server/audit-log-service.ts`: Layanan query `listActivityLogsBySession()` dengan otorisasi server-side berbasis peran & cakupan organisasi (`Aktivitas Saya` untuk subjek/aktor sendiri, `Audit Sistem` khusus admin perusahaan aktif sesuai perusahaan yang dikelola), pencatatan otomatis `auth.audit.access_denied` untuk akses tak berwenang (AC-4 / AF-02), deteksi cakupan parsial (AF-05), dan penyamaran ringkasan sensitif (AF-06).
+- `modules/auth/server/authenticate-user.ts`: Menambahkan pencatatan audit `auth.login.succeeded` (menghormati preferensi `recordSessionMetadata`), `auth.login.failed`, serta notifikasi peringatan masuk (`securityLoginAlertEnabled`).
+- `modules/auth/actions/security-action.ts`: Server Actions terproteksi sesi JWT (`changePasswordAction`, `updatePrivacySettingsAction`, `loadActivityLogsAction`).
+
+**4. Antarmuka Keamanan, Privasi, & Tabel Riwayat Audit (`modules/auth/components/`, `modules/auth/views/`)**
+- `modules/auth/components/security-password-card.tsx`: Formulir Ubah Kata Sandi dengan komponen `Input`, `Button`, `Card` dari `shared/`, toggle tampil/sembunyi 48×48px, indikator kekuatan sandi, serta banner AF-03/AF-04 dengan tombol "Coba Lagi".
+- `modules/auth/components/privacy-settings-card.tsx`: Kartu Preferensi Privasi & Berbagi Data Agregat dengan tombol `role="switch"` minimal tinggi sentuh 48px.
+- `modules/auth/components/activity-audit-panel.tsx`: Antarmuka Audit Log sesuai `wf25` & `mo25` — tab `Aktivitas Saya` & `Audit Sistem 🔒`, banner info read-only, banner peringatan AF-05, filter `Jenis Aktivitas` & `Periode`, skeleton loading, empty state, tabel desktop / kartu mobile dengan waktu WIB `.tabular-nums`, badge status (`Berhasil`/`Ditolak`/`Gagal`), indikator data disamarkan AF-06, dan paginasi.
+- `modules/auth/components/security-status-screen.tsx`: Layar penuh AF-01 (Sesi Berakhir) dan AF-02 (Akses Dibatasi).
+- `modules/auth/views/security-settings-view.tsx` & `modules/auth/views/activity-audit-view.tsx`: Halaman penuh `/keamanan` dan `/aktivitas`, serta penambahan navigasi di `profile-shell.tsx`, `user-profile-menu.tsx`, `profile-view-card.tsx`, ekspor barrel `modules/auth/index.ts`, dan allowlist `actionPath` `/keamanan` & `/aktivitas` pada `modules/notifications/utils/notification-rules.ts`.
+
+**5. Rute Tipis Terproteksi Sesi JWT (`app/`)**
+- `app/aktivitas/page.tsx` & `app/aktivitas/loading.tsx`: Rute tipis `/aktivitas` (sesuai `wf25`) terproteksi `getCurrentSession()` (redirect ke `/login?reason=auth_required` bila tidak autentik) yang mendelegasikan tampilan ke `<ActivityAuditView />`.
+- `app/keamanan/page.tsx` & `app/keamanan/loading.tsx`: Rute tipis `/keamanan` terproteksi `getCurrentSession()` yang mendelegasikan tampilan ke `<SecuritySettingsView />`.
+
+### 3. Status Verifikasi
+- `npx prisma migrate dev --name add_privacy_aggregate_sharing`: ✅ Berhasil (migrasi diterapkan & Prisma Client digenerasi).
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript di seluruh proyek).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0; seluruh 39 rute dari PB01 hingga PB25 termasuk `ƒ /aktivitas` dan `ƒ /keamanan` lolos kompilasi produksi, ESLint, dan pengecekan tipe tanpa error).
+- Verifikasi database & bcrypt lokal (`verify-pb25.mjs`): ✅ Lolos (`ALL_PB25_DB_AND_BCRYPT_CHECKS_PASSED` — memverifikasi penyimpanan `shareAggregateDataEnabled`, perbandingan & pembaruan hash bcrypt, serta pencatatan atomik `AuditLog`, diikuti pembersihan data uji otomatis).
+
+---
+
+## Sesi 13G (Tahap 13G): 2026-11-30 — Implementasi Notifikasi & Pusat Pemberitahuan (PB-24)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md dan @db/schema.prisma.
+> Kemudian baca seluruh dokumen PB24 di @product/notifications/ (us24-...md, uf24-...md, wf24-...md, mo24-...html).
+>
+> Tugas:
+>
+> Buat modul modules/notifications/ yang berisi:
+>
+> Helper/service createNotification() yang dapat dipanggil lintas modul (untuk event undangan, perubahan instruksi, transaksi berhasil/gagal, dan aktivitas keamanan).
+>
+> Server Actions untuk mengambil daftar notifikasi user, menghitung jumlah belum dibaca (unread count), menandai satu/semua sudah dibaca, dan filter kategori.
+>
+> Komponen halaman pusat pemberitahuan sesuai wf24 dan mo24, serta komponen ikon lonceng + popover ringkas di shared/ agar dapat dipasang di header/navbar aplikasi.
+>
+> Hubungkan ke rute tipis di app/ dengan proteksi sesi JWT, uji di lokal, lalu catat ke project/prompt-log.md.
+>
+> Tampilkan rencana struktur file terlebih dahulu
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel atau migrasi Prisma baru karena seluruh model PB-24 (`UserNotification` / `user_notifications`, `NotificationDeliveryAttempt` / `notification_delivery_attempts`, `UserPrivacySecuritySetting` / `user_privacy_security_settings`, dan `AuditLog` / `audit_logs`) telah tersedia lengkap di `db/schema.prisma`.
+
+**2. Fondasi Domain, Konstanta, Skema Zod, & Aturan Keamanan (`modules/notifications/`)**
+- `modules/notifications/types/notification.ts`: Kontrak tipe domain PB-24 (`NotificationSourceFeature`, `NotificationClassification`, `NotificationCategory`, `NotificationItem`, `NotificationPreferenceState`, `NotificationCenterWorkspaceData`, `CreateNotificationResult`, dan tipe hasil seluruh Server Actions).
+- `modules/notifications/constants/notification.ts`: Rute `/notifikasi`, builder `/notifikasi/[id]`, metadata kategori (`ALL`, `INVITATION`, `INSTRUCTION`, `TRANSACTION`, `SECURITY`, `PROGRAM_OTHER`), konstanta `NOTIFICATION_EVENT_TYPES`, kode audit `NOTIFICATION_AUDIT_ACTIONS`, klasifikasi default `ESSENTIAL`/`NON_ESSENTIAL`, serta seluruh microcopy baku Bahasa Indonesia (sapaan "Anda") selaras `wf24` & `mo24`.
+- `modules/notifications/schemas/notification-schema.ts`: Skema validasi Zod v4 (`createNotificationSchema`, `getNotificationsQuerySchema`, `markNotificationReadSchema`, `markAllNotificationsReadSchema`, `openNotificationDetailSchema`, `updateNotificationPreferenceSchema`).
+- `modules/notifications/utils/notification-rules.ts`: Fungsi murni untuk sanitasi konten sensitif kanal eksternal bebas nominal Rupiah/saldo/unit/gaji/kredensial (`sanitizeExternalNotificationBody`, AC-4 & A7), validasi `actionPath` internal aman & otorisasi per peran (`normalizeSafeActionPath`, `isActionPathAllowedForRole`, AC-2 & A9), pemetaan kategori/ikon, dan pemformatan waktu relatif Indonesia.
+
+**3. Layanan Server Lintas Modul & Server Actions Terproteksi JWT (`modules/notifications/server/`, `modules/notifications/actions/`)**
+- `modules/notifications/server/create-notification.ts` & `modules/notifications/server/index.ts`:
+  - `createNotification()` (`server-only`, mendukung Prisma transaction client `tx` lintas modul) dengan validasi event (A2 + log audit), idempotensi `idempotencyKey` (A3), verifikasi peran & keanggotaan organisasi penerima (AC-1 / A4), evaluasi preferensi non-esensial `UserPrivacySecuritySetting` (AC-3 / A5), pembatasan isi kanal eksternal (AC-4 / A7), serta pencatatan jujur `NotificationDeliveryAttempt` (`SENT` / `FAILED` / `SKIPPED_BY_PREFERENCE`, A6).
+  - 4 helper preset lintas modul siap pakai: `notifyInvitationEvent` (undangan peserta/admin), `notifyInstructionEvent` (buat/ubah/jeda/lanjutkan/batal Orca Stream), `notifyTransactionEvent` (transaksi berhasil/gagal/tertunda), dan `notifySecurityEvent` (login baru, ubah kata sandi, ubah email, pencabutan sesi).
+- `modules/notifications/server/notification-service.ts`: Layanan query ruang kerja Pusat Pemberitahuan, daftar terfilter tab baca + kategori, perhitungan `unreadCount`, tandai satu/semua dibaca (validasi kepemilikan A11), pembuka detail terverifikasi (`openNotificationDetailBySession` — cek kepemilikan A11, otorisasi peran/org A9, ketersediaan entitas sumber A8, lalu tandai dibaca), dan pembaruan preferensi non-esensial dengan jejak audit atomik.
+- `modules/notifications/actions/notification-action.ts`: Server Actions terproteksi `getCurrentSession()` JWT (`getNotificationsAction`, `getUnreadNotificationCountAction`, `markNotificationAsReadAction`, `markAllNotificationsAsReadAction`, `openNotificationDetailAction`, `updateNotificationPreferenceAction`).
+
+**4. UI Pusat Pemberitahuan & Komponen Ikon Lonceng + Popover di `shared/`**
+- `shared/components/ui/notification-bell-popover.tsx` & `shared/components/ui/index.ts`: Komponen UI reusable ikon lonceng (`min-h-[48px] min-w-[48px]`, badge unread `.tabular-nums`, popover ringkas daftar terbaru, aksi tandai satu/semua dibaca, dan tautan ke `/notifikasi`).
+- `shared/components/notifications/header-notification-bell.tsx`: Komponen siap pasang di header/navbar yang terhubung langsung ke Server Actions PB-24 dan tersinkronisasi lintas komponen via event `orca:notifications-updated`.
+- `modules/notifications/components/`: `notification-shell.tsx` (tata letak Pola B sesuai `wf24` & `mo24`), `notification-list-card.tsx` (tab Semua/Belum Dibaca, filter kategori, tombol "Tandai Semua Dibaca", kartu notifikasi `●`/`○` `min-h-[48px]`, state "Membuka detail..."), `notification-preference-card.tsx` (switch `role="switch"` non-esensial, info privasi, status A5, error merah + "Coba Lagi"), `notification-status-screen.tsx` (skeleton, Empty Semua/Belum Dibaca/Kategori, banner A6, dan layar status A1/A8/A9/A10/A11).
+- `modules/notifications/views/notification-center-view.tsx`, `notification-center-loading.tsx`, & `modules/notifications/index.ts`.
+- Integrasi `HeaderNotificationBell` di header & tautan menu **Notifikasi** (`/notifikasi`) di sidebar shell eksisting (`employee-dashboard-shell.tsx`, `company-dashboard-shell.tsx`, `orca-sonar-shell.tsx`, `investment-shell.tsx`, `profile-shell.tsx`, dan `dashboard-preview.tsx`).
+
+**5. Rute Tipis Terproteksi JWT (`app/notifikasi/`)**
+- `app/notifikasi/page.tsx` & `app/notifikasi/loading.tsx`: Rute tipis `/notifikasi` dengan proteksi `getCurrentSession()` (redirect ke `/login?reason=auth_required` bila sesi tidak valid) yang mendelegasikan tampilan ke `<NotificationCenterView />`.
+- `app/notifikasi/[id]/page.tsx`: Rute tipis pembuka detail terverifikasi server yang memvalidasi sesi JWT (A1), kepemilikan notifikasi (A11), otorisasi peran/organisasi (A9), serta ketersediaan entitas (A8) sebelum menandai dibaca & redirect aman ke `actionPath`.
+
+### 3. Status Verifikasi
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript).
+- Uji unit aturan & sanitasi PB-24 (`verify-pb24-unit.mjs`): ✅ Lolos seluruh asersi (`ALL_PB24_UNIT_TESTS_PASSED`) — memverifikasi sanitasi konten sensitif kanal eksternal (AC-4/A7), validasi `actionPath` aman & otorisasi berbasis peran (AC-2/A9), pemetaan kategori & ikon, format waktu relatif Indonesia, serta skema Zod v4.
+- `npm run build` (`next build`): ✅ Sukses (exit code 0, seluruh 37 rute termasuk `ƒ /notifikasi` dan `ƒ /notifikasi/[id]` terkompilasi tanpa error lint/tipe).
+- Uji HTTP end-to-end & database lokal pada `next start` (`verify-pb24-http.mjs`): ✅ Lolos seluruh skenario (`ALL_PB24_HTTP_AND_DB_E2E_TESTS_PASSED`) — memverifikasi `createNotification` & preset undangan/instruksi/transaksi/keamanan, idempotensi A3, penolakan penerima tidak berhak A4, sanitasi konten kanal eksternal A7, pencatatan gagal kanal eksternal `FAILED` + banner A6, preferensi non-esensial A5 & AC-3, proteksi sesi JWT `/notifikasi` tanpa sesi (A1), filter kategori + unread count + tandai satu/semua dibaca, pembukaan detail `/notifikasi/[id]` milik sendiri (otomatis `isRead: true` & redirect aman), serta penolakan A11 saat akun lain mencoba mengakses notifikasi bukan miliknya, dengan pembersihan data uji otomatis.
+
+---
+
+## Sesi 13F (Tahap 13F): 2026-11-30 — Implementasi Orca Pod: Dashboard Agregat Kesejahteraan Finansial (PB-23)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan kode dashboard perusahaan di @modules/dashboard/.
+> Kemudian baca seluruh dokumen PB23 di @product/dashboard/ (us23-...md, uf23-...md, wf23-...md, mo23-...html).
+>
+> Tugas:
+>
+> Implementasikan logika agregasi data kesejahteraan finansial perusahaan di modules/dashboard/ (tingkat partisipasi karyawan terundang vs aktif, rata-rata konsistensi kontribusi, distribusi pencapaian Orca Goals secara agregat).
+>
+> Terapkan aturan privasi ketat: pastikan query server hanya mengembalikan angka agregat/statistik tingkat organisasi dan tidak pernah mengekspos saldo portofolio maupun detail transaksi pribadi karyawan ke admin perusahaan.
+>
+> Bangun antarmuka Orca Pod sesuai wf23 dan mo23 menggunakan shared/, hubungkan ke rute tipis di app/ khusus admin perusahaan, uji di lokal, dan catat ke project/prompt-log.md.
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel atau migrasi Prisma baru karena model `CompanyWellnessAggregateSnapshot` (`company_wellness_aggregate_snapshots`) beserta seluruh tabel sumber (`Company`, `CompanyAdmin`, `CompanyInvitation`, `EmployeeProfile`, `EmployeeRegistrationDetail`, `InvestmentProgramConsent`, `InvestmentInstruction`, `InvestmentTransaction`, `FinancialGoal`, `PortfolioSummarySnapshot`, dan `AuditLog`) telah tersedia lengkap.
+
+**2. Tipe Domain, Konstanta, Validasi Zod, & Agregator Privasi (`modules/dashboard/`)**
+- `modules/dashboard/types/orca-pod.ts`: Kontrak tipe murni agregat PB-23 (`OrcaPodParticipationAggregate`, `OrcaPodContributionConsistencyAggregate`, `OrcaPodGoalsDistributionAggregate`, `OrcaPodCohortBreakdown`, `OrcaPodWorkspaceData`, `OrcaPodInitialState`, serta hasil Server Actions) tanpa field identitas, saldo, maupun detail transaksi individu.
+- `modules/dashboard/constants/orca-pod.ts`: Rute `/orca-pod`, ambang privasi default *k-anonymity* (`DEFAULT_ORCA_POD_MIN_COHORT_THRESHOLD = 5`, dapat dikonfigurasi via env), daftar parameter drill-down terlarang, daftar kunci respons terlarang (`ORCA_POD_FORBIDDEN_RESPONSE_KEYS`), kode aksi audit (`ORCA_POD_AUDIT_ACTIONS`), pembuat opsi periode bulanan WIB & formatter timestamp WIB (`formatOrcaPodWibTimestamp`), serta seluruh microcopy Bahasa Indonesia baku (sapaan "Anda") selaras `wf23` & `mo23`.
+- `modules/dashboard/schemas/orca-pod-schema.ts`: Skema Zod v4 (`orcaPodQuerySchema`, `orcaPodTenureBandSchema`, `rejectOrcaPodDrilldownSchema`) dan detektor upaya drill-down individu (`hasForbiddenOrcaPodDrilldownRequest`).
+- `modules/dashboard/utils/orca-pod-aggregator.ts`: Fungsi murni agregasi dan perlindungan privasi:
+  - `aggregateParticipationMetrics`: Menghitung karyawan terundang vs aktif, peserta berpersetujuan PB-16, peserta berinstruksi PB-17, dan tingkat partisipasi (%) dengan *k-anonymity* (menyamarkan seluruh angka bila populasi `< threshold`).
+  - `aggregateContributionConsistency`: Menghitung rata-rata konsistensi kontribusi berkala (%) dalam jendela 3 bulan terakhir, jumlah instruksi berkala aktif (agregat), rata-rata bulan konsisten, dan proporsi konsisten penuh (%) tanpa nominal Rupiah.
+  - `aggregateOrcaGoalsDistribution`: Menghitung adopsi Orca Goals (%), rata-rata progres (%), proporsi tercapai 100%, sebaran 5 rentang progres (`0–25%` s.d. `100%`), dan kategori utama secara agregat dengan penyembunyian bucket kecil dan penggabungan kategori kecil ke `Kategori Lainnya`.
+  - `aggregateCohortParticipation`: Menghitung partisipasi per kelompok dengan penggabungan kelompok kecil ke `Kelompok Lainnya` atau penyembunyian sebagai `Kelompok kecil` (A3), serta pemblokiran/penyamaran kombinasi filter berisiko mengisolasi individu (A4).
+  - `evaluateOrcaPodFreshness` & `assertAggregatePayloadFreeOfIndividualFields`: Evaluasi kesegaran data (`Data Terkini` vs `Belum Diperbarui` A6) dan *runtime defense-in-depth guard* anti-kebocoran kunci data individu.
+
+**3. Layanan Server & Server Actions (`modules/dashboard/server/`, `modules/dashboard/actions/`)**
+- `modules/dashboard/server/orca-pod-service.ts`: Layanan `server-only` (`getOrcaPodBySession`, `rejectOrcaPodDrilldownBySession`):
+  - Memvalidasi sesi JWT & kewenangan `company_admin` terverifikasi di server melalui `queryCompanyAdminAuthorization` (A1 & A2); menolak non-admin dan akses lintas organisasi (`FORBIDDEN_CROSS_ORG`) dengan pencatatan `audit_logs`.
+  - Membatasi kolom query Prisma hanya pada field minimum untuk agregasi (tidak pernah mengambil nama, email karyawan, NIP, gaji pokok, maupun nominal transaksi ke payload respons; rasio progres Orca Goals dihitung sementara di server lalu nilai Rupiah langsung dibuang).
+  - Menyimpan snapshot agregat murni ke `company_wellness_aggregate_snapshots` (`isLatest: true`) dengan verifikasi `assertAggregatePayloadFreeOfIndividualFields`.
+  - Menolak setiap upaya drill-down identitas/saldo/transaksi (AC-3 / A7) dan mencatatnya ke `audit_logs` (`dashboard.orca_pod.individual_drilldown_denied`, `outcome: 'DENIED'`).
+- `modules/dashboard/actions/orca-pod-action.ts`: Server Actions terproteksi sesi JWT (`loadOrcaPodAction`, `reloadOrcaPodAction`, `rejectOrcaPodDrilldownAction`).
+
+**4. Antarmuka Orca Pod & Sinkronisasi Navigasi (`modules/dashboard/`, `modules/auth/`)**
+- Dibangun berbasis komponen `shared/components/ui` (`Card`, `Button`, `Badge`, `Modal`), token warna `orca-*`, font `Plus Jakarta Sans` & `Inter`, `.tabular-nums`, `lucide-react` stroke 2px, dan tinggi sentuh minimum `48px` (`min-h-[48px]`):
+  - `components/orca-pod-filter-bar.tsx`: Filter Organisasi (bila >1), Periode Laporan, Kelompok, Masa Kerja, tombol `Muat Ulang Data`, serta informasi waktu pembaruan & badge kesegaran (`Data Terkini` / `Belum Diperbarui`).
+  - `components/orca-pod-kpi-grid.tsx`: 4 kartu KPI agregat (Peserta Program Aktif terundang vs aktif, Tingkat Partisipasi, Instruksi Berkala Aktif agregat, Rata-Rata Konsistensi Kontribusi).
+  - `components/orca-pod-cohort-chart.tsx`: Kartu *Partisipasi per Kelompok* lengkap dengan penanganan kelompok gabungan `Kelompok Lainnya` (ikon `Lock` + badge `Digabung`), kelompok tersembunyi (A3), dan penyamaran kombinasi filter berisiko (A4).
+  - `components/orca-pod-goals-distribution-card.tsx`: Kartu *Distribusi Pencapaian Orca Goals (Agregat)* menampilkan adopsi, rata-rata progres, proporsi tercapai 100%, sebaran 5 rentang progres, dan kategori utama yang lolos ambang privasi.
+  - `components/orca-pod-status-screen.tsx`: Skeleton shimmer loading, layar penuh A1 (sesi berakhir), A2 (akses dibatasi / lintas organisasi), A8 (gagal muat), kartu Empty / A5 (data belum tersedia) / populasi di bawah ambang privasi, serta Modal Peringatan A7 (*Akses Ditolak*).
+  - `views/orca-pod-view.tsx`, `views/orca-pod-loading.tsx`, & ekspor barrel `modules/dashboard/index.ts`.
+  - Penambahan menu navigasi **Orca Pod** (`/orca-pod`, ikon `PieChart`) pada `modules/dashboard/components/company-dashboard-shell.tsx` dan `modules/auth/components/profile-shell.tsx` khusus peran `company_admin`.
+
+**5. Rute Tipis Khusus Admin Perusahaan (`app/orca-pod/`)**
+- `app/orca-pod/page.tsx` & `app/orca-pod/loading.tsx`: Rute tipis utama `/orca-pod` terproteksi sesi JWT (`getCurrentSession()`), memvalidasi query filter & mendeteksi percobaan drill-down (A7), dan mendelegasikan tampilan ke `<OrcaPodView />`.
+- `app/orca-pod/[companyId]/page.tsx`: Rute tipis pelindung akses lintas organisasi berbasis path (A2).
+
+### 3. Status Verifikasi
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript).
+- Uji unit agregasi & aturan privasi PB-23 (`verify-pb23-unit.mjs`): ✅ Lolos seluruh asersi (`ALL_PB23_UNIT_AND_PRIVACY_AGGREGATOR_TESTS_PASSED`) — memverifikasi validasi Zod, deteksi drill-down A7, agregasi partisipasi terundang vs aktif + k-anonymity, rata-rata konsistensi kontribusi, distribusi pencapaian Orca Goals + penyembunyian bucket kecil, penggabungan kelompok kecil A3, pemblokiran kombinasi filter berisiko A4, kesegaran data A6, dan runtime guard anti-kebocoran field individu.
+- `npm run build` (`next build`): ✅ Sukses (exit code 0, seluruh 35 rute termasuk `/orca-pod` dan `/orca-pod/[companyId]` terkompilasi sebagai dynamic route tanpa error lint/tipe).
+- Uji HTTP end-to-end & verifikasi privasi database lokal pada `next start` (`verify-pb23-http.mjs`): ✅ Lolos 7/7 skenario (`ALL_PB23_HTTP_AND_PRIVACY_E2E_TESTS_PASSED`) — (1) akses tanpa sesi JWT diarahkan ke `/login?reason=auth_required` tanpa kebocoran data, (2) peran `employee` ditolak dengan layar *Akses Dibatasi* + tercatat di `audit_logs`, (3) `company_admin` terverifikasi melihat KPI terundang vs aktif, konsistensi kontribusi, distribusi Orca Goals, dan penggabungan `Kelompok Lainnya` (A3), snapshot tersimpan di `company_wellness_aggregate_snapshots`, serta 0 kebocoran nama/email/NIP/gaji/saldo portofolio/nominal transaksi/judul goal pribadi pada HTML maupun JSON snapshot, (4) akses lintas organisasi via `?companyId` & `/orca-pod/[companyId]` ditolak + tercatat di `audit_logs`, (5) percobaan drill-down `?userId=...&view=saldo` memicu penolakan A7 + `audit_logs` tanpa kebocoran data, (6) kombinasi filter berisiko `?cohort=Operasional&tenure=lt_1y` memunculkan banner A4 & *Hasil disamarkan*, dan (7) organisasi dengan populasi `< 5` karyawan menyamarkan angka agregat demi privasi, dengan pembersihan data uji otomatis.
+
+---
+
+## Sesi 13E (Tahap 13E): 2026-11-30 — Implementasi Orca Sonar: Edukasi dan Pengingat Perilaku (PB-22)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan struktur @modules/dashboard/.
+> Kemudian baca seluruh dokumen PB22 di @product/dashboard/ (us22-...md, uf22-...md, wf22-...md, mo22-...html).
+>
+> Tugas:
+>
+> Buat data seed materi edukasi singkat & aturan pemicu pengingat perilaku (misal: pengingat menjelang siklus payroll, apresiasi streak investasi, atau tips profil risiko RDPU).
+>
+> Bangun komponen kartu Orca Sonar dan Server Action penanda status baca/interaksi di modules/dashboard/ sesuai wf22 dan mo22, lalu integrasikan ke tampilan dashboard karyawan serta rute detailnya di app/.
+>
+> Uji di lokal tanpa error dan catat ke project/prompt-log.md
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel atau migrasi Prisma baru karena model `SonarContent` (`sonar_contents`), `SonarReminderLog` (`sonar_reminder_logs`), `UserNotification` (`user_notifications`), `UserPrivacySecuritySetting` (`user_privacy_security_settings`), dan `AuditLog` (`audit_logs`) telah tersedia lengkap dari Tahap 13A.
+
+**2. Data Seed Materi Edukasi & Engine Aturan Pemicu Perilaku (`modules/dashboard/`, `db/`, `package.json`)**
+- `modules/dashboard/types/orca-sonar.ts`: Tipe domain PB-22 (`SonarContentType`, `SonarCategory`, `SonarContentStatus`, `SonarTargetAudience`, `SonarReminderStatus`, `SonarTriggerContext`, `SonarContentItem`, `SonarBehavioralReminder`, `SonarPreferenceState`, `OrcaSonarDashboardSummary`, `OrcaSonarWorkspaceData`, `OrcaSonarInitialState`, serta kontrak hasil Server Actions).
+- `modules/dashboard/constants/orca-sonar.ts`: Rute `/orca-sonar` & helper `buildSonarDetailPath`, metadata kategori & tipe konten, label pemicu perilaku, kode aksi audit (`ORCA_SONAR_AUDIT_ACTIONS`), formatter tanggal WIB (`12 Okt 2026`), serta seluruh microcopy Bahasa Indonesia baku (sapaan "Anda") selaras `wf22` & `mo22`.
+- `modules/dashboard/schemas/orca-sonar-schema.ts`: Skema validasi Zod v4 (`markSonarContentReadSchema`, `dismissSonarReminderSchema`, `updateSonarPreferenceSchema`) untuk interaksi baca, tutup pengingat, dan pengaturan preferensi non-esensial.
+- `modules/dashboard/utils/orca-sonar-rules.ts`: Fungsi murni (*pure functions*) evaluasi aturan pemicu pengingat perilaku netral:
+  - `evaluateSonarBehavioralTriggers`: Mengevaluasi 4 aturan pemicu perilaku kontekstual netral tanpa rekomendasi beli/jual personal maupun jaminan hasil (AC-2): (1) `PRE_PAYROLL_CYCLE` menjelang batas cut-off/siklus payroll karyawan aktif, (2) `INVESTMENT_STREAK_APPRECIATION` apresiasi konsistensi streak transaksi terkonfirmasi PB-19 (`computeConsecutiveConfirmedMonths`), (3) `RDPU_RISK_LITERACY_TIP` tips literasi profil risiko RDPU untuk peserta baru/belum membaca materi risiko, dan (4) `GOAL_HABIT_CHECKIN` pengingat rutin meninjau tujuan finansial (konteks PB-21 / `wf22`).
+  - `selectPrimarySonarReminder`: Memilih 1 pengingat prioritas teratas yang materinya tersedia dan belum di-`DISMISSED` pada periode berjalan (`idempotencyKey`).
+  - `isSonarContentAvailableForUser` & `isValidNeutralReminderCopy`: Memfilter kelayakan status publikasi, masa berlaku (A5), audiens akun, serta menjaga kepatuhan bahasa netral non-rekomendasi.
+- `modules/dashboard/server/orca-sonar-seed.ts`, `db/seed-sonar.mjs`, & `package.json` (`db:seed:sonar`): Seed idempoten (*upsert by slug*) berisi 7 materi edukasi & pengingat perilaku (6 `PUBLISHED` termasuk materi tanpa sumber/tanggal untuk skenario A2 dan materi bertaut edukatif ke RDPU PB-15, serta 1 materi `RETRACTED` untuk validasi skenario A5).
+
+**3. Layanan Server & Server Actions (`modules/dashboard/`)**
+- `modules/dashboard/server/orca-sonar-service.ts`: Layanan `server-only` mencakup:
+  - `getEmployeeSonarDashboardSummary`: Fetcher ringan dan *non-blocking* untuk kartu Orca Sonar pada Dashboard Karyawan.
+  - `getOrcaSonarWorkspaceBySession`: Memvalidasi peran khusus `employee` & `individual` aktif (menolak `company_admin` dengan pencatatan `audit_logs` `dashboard.sonar.access_denied`), memuat materi `PUBLISHED` valid & menangani materi dicabut/kedaluwarsa (A5), membaca preferensi `UserPrivacySecuritySetting` dengan gerbang aman A3 & A7, mengevaluasi aturan perilaku, serta mencatat `SonarReminderLog` dan meneruskan pengingat non-esensial ke `UserNotification` (PB-24) secara idempoten.
+  - `markSonarContentReadBySession`, `dismissSonarReminderBySession`, & `updateSonarPreferenceBySession`: Memperbarui status baca (`READ`), penutupan pengingat (`DISMISSED` tanpa memblokir transaksi/instruksi valid sesuai AC-3/A4), menandai notifikasi PB-24 terkait telah dibaca, menyimpan preferensi non-esensial `sonarRemindersEnabled` (AC-4), dan mencatat setiap aksi ke `audit_logs` secara atomik.
+- `modules/dashboard/actions/orca-sonar-action.ts`: 4 Server Actions berproteksi sesi JWT (`reloadOrcaSonarWorkspaceAction`, `markSonarContentReadAction`, `dismissSonarReminderAction`, `updateSonarReminderPreferenceAction`) disertai `revalidatePath('/orca-sonar')` & `revalidatePath('/dashboard/karyawan')`.
+
+**4. Komponen UI, Integrasi Dashboard Karyawan, & Navigasi (`modules/dashboard/`, `modules/investment/`, `modules/auth/`)**
+- Menggunakan komponen `shared/components/ui` (`Card`, `Button`, `Badge`), token `orca-*`, font `Plus Jakarta Sans` / `Inter`, `.tabular-nums`, target sentuh `min-h-[48px]`, dan ikon `lucide-react` stroke 2px:
+  - `components/orca-sonar-dashboard-card.tsx`: Kartu **Orca Sonar** terintegrasi di Dashboard Karyawan lengkap dengan kotak pengingat perilaku kontekstual yang dapat langsung ditutup (`Tutup Pengingat`), 3 materi edukasi singkat dengan badge `Sudah dibaca`/`Baru`, tombol `Tandai Sudah Dibaca`, disclaimer edukatif netral, dan tautan `Buka Orca Sonar` & `/orca-sonar/[slug]`.
+  - `components/orca-sonar-shell.tsx`: Layout Pola B `/orca-sonar` sesuai `mo22` (sidebar desktop 240px `#0B192C`, header breadcrumb desktop, header & bottom nav mobile).
+  - `components/orca-sonar-preference-card.tsx`: Kartu **Preferensi Pengingat** (toggle switch aksesibel `role="switch"`, simpan/batal, loading `"Menyimpan..."`, A3, A7) + ringkasan mobile (`Atur Pengingat`).
+  - `components/orca-sonar-content-list.tsx`: Daftar kartu materi edukasi (mendukung A2 `Sumber: Tidak tersedia` tanpa karangan) + Empty State A1 (*Belum ada materi edukasi*).
+  - `components/orca-sonar-content-detail.tsx`: Panel detail materi + tautan edukatif info produk RDPU + kartu Pengingat Perilaku Netral (`Tutup Pengingat` -> A4) + status A5 (*Materi ini sudah tidak tersedia*) + disclaimer kaki.
+  - `components/orca-sonar-status-screen.tsx`: Layar status penuh (`role_not_allowed`, `inactive_account`, `session_expired`, `load_failed` A6) & skeleton `#E2E8F0` (*Memuat materi edukasi...*).
+  - `views/orca-sonar-view.tsx`, `views/orca-sonar-loading.tsx`, & barrel export `modules/dashboard/index.ts`.
+  - Integrasi ke `modules/dashboard/types/employee-dashboard.ts`, `modules/dashboard/server/employee-dashboard-service.ts`, & `modules/dashboard/views/employee-dashboard-view.tsx`.
+  - Penambahan menu navigasi **Orca Sonar** (`/orca-sonar`, ikon `Radar`) pada `employee-dashboard-shell.tsx`, `investment-shell.tsx`, dan `profile-shell.tsx`.
+
+**5. Rute Tipis Berproteksi JWT (`app/orca-sonar/`)**
+- `app/orca-sonar/page.tsx` & `app/orca-sonar/loading.tsx`: Rute tipis utama `/orca-sonar` dengan proteksi sesi JWT (`getCurrentSession()`, redirect `/login?reason=auth_required` bila tidak login).
+- `app/orca-sonar/[slug]/page.tsx` & `app/orca-sonar/[slug]/loading.tsx`: Rute tipis detail `/orca-sonar/[slug]` dengan proteksi sesi JWT dan validasi ketersediaan materi (A5) di server.
+
+### 3. Status Verifikasi
+- `npm run db:seed:sonar`: ✅ Sukses (`7 konten Orca Sonar (6 berstatus PUBLISHED) berhasil di-upsert`).
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript).
+- Uji unit Zod & aturan pemicu perilaku PB-22 (`verify-pb22-unit.mjs`): ✅ Lolos seluruh asersi (`ALL_PB22_ZOD_AND_BEHAVIORAL_RULE_TESTS_PASSED`) — memverifikasi skema Zod, filter status/masa berlaku/audiens (A5), kalkulasi streak bulan beruntun, prioritas aturan `PRE_PAYROLL_CYCLE` / `INVESTMENT_STREAK_APPRECIATION` / `RDPU_RISK_LITERACY_TIP` / `GOAL_HABIT_CHECKIN`, seleksi melewati trigger `DISMISSED`, dan netralitas konten (AC-2).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0, seluruh 30+ rute termasuk `/orca-sonar` dan `/orca-sonar/[slug]` terkompilasi bersih tanpa error lint/tipe).
+- Uji HTTP & database lokal pada `next start` (`verify-pb22-http.mjs`): ✅ Lolos 6/6 skenario (`ALL_PB22_HTTP_AND_DB_TESTS_PASSED`) — (1) akses `/orca-sonar` & `/orca-sonar/[slug]` tanpa sesi JWT diarahkan ke `/login?reason=auth_required` tanpa kebocoran konten, (2) sesi `company_admin` ditolak dengan layar *Orca Sonar tidak tersedia* + tercatat di `audit_logs`, (3) `/dashboard/karyawan` menampilkan kartu **Orca Sonar** terintegrasi beserta disclaimer netral, (4) `/orca-sonar` menampilkan daftar materi, skenario A2 (*Tidak tersedia*), kartu Preferensi Pengingat, serta mencatat `SonarReminderLog` & penyerahan `UserNotification` PB-24 secara idempoten, (5) `/orca-sonar/[slug]` memuat detail materi RDPU valid dan menampilkan banner A5 untuk materi `RETRACTED`, dan (6) saat `sonarRemindersEnabled: false` (A3), pengingat non-esensial tidak ditampilkan dan banner A3 tampil, dengan pembersihan data uji otomatis.
+
+---
+
+## Sesi 13D (Tahap 13D): 2026-11-30 — Implementasi Orca Goals: Penetapan Tujuan Finansial (PB-21)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan kode PB20 di @modules/investment/.
+> Kemudian baca seluruh dokumen PB21 di @product/investment/ (us21-...md, uf21-...md, wf21-...md, mo21-...html).
+>
+> Tugas:
+>
+> Implementasikan fitur Orca Goals (PB21) di modules/investment/:
+> - Skema validasi Zod untuk pembuatan/pembaruan target finansial (nama tujuan, kategori, target nominal, tenggat waktu, serta simulasi rekomendasi setoran berkala).
+> - Server Actions CRUD target finansial dan kalkulasi persentase progres pencapaiannya terhadap portofolio/instruksi berjalan.
+> - Komponen UI daftar goals, progress bar, dan form tambah/edit goal sesuai wf21 dan mo21 memakai shared/.
+> - Hubungkan ke rute tipis di app/ dengan proteksi sesi JWT, uji di lokal, lalu perbarui project/prompt-log.md
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel atau migrasi baru karena model `FinancialGoal` (`financial_goals`) beserta kolom `name`, `category`, `currency`, `targetAmount`, `manualCurrentAmount`, `targetDate`, `notes`, `status`, `deletedAt`, dan relasi `User` telah tersedia dari Tahap 13A.
+
+**2. Domain, Kalkulator Progres & Simulasi, dan Skema Validasi Zod (`modules/investment/`)**
+- `types/orca-goals.ts`: Tipe domain PB-21 mencakup `GoalCategory` (`EMERGENCY_FUND | EDUCATION | HOUSING | RETIREMENT | OTHER`), `GoalEditableStatus`, `GoalSimulationFrequency`, `GoalProgressMetrics`, `GoalDepositSimulation`, `GoalsReferenceContext`, `GoalsAggregateSummary`, `FinancialGoalItem`, `OrcaGoalsWorkspaceData`, serta kontrak hasil seluruh Server Actions.
+- `constants/orca-goals.ts`: Rute `/orca-goals`, metadata & badge 5 kategori tujuan, kode aksi audit (`ORCA_GOALS_AUDIT_ACTIONS`), formatter tanggal kalender WIB (`31 Des 2027`), parser/formatter Rupiah, serta microcopy baku Bahasa Indonesia (sapaan "Anda") selaras `wf21` & `mo21`.
+- `utils/orca-goals-calculator.ts`: Fungsi murni (*pure functions*) yang digunakan bersama di server dan pratinjau live klien:
+  - `distributePortfolioAcrossGoals`: Membagi nilai pasar portofolio PB-20 secara proporsional ternormalisasi (*largest-remainder*) ke seluruh tujuan aktif agar tidak terjadi penghitungan ganda lintas tujuan.
+  - `computeGoalProgress`: Menghitung progres pencapaian tujuan (`manualCurrentAmountIdr + portfolioReferenceShareIdr`), sisa target, dan persentase progres (0–100%).
+  - `computeGoalDepositSimulation`: Menghitung simulasi rekomendasi setoran berkala linear bulanan (`MONTHLY`) dan dua mingguan (`BIWEEKLY`) **tanpa asumsi/janji imbal hasil investasi (AC-5)**, serta membandingkannya terhadap ekuivalen bulanan instruksi Orca Stream aktif PB-17/18 (`computeInstructionMonthlyEquivalentIdr`).
+  - `computeGoalsAggregateSummary`: Ringkasan agregat seluruh target aktif, progres gabungan, dan total simulasi setoran bulanan.
+- `schemas/orca-goals-schema.ts`: Skema validasi Zod v4 (`createFinancialGoalSchema`, `updateFinancialGoalSchema`, `deleteFinancialGoalSchema`, `goalSimulationInputSchema`, `toGoalFieldErrors`) untuk nama tujuan (1–60 karakter), kategori, target nominal (`> Rp 0`), validasi kalender ketat tenggat waktu (tidak sebelum hari ini WIB untuk tujuan baru), dana awal manual opsional (`>= 0`), catatan opsional, frekuensi simulasi, dan konfirmasi eksplisit penghapusan (`confirmDelete: true`).
+
+**3. Layanan Server & Server Actions CRUD (`modules/investment/`)**
+- `server/orca-goals-service.ts` & `actions/orca-goals-action.ts`: Layanan `server-only` dan 5 Server Actions terproteksi sesi JWT (`loadOrcaGoalsWorkspaceAction`, `getFinancialGoalDetailAction`, `createFinancialGoalAction`, `updateFinancialGoalAction`, `deleteFinancialGoalAction`):
+  - Mengambil identitas pemilik (`userId`) ketat dari sesi JWT server, bukan input klien.
+  - Membatasi peran hanya untuk `employee` dan `individual` aktif; menolak `company_admin` dengan pencatatan `audit_logs` (`investment.goal.access_denied`, `COMPANY_ADMIN_FORBIDDEN`).
+  - Memverifikasi kepemilikan (`goal.userId === session.user.id`) pada operasi detail, ubah, dan hapus; menolak akses non-pemilik (AC-4 / A6) tanpa kebocoran data disertai pencatatan `audit_logs`.
+  - Mengintegrasikan konteks portofolio PB-20 (`getPortfolioSummaryBySession`) dan instruksi berkala aktif PB-17/18 secara non-blocking.
+  - Menyimpan, memperbarui, dan menghapus secara *soft-delete* (`status: 'DELETED'`, `deletedAt`) secara atomik bersama `audit_logs` (`investment.goal.created | updated | deleted`) dan `revalidatePath('/orca-goals')`.
+
+**4. Komponen UI, Views, & Navigasi (`modules/investment/`, `modules/dashboard/`, `modules/auth/`)**
+- Menggunakan komponen `shared/components/ui` (`Card`, `Button`, `Badge`, `Modal`), `formatRupiah`, `.tabular-nums`, target sentuh `min-h-[48px]`, dan ikon `lucide-react` stroke 2px:
+  - `components/orca-goals-progress-bar.tsx`: Komponen progress bar aksesibel (`role="progressbar"`) dengan indikator warna dinamis dan persentase `.tabular-nums`.
+  - `components/orca-goals-summary-strip.tsx`: Ringkasan 3 kartu (Total Target Aktif & Progres Gabungan, Referensi Portofolio RDPU PB-20, Simulasi Setoran/Bulan & Instruksi Orca Stream Aktif).
+  - `components/orca-goals-list.tsx`: Daftar tujuan responsif (tabel 4 kolom desktop `Tujuan Saya` & kartu mobile) lengkap dengan badge kategori, progress bar, estimasi setoran/bln, aksi `Detail`/`Ubah`/`Hapus`, dan Empty State A1 (*Belum ada tujuan finansial*).
+  - `components/orca-goals-detail.tsx`: Panel Detail Tujuan menampilkan rincian progres (porsi portofolio PB-20 + dana manual), kartu **Simulasi Rekomendasi Setoran Berkala** (bulanan & dua mingguan + perbandingan instruksi aktif), disclaimer AC-5, serta tombol `Ubah Tujuan` & `Hapus Tujuan`.
+  - `components/orca-goals-form.tsx`: Formulir Tambah/Ubah Tujuan dengan validasi inline A2, pratinjau live simulasi setoran berkala saat mengetik, disclaimer AC-5, dan banner error A7.
+  - `components/orca-goals-modals.tsx`: Modal konfirmasi hapus merah A5 (`Ya, Hapus` / `Batalkan`) dan modal batal pengisian A3 (`Batalkan pengisian?`).
+  - `components/orca-goals-status-screen.tsx`: Layar penuh untuk peran tidak sesuai (`company_admin`), A6/AC-4 akses ditolak non-pemilik, tujuan tidak ditemukan, akun nonaktif, dan gagal muat A7.
+  - `views/orca-goals-view.tsx`, `views/orca-goals-loading.tsx`, dan pembaruan ekspor barrel client-safe `modules/investment/index.ts`.
+  - `modules/investment/components/investment-shell.tsx`, `modules/dashboard/components/employee-dashboard-shell.tsx`, `modules/auth/components/profile-shell.tsx`: Menambahkan tautan navigasi **Orca Goals** (`/orca-goals`, ikon `Target`) pada sidebar desktop dan navigasi bawah mobile untuk akun karyawan dan customer individu.
+
+**5. Rute Tipis Berproteksi JWT (`app/orca-goals/`)**
+- `app/orca-goals/page.tsx` & `app/orca-goals/loading.tsx`: Rute tipis utama `/orca-goals` dengan proteksi sesi JWT (`getCurrentSession()`, redirect ke `/login?reason=auth_required` bila tidak terautentikasi).
+- `app/orca-goals/[id]/page.tsx` & `app/orca-goals/[id]/loading.tsx`: Rute tipis detail `/orca-goals/[id]` untuk validasi langsung kepemilikan tujuan (AC-4 / A6) di server.
+
+### 3. Status Verifikasi
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript).
+- Uji unit Zod & kalkulator PB-21 (`verify-pb21-unit.mjs`): ✅ Lolos seluruh asersi (`ALL_PB21_ZOD_AND_CALCULATOR_TESTS_PASSED`) — memverifikasi validasi A2 (nama kosong, target Rp 0, tanggal tidak valid/lampau, konfirmasi hapus wajib), distribusi proporsional portofolio tanpa penghitungan ganda, perhitungan persentase progres, simulasi setoran linear bulanan/dua mingguan (AC-5), ekuivalen instruksi `NOMINAL`/`PERSENTASE`, serta ringkasan agregat.
+- `npm run build` (`next build`): ✅ Sukses (exit code 0, seluruh rute termasuk `/orca-goals` dan `/orca-goals/[id]` terkompilasi bersih tanpa galat lint/tipe).
+- Uji HTTP lokal `next start` (`verify-pb21-http.mjs`): ✅ Lolos 6/6 skenario (`ALL_PB21_HTTP_AND_OWNERSHIP_TESTS_PASSED`) — (1) tanpa sesi JWT diarahkan ke `/login?reason=auth_required`, (2) sesi `company_admin` ditolak dengan layar *Orca Goals tidak tersedia* + tercatat di `audit_logs`, (3) peserta tanpa tujuan menampilkan Empty State A1 + disclaimer AC-5, (4) pemilik tujuan melihat daftar, progres `20%`, detail, dan simulasi setoran berkala di `/orca-goals` & `/orca-goals/[id]`, (5) pengguna lain yang mengakses `/orca-goals/[id]` ditolak dengan layar *Akses ditolak* tanpa kebocoran nama tujuan + tercatat di `audit_logs` (AC-4/A6), dan (6) tujuan berstatus *soft-delete* (`DELETED`) tidak lagi tampil di daftar, dengan pembersihan data uji otomatis.
+
+---
+
+## Sesi 13C (Tahap 13C): 2026-11-30 — Implementasi Ringkasan Portofolio & Agregasi RDPU (PB-20)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan kode PB19 di @modules/investment/.
+> Kemudian baca seluruh dokumen PB20 di @product/investment/ (us20-...md, uf20-...md, wf20-...md, mo20-...html).
+>
+> Tugas:
+> - Bangun logika kalkulasi agregasi portofolio di modules/investment/ (total modal disetor, estimasi nilai pasar terkini, keuntungan/imbal hasil nominal & persentase, serta alokasi per produk RDPU) berdasarkan transaksi berstatus berhasil pada PB19.
+> - Bangun antarmuka ringkasan portofolio sesuai wf20 dan mo20 menggunakan komponen shared/, lengkap dengan empty state jika peserta belum memiliki unit portofolio.
+> - Buat rute tipis di app/ dengan proteksi sesi JWT, uji di lokal, lalu catat ke project/prompt-log.md.
+> - Tampilkan rencana perhitungan dan struktur file terlebih dahulu
+>
+> *(Dilanjutkan persetujuan eksekusi: "Sesuai")*
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel atau migrasi baru karena model `InvestmentTransaction`, `InvestmentProduct`, `InvestmentPartner`, `PartnerAccountLink`, `PortfolioSummarySnapshot`, dan `PortfolioHoldingItem` telah tersedia dari Tahap 13A.
+
+**2. Logika Agregasi & Layanan Server PB-20 (`modules/investment/`)**
+- `types/portfolio.ts`: Tipe domain PB-20 untuk ringkasan total (`PortfolioTotalsSummary`), item alokasi per produk RDPU (`PortfolioAllocationItem`), rincian kepemilikan produk (`PortfolioHoldingRow`), payload workspace (`PortfolioWorkspaceData`), dan kode error/status akses.
+- `constants/portfolio.ts`: Rute `/orca-stream/portofolio`, palet warna bar komposisi sesuai `mo20`, microcopy baku Bahasa Indonesia sesuai `wf20` & `mo20`, konstanta audit action (`investment.portfolio.access_denied`), serta formatter unit reksa dana, NAB/unit, Rupiah bertanda, persentase, dan waktu WIB.
+- `schemas/portfolio-schema.ts`: Skema validasi Zod untuk opsi pemuatan ulang portofolio.
+- `server/portfolio-calculator.ts`: Fungsi murni (*pure functions*) agregasi portofolio (`aggregatePortfolioFromTransactions`, `computeReferenceCurrentNav`, `computeNormalizedAllocationBps`) yang secara ketat hanya mengagregasi transaksi berhasil PB-19 (`partnerTransactionStatus === 'CONFIRMED'` dan `isPartnerConfirmed === true`), menghitung total modal disetor, estimasi nilai pasar terkini (prioritas snapshot partner segar, atau estimasi referensi mode sandbox berbasis `historicalReturn1YrBps` tanpa mengarang nilai saat data null sesuai AF-06), imbal hasil nominal & persentase, serta bobot alokasi RDPU ternormalisasi tepat `10000 bps` (`100,00%`).
+- `server/portfolio-service.ts` & `actions/portfolio-action.ts`: Layanan server (`getPortfolioSummaryBySession`) dan Server Action (`refreshPortfolioSummaryAction`) berproteksi sesi JWT, memvalidasi status akun & keanggotaan karyawan/individu, menolak akses `company_admin` ke portofolio individual karyawan disertai pencatatan `audit_logs` (EF-06 / AC-4), memisahkan `sourceAsOf` (*Data per*) dan `receivedAt` (*Diterima Orca*), serta mendukung fallback snapshot (AF-05) dan empty state (AF-03).
+
+**3. Antarmuka Pengguna & Navigasi PB-20 (`modules/investment/`)**
+- Menggunakan komponen `shared/components/ui` (`Card`, `Button`, `Badge`), `formatRupiah`, kelas `.tabular-nums`, target sentuh `min-h-[48px]`, dan ikon `lucide-react` stroke 2px:
+  - `components/portfolio-summary-card.tsx`: Kartu **Total Nilai Portofolio** menampilkan estimasi nilai pasar terkini, total modal disetor, estimasi imbal hasil (nominal & persentase), badge *Data Lama* bila stale, metadata *Data per*, *Diterima Orca*, *Sumber*, jumlah transaksi terkonfirmasi, dan tombol *Muat Ulang*.
+  - `components/portfolio-allocation-card.tsx`: Kartu **Komposisi Alokasi RDPU** dengan progress bar proporsional per produk RDPU, persentase 2 desimal, dan ringkasan nilai pasar vs modal (atau *"Tidak tersedia"* saat AF-06).
+  - `components/portfolio-holdings-card.tsx`: Kartu **Produk Dimiliki** (tabel 6 kolom desktop & baris responsif mobile: Produk, Unit, NAB, Modal Disetor, Nilai & Imbal Hasil, Diperbarui; mendukung AF-06 *"Tidak tersedia"* dan tautan ke detail produk `/produk/[slug]`).
+  - `components/portfolio-status-screen.tsx`: Layar penuh untuk Empty State (AF-03, termasuk petunjuk jika ada transaksi masih diproses pada PB-19), Akses Ditolak Admin Perusahaan (EF-06), Akses Belum Tervalidasi / Akun Nonaktif, Ketidakcocokan Pemilik (EF-03), dan Data Tidak Tersedia / Snapshot Kedaluwarsa (AF-04/AF-05).
+  - `views/portfolio-view.tsx` & `views/portfolio-loading.tsx`: View utama PB-20 lengkap dengan banner disclaimer informasional (desktop di atas, mobile di bawah), toast sukses muat ulang, banner peringatan data lama, CTA *Lihat Riwayat Transaksi* (`/orca-stream/riwayat`), serta skeleton loading `#E2E8F0`.
+  - `components/investment-shell.tsx` & `index.ts`: Menambahkan menu navigasi **Portofolio** (`/orca-stream/portofolio`) pada sidebar desktop dan bottom navigation mobile serta memperbarui barrel export client-safe.
+
+**4. Rute Tipis (`app/orca-stream/portofolio/`)**
+- `app/orca-stream/portofolio/page.tsx` & `app/orca-stream/portofolio/loading.tsx`: Rute tipis Server Component dengan proteksi sesi JWT (`getCurrentSession()`, redirect ke `/login?reason=auth_required` jika tidak terautentikasi) yang mendelegasikan tampilan penuh ke `<PortfolioView />` dan `<PortfolioLoading />`.
+
+### 3. Status Verifikasi
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript).
+- Uji unit kalkulator agregasi (`portfolio-calculator.ts`): ✅ Lolos seluruh asersi (empty state untuk transaksi non-confirmed/belum `isPartnerConfirmed`, agregasi multi-produk RDPU, total alokasi tepat `10000 bps` / `100,00%`, penanganan AF-06 field `null` tanpa mengarang nilai).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0, rute dinamis `/orca-stream/portofolio` terkompilasi bersih).
+- Uji HTTP lokal `GET /orca-stream/portofolio` pada `next start`: ✅ Lolos 4/4 skenario — (1) tanpa sesi JWT diarahkan ke `/login?reason=auth_required`, (2) sesi `company_admin` ditolak dengan layar *Akses ditolak* tanpa kebocoran data portofolio (EF-06), (3) peserta tanpa transaksi berhasil menampilkan *Empty State* AF-03 (*Belum ada data portofolio*), dan (4) peserta dengan transaksi berhasil PB-19 menampilkan kartu Total Nilai Portofolio, Modal Disetor, Estimasi Imbal Hasil, Komposisi Alokasi RDPU, Produk Dimiliki, dan disclaimer informasional.
+
+---
+
+## Sesi 13B (Tahap 13B): 2026-11-30 — Implementasi Status dan Riwayat Instruksi/Transaksi (PB-19)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan kode instruksi berkala di @modules/investment/.
+> Kemudian baca seluruh dokumen PB19 di @product/investment/ (us19-...md, uf19-...md, wf19-...md, mo19-...html).
+>
+> Tugas:
+> Implementasikan fitur PB19 di modules/investment/:
+> - Data fetcher dengan filter status (misal: Menunggu Payroll, Diproses, Berhasil, Gagal) dan rentang waktu, serta fungsi seed/simulasi transaksi dummy berdasarkan instruksi aktif di mode sandbox agar riwayat dapat diuji.
+> - Komponen tabel/daftar status dan detail riwayat transaksi sesuai wf19 dan mo19 menggunakan komponen shared/.
+> - Hubungkan ke rute tipis di app/ dengan proteksi sesi JWT khusus peserta program.
+> - Uji di lokal tanpa error TypeScript, lalu catat ringkasan sesi ke project/prompt-log.md.
+> - Tampilkan rencana struktur file terlebih dahulu
+>
+> *(Dilanjutkan persetujuan eksekusi: "Lanjut")*
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel atau migrasi baru karena model `InvestmentTransaction` (`investment_transactions`) dan `InvestmentTransactionEvent` (`investment_transaction_events`) beserta relasinya ke `InvestmentInstruction`, `InvestmentInstructionHistory`, `InvestmentPartner`, `InvestmentProduct`, dan `HrisPayrollSyncRun` sudah tersedia dari Tahap 13A.
+
+**2. Modul Fitur Investasi PB-19 (`modules/investment/`)**
+- `types/transaction-history.ts`: Tipe domain PB-19 meliputi pemisahan 3 status (`InstructionLifecycleStatus`, `PayrollProcessingStatus`, `PartnerTransactionStatus`), status ringkas tampilan (`DisplayTransactionStatus`), parameter filter & paginasi, kronologi event *append-only*, snapshot riwayat PB-18, serta kontrak hasil service/actions.
+- `constants/transaction-history.ts`: Rute `/orca-stream/riwayat`, label status Bahasa Indonesia baku, pemetaan badge/tone (menjaga aturan AC-5 agar status belum terkonfirmasi tidak memakai ikon/warna sukses), opsi filter jenis/status/rentang waktu, pemformatan tanggal & jam WIB, serta seluruh microcopy sesuai `wf19` dan `mo19`.
+- `schemas/transaction-history-schema.ts`: Skema validasi Zod untuk filter riwayat (`recordType`, `status`, `dateRange`, `startDate`, `endDate`, `query`, `page`, `pageSize`) dan permintaan detail transaksi.
+- `server/transaction-history-seed.ts`: Fungsi seed/simulasi transaksi dummy mode sandbox (`seedSandboxTransactionsForUser`) berbasis instruksi berkala aktif milik karyawan secara idempoten (`idempotencyKey` & `externalEventId`), mencakup 6 skenario uji: *Menunggu Payroll*, *Diproses*, *Tertunda* (AF-05), *Belum Terkonfirmasi* dengan nominal/produk `null` (AF-03 & AC-5), *Terkonfirmasi* oleh Partner Sandbox (AC-2), dan *Gagal* (AF-06).
+- `server/transaction-history-service.ts` & `actions/transaction-history-action.ts`: Data fetcher `getTransactionHistoryWorkspaceBySession`, fetcher detail dengan verifikasi ulang kepemilikan & audit log akses ditolak (`getTransactionDetailBySession` — AF-07), serta pemicu simulasi sandbox (`simulateSandboxTransactionsBySession`). Memproteksi akses khusus peserta program aktif dan menolak `company_admin` mengakses transaksi individual karyawan.
+- Komponen UI berbasis `shared/components/ui` (`min-h-[48px]`, `.tabular-nums`, `lucide-react` stroke 2px):
+  - `components/transaction-status-badge.tsx`: Badge status terstandardisasi berbasis `shared/Badge`.
+  - `components/transaction-history-filters.tsx`: Filter jenis (*Semua | Instruksi | Transaksi*), filter status, filter rentang waktu (*30/90 hari, 6 bulan, rentang tanggal kustom*), dan pencarian produk/tanggal/referensi.
+  - `components/transaction-history-list.tsx`: Daftar responsif (kartu mobile, tabel 5 kolom desktop), penanganan AF-03 (`Tidak tersedia`), EF-05, empty state terfilter, dan paginasi.
+  - `components/transaction-history-detail.tsx`: Panel detail 2 kolom menampilkan ringkasan, pemisahan 3 status (*Status Instruksi*, *Status Payroll*, *Status Transaksi Partner*), kartu penjelasan & langkah tindak lanjut (AF-04/AF-05/AF-06/EF-03), tautan ke PB-18, kronologi event terurut waktu sumber (EF-02/EF-04), dan ringkasan riwayat perubahan instruksi PB-18.
+  - `components/transaction-history-status-screen.tsx`: Layar status penuh untuk akun belum aktif, akses ditolak (AF-07), dan gagal muat (EF-06).
+  - `views/transaction-history-view.tsx` & `views/transaction-history-loading.tsx`: View utama PB-19 lengkap dengan banner read-only, tombol *Muat Ulang*, pemicu simulasi mode sandbox, ringkasan cepat per status, empty state (AF-02), error sinkronisasi (EF-01), dan skeleton `#E2E8F0`.
+  - `components/investment-shell.tsx` & `index.ts`: Menambahkan menu navigasi **Riwayat** (`/orca-stream/riwayat`) pada sidebar desktop dan navigasi bawah mobile serta memperbarui barrel export client-safe.
+
+**3. Rute Tipis (`app/orca-stream/riwayat/`)**
+- `app/orca-stream/riwayat/page.tsx` & `app/orca-stream/riwayat/loading.tsx`: Rute tipis berproteksi sesi JWT (`getCurrentSession()`, redirect `/login?reason=auth_required` bila tanpa sesi) yang meneruskan filter `searchParams` ke service lalu mendelegasikan tampilan ke `<TransactionHistoryView />`.
+
+### 3. Status Verifikasi
+- `npx tsc --noEmit`: ✅ Lolos (exit code 0, tanpa error TypeScript).
+
+---
+
+## Sesi 13A (Tahap 13A): 2026-11-30 — Normalisasi & Migrasi Skema Database Terpusat PB-19 s.d. PB-25
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @product/general/tech-stack.md, dan @db/schema.prisma.
+> Kemudian baca HANYA file User Story (us) dan User Flow (uf) untuk PB19 sampai PB25 (jangan baca file .html atau wf dulu agar konteks hemat):
+> - @product/investment/: us19–us21 dan uf19–uf21
+> - @product/dashboard/: us22–us23 dan uf22–uf23
+> - @product/notifications/: us24 dan uf24
+> - @product/auth/: us25 dan uf25
+>
+> Tugas tahap ini (fokus database saja):
+> - Analisis kebutuhan data seluruh fitur tersebut dan normalisasikan ke dalam satu db/schema.prisma tanpa merusak tabel/relasi eksisting (mencakup entitas: Riwayat Transaksi/Eksekusi Instruksi, Kepemilikan/Ringkasan Portofolio, Target Finansial Orca Goals, Konten/Log Pengingat Orca Sonar, Notifikasi Pengguna, serta Pengaturan Privasi & Audit Log Keamanan Akun).
+> - Tampilkan rencana perubahan db/schema.prisma dan relasinya terlebih dahulu untuk saya tinjau. Setelah saya setujui, jalankan npx prisma migrate dev --name add-portfolio-goals-sonar-notif-security dan npx prisma generate
+>
+> *(Dilanjutkan persetujuan eksekusi: "Setuju")*
+
+### 2. Perubahan yang Dilakukan
+
+**1. Penambahan 12 Model Baru Terpusat pada `db/schema.prisma`**
+- **PB-19 (Riwayat Transaksi & Eksekusi Instruksi)**:
+  - `InvestmentTransaction` (`investment_transactions`): menyimpan eksekusi siklus instruksi Orca Stream (`employee`) maupun transaksi melalui partner berizin (`employee` / `individual`), memisahkan status instruksi (`instructionStatusSnapshot`), pemrosesan payroll (`payrollStatus`), dan status partner (`partnerTransactionStatus`), penegas eksplisit `isPartnerConfirmed`, nominal/unit/NAB bertipe `Decimal?` (tidak mengarang angka bila belum tersedia), serta pemisahan `sourceUpdatedAt` dan `lastReceivedAt`.
+  - `InvestmentTransactionEvent` (`investment_transaction_events`): log event status *append-only* untuk kronologi perubahan status, deduplikasi webhook (`@@unique([eventSource, externalEventId])`), penanganan event *out-of-order*, serta karantina respons tidak valid/tidak cocok (`ingestionStatus`).
+- **PB-20 (Kepemilikan & Ringkasan Portofolio)**:
+  - `PartnerAccountLink` (`partner_account_links`): pemetaan dan status verifikasi akun pengguna Orca terhadap identitas akun investasi pada partner berizin (`@@unique([userId, partnerId])`, `@@unique([partnerId, externalInvestorIdRef])`).
+  - `PortfolioSummarySnapshot` (`portfolio_summary_snapshots`): snapshot ringkasan nilai total dan komposisi resmi sumber partner (`compositionJson`), status kesegaran (`availabilityStatus`, `freshUntil`), serta pemisahan waktu valuasi sumber (`sourceAsOf`) dan waktu diterima (`receivedAt`).
+  - `PortfolioHoldingItem` (`portfolio_holding_items`): rincian kepemilikan posisi per produk di dalam snapshot dengan referensi opsional ke katalog `InvestmentProduct` (PB-15) tanpa menduplikasi master produk.
+- **PB-21 (Target Finansial Orca Goals)**:
+  - `FinancialGoal` (`financial_goals`): perencanaan tujuan finansial pribadi milik karyawan atau customer individu (`name`, `targetAmount` `Decimal`, `currency`, `targetDate`, `manualCurrentAmount`, `status`, dan `deletedAt` *soft-delete*).
+- **PB-22 (Konten & Log Pengingat Orca Sonar)**:
+  - `SonarContent` (`sonar_contents`): materi edukasi finansial dan pengingat perilaku netral terstruktur (`slug`, `contentType`, `category`, `sourceName`, `publishedAt`, `effectiveUntil`, `status`, `targetAudience`, referensi edukatif opsional `relatedProductId`).
+  - `SonarReminderLog` (`sonar_reminder_logs`): log evaluasi, penahanan karena preferensi, penyerahan ke pusat pemberitahuan PB-24 (`notificationId`), pembacaan, dan pengabaian (`DISMISSED`) pengingat Sonar oleh pengguna.
+- **PB-23 (Orca Pod — Dashboard Agregat Kesejahteraan Finansial)**:
+  - `CompanyWellnessAggregateSnapshot` (`company_wellness_aggregate_snapshots`): snapshot indikator partisipasi program agregat per perusahaan dan periode dengan proteksi ambang minimum privasi (`privacyMinCohortThreshold`, `meetsPrivacyThreshold`, `suppressedCohortCount`) tanpa identitas atau saldo individu.
+- **PB-24 (Notifikasi Pengguna & Pusat Pemberitahuan)**:
+  - `UserNotification` (`user_notifications`): catatan inbox pemberitahuan per pengguna sesuai peran & cakupan organisasi (`classification` `ESSENTIAL | NON_ESSENTIAL`, pemisahan `body` in-app vs `externalSafeBody` tersanitasi, rute aman `actionPath`, status `isRead`/`readAt`, dan `idempotencyKey`).
+  - `NotificationDeliveryAttempt` (`notification_delivery_attempts`): log percobaan pengiriman ke kanal eksternal (`EMAIL | PUSH`), penanda sanitasi `isSanitized`, status jujur `PENDING | SENT | FAILED | SKIPPED_BY_PREFERENCE`, dan jadwal retry.
+- **PB-25 (+ Preferensi Non-Esensial PB-22 & PB-24)**:
+  - `UserPrivacySecuritySetting` (`user_privacy_security_settings`): pengaturan 1:1 per pengguna yang menormalisasi preferensi pengingat perilaku Sonar (`sonarRemindersEnabled`), preferensi notifikasi non-esensial (`nonEssentialInAppEnabled`, `nonEssentialEmailEnabled`, `nonEssentialPushEnabled`), serta kontrol privasi & keamanan akun (`maskBalancesByDefault`, `securityLoginAlertEnabled`, `recordSessionMetadata`, `lastPasswordChangedAt`).
+
+**2. Perluasan *Backward-Compatible* pada Tabel Eksisting (`db/schema.prisma`)**
+- `AuditLog` (`audit_logs`): menambahkan kolom opsional/bernilai default (`subjectUserId`, `actorRole`, `eventCategory @default("GENERAL")`, `outcome @default("SUCCESS")`, `severity @default("INFO")`, `denialReason`, `visibilityScope @default("USER_AND_ADMIN")`, `isSanitized @default(true)`) serta indeks pendukung untuk melengkapi satu mekanisme audit terpusat PB-25 tanpa merusak pemanggilan audit pada PB-12 s.d. PB-18.
+- `UserSession` (`user_sessions`): menambahkan kolom opsional `ipAddress`, `userAgent`, dan `revokeReason` untuk mendukung visibilitas dan pencabutan sesi pada PB-25 tanpa mengubah alur PB-02/PB-03.
+- Menambahkan relasi balik virtual Prisma pada `User`, `Company`, `EmployeeProfile`, `HrisPayrollSyncRun`, `InvestmentPartner`, `InvestmentProduct`, dan `InvestmentInstruction`.
+
+**3. Migrasi Database & Regenerasi Prisma Client**
+- Menjalankan `npx prisma migrate dev --name add-portfolio-goals-sonar-notif-security` -> menghasilkan dan menerapkan migrasi `db/migrations/20261130105716_add_portfolio_goals_sonar_notif_security/migration.sql`.
+- Menjalankan `npx prisma generate` -> menghasilkan Prisma Client `v6.19.3`.
+
+### 3. Status Verifikasi
+- `npx prisma migrate dev --name add-portfolio-goals-sonar-notif-security`: ✅ Sukses (exit code 0, migrasi diterapkan tanpa kehilangan data eksisting).
+- `npx prisma generate`: ✅ Sukses (exit code 0, Prisma Client `v6.19.3` berhasil diperbarui).
+- `npx prisma migrate status`: ✅ Sukses (`13 migrations found in prisma/migrations`, `Database schema is up to date!`).
+- `npx tsc --noEmit`: ✅ Lolos (exit code 0, tidak ada error kompilasi TypeScript maupun regresi pada kode PB-01 s.d. PB-18).
+
+---
+
 ## Sesi 12B (Tahap 12B): 2026-11-25 — Implementasi Perubahan, Penonaktifan, dan Pembatalan Instruksi Investasi Berkala (PB-18)
 
 ### 1. Perintah Pengguna

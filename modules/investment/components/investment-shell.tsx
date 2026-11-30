@@ -2,20 +2,24 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { CalendarClock, FileCheck, LayoutDashboard, LogOut, TrendingUp, User } from 'lucide-react';
+import { Bell, CalendarClock, FileCheck, LayoutDashboard, LogOut, PieChart, Radar, Receipt, Target, TrendingUp, User } from 'lucide-react';
 import { LogoutConfirmModal } from '@/modules/auth/components/logout-button';
 import { UserProfileMenu } from '@/modules/auth/components/user-profile-menu';
 import { DASHBOARD_ROUTES, LOGOUT_COPY } from '@/modules/auth/constants/login';
 import { ACCOUNT_TYPE_DISPLAY_LABELS, PROFILE_PATH } from '@/modules/auth/constants/profile';
 import type { AuthSessionUser } from '@/modules/auth/types/login';
 import { OrcaLogo } from '@/shared/components/brand/orca-logo';
+import { HeaderNotificationBell } from '@/shared/components/notifications/header-notification-bell';
+import { ORCA_GOALS_PATH } from '../constants/orca-goals';
 import { ORCA_STREAM_PATH } from '../constants/orca-stream';
+import { PORTFOLIO_PATH } from '../constants/portfolio';
 import { PROGRAM_CONSENT_PATH } from '../constants/program-consent';
 import { INVESTMENT_CATALOG_PATH } from '../constants/rdpu-catalog';
+import { TRANSACTION_HISTORY_PATH } from '../constants/transaction-history';
 
 interface InvestmentShellProps {
   user: Pick<AuthSessionUser, 'fullName' | 'email' | 'accountType'>;
-  activeNav?: 'produk' | 'program' | 'orca-stream';
+  activeNav?: 'produk' | 'program' | 'orca-stream' | 'portofolio' | 'orca-goals' | 'riwayat';
   children: React.ReactNode;
 }
 
@@ -45,6 +49,10 @@ export function InvestmentShell({
   const isProdukActive = activeNav === 'produk';
   const isProgramActive = activeNav === 'program';
   const isOrcaStreamActive = activeNav === 'orca-stream';
+  const isPortofolioActive = activeNav === 'portofolio';
+  const isOrcaGoalsActive = activeNav === 'orca-goals';
+  const isRiwayatActive = activeNav === 'riwayat';
+  const canViewHistory = user.accountType === 'employee' || user.accountType === 'individual';
 
   return (
     <div className="min-h-screen bg-orca-surface-canvas text-orca-ink-body">
@@ -112,6 +120,72 @@ export function InvestmentShell({
                 </Link>
               </>
             )}
+            {canViewHistory && (
+              <>
+                <Link
+                  href={PORTFOLIO_PATH}
+                  aria-current={isPortofolioActive ? 'page' : undefined}
+                  className={`flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
+                    isPortofolioActive
+                      ? 'border-orca-accent bg-white/10 text-white'
+                      : 'border-transparent text-orca-border hover:bg-white/10 hover:text-white focus-visible:border-orca-accent'
+                  }`}
+                >
+                  <PieChart
+                    className={`h-5 w-5 shrink-0 ${isPortofolioActive ? 'text-orca-accent' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span>Portofolio</span>
+                </Link>
+                <Link
+                  href={ORCA_GOALS_PATH}
+                  aria-current={isOrcaGoalsActive ? 'page' : undefined}
+                  className={`flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
+                    isOrcaGoalsActive
+                      ? 'border-orca-accent bg-white/10 text-white'
+                      : 'border-transparent text-orca-border hover:bg-white/10 hover:text-white focus-visible:border-orca-accent'
+                  }`}
+                >
+                  <Target
+                    className={`h-5 w-5 shrink-0 ${isOrcaGoalsActive ? 'text-orca-accent' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span>Orca Goals</span>
+                </Link>
+                <Link
+                  href="/orca-sonar"
+                  className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+                >
+                  <Radar className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Orca Sonar</span>
+                </Link>
+                <Link
+                  href={TRANSACTION_HISTORY_PATH}
+                  aria-current={isRiwayatActive ? 'page' : undefined}
+                  className={`flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
+                    isRiwayatActive
+                      ? 'border-orca-accent bg-white/10 text-white'
+                      : 'border-transparent text-orca-border hover:bg-white/10 hover:text-white focus-visible:border-orca-accent'
+                  }`}
+                >
+                  <Receipt
+                    className={`h-5 w-5 shrink-0 ${isRiwayatActive ? 'text-orca-accent' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span>Riwayat</span>
+                </Link>
+              </>
+            )}
+            <Link
+              href="/notifikasi"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <Bell className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Notifikasi</span>
+            </Link>
             <Link
               href={PROFILE_PATH}
               className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
@@ -151,8 +225,17 @@ export function InvestmentShell({
       </aside>
 
       {/* Header Mobile (<1024px) */}
-      <header className="sticky top-0 z-30 flex min-h-[64px] items-center justify-between border-b border-orca-border-subtle bg-white px-4 lg:hidden">
+      <header className="sticky top-0 z-30 flex min-h-[64px] items-center justify-between gap-2 border-b border-orca-border-subtle bg-white px-4 lg:hidden">
         <OrcaLogo href={dashboardMeta.path} showBadge={false} />
+        <div className="flex items-center gap-2">
+          <HeaderNotificationBell />
+          <UserProfileMenu user={user} />
+        </div>
+      </header>
+
+      {/* Header Desktop (>=1024px) */}
+      <header className="sticky top-0 z-30 hidden h-16 items-center justify-end gap-3 border-b border-orca-border-subtle bg-white px-8 lg:ml-60 lg:flex">
+        <HeaderNotificationBell />
         <UserProfileMenu user={user} />
       </header>
 
@@ -166,7 +249,7 @@ export function InvestmentShell({
       {/* Navigasi Bawah Mobile (<1024px) */}
       <nav
         className={`fixed inset-x-0 bottom-0 z-30 grid gap-1 border-t border-orca-border-subtle bg-white px-2 py-2 lg:hidden ${
-          isEmployee ? 'grid-cols-5' : 'grid-cols-3'
+          canViewHistory ? 'grid-cols-5' : 'grid-cols-3'
         }`}
         aria-label="Navigasi bawah"
       >
@@ -177,65 +260,105 @@ export function InvestmentShell({
           <LayoutDashboard className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
           <span className="mt-0.5">Dashboard</span>
         </Link>
-        <Link
-          href={INVESTMENT_CATALOG_PATH}
-          aria-current={isProdukActive ? 'page' : undefined}
-          className={`flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
-            isProdukActive
-              ? 'bg-orca-surface-muted/70 text-orca-primary'
-              : 'text-orca-ink-muted hover:text-orca-primary'
-          }`}
-        >
-          <TrendingUp
-            className={`h-5 w-5 ${isProdukActive ? 'text-orca-secondary' : ''}`}
-            strokeWidth={2}
-            aria-hidden="true"
-          />
-          <span className="mt-0.5">Produk</span>
-        </Link>
+        {!isEmployee && (
+          <Link
+            href={INVESTMENT_CATALOG_PATH}
+            aria-current={isProdukActive ? 'page' : undefined}
+            className={`flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
+              isProdukActive
+                ? 'bg-orca-surface-muted/70 text-orca-primary'
+                : 'text-orca-ink-muted hover:text-orca-primary'
+            }`}
+          >
+            <TrendingUp
+              className={`h-5 w-5 ${isProdukActive ? 'text-orca-secondary' : ''}`}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            <span className="mt-0.5">Produk</span>
+          </Link>
+        )}
         {isEmployee && (
+          <Link
+            href={ORCA_STREAM_PATH}
+            aria-current={isOrcaStreamActive ? 'page' : undefined}
+            className={`flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
+              isOrcaStreamActive
+                ? 'bg-orca-surface-muted/70 text-orca-primary'
+                : 'text-orca-ink-muted hover:text-orca-primary'
+            }`}
+          >
+            <CalendarClock
+              className={`h-5 w-5 ${isOrcaStreamActive ? 'text-orca-secondary' : ''}`}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            <span className="mt-0.5">Stream</span>
+          </Link>
+        )}
+        {canViewHistory && (
           <>
             <Link
-              href={PROGRAM_CONSENT_PATH}
-              aria-current={isProgramActive ? 'page' : undefined}
+              href={PORTFOLIO_PATH}
+              aria-current={isPortofolioActive ? 'page' : undefined}
               className={`flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
-                isProgramActive
+                isPortofolioActive
                   ? 'bg-orca-surface-muted/70 text-orca-primary'
                   : 'text-orca-ink-muted hover:text-orca-primary'
               }`}
             >
-              <FileCheck
-                className={`h-5 w-5 ${isProgramActive ? 'text-orca-secondary' : ''}`}
+              <PieChart
+                className={`h-5 w-5 ${isPortofolioActive ? 'text-orca-secondary' : ''}`}
                 strokeWidth={2}
                 aria-hidden="true"
               />
-              <span className="mt-0.5">Program</span>
+              <span className="mt-0.5">Portofolio</span>
             </Link>
             <Link
-              href={ORCA_STREAM_PATH}
-              aria-current={isOrcaStreamActive ? 'page' : undefined}
+              href={ORCA_GOALS_PATH}
+              aria-current={isOrcaGoalsActive ? 'page' : undefined}
               className={`flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
-                isOrcaStreamActive
+                isOrcaGoalsActive
                   ? 'bg-orca-surface-muted/70 text-orca-primary'
                   : 'text-orca-ink-muted hover:text-orca-primary'
               }`}
             >
-              <CalendarClock
-                className={`h-5 w-5 ${isOrcaStreamActive ? 'text-orca-secondary' : ''}`}
+              <Target
+                className={`h-5 w-5 ${isOrcaGoalsActive ? 'text-orca-secondary' : ''}`}
                 strokeWidth={2}
                 aria-hidden="true"
               />
-              <span className="mt-0.5">Stream</span>
+              <span className="mt-0.5">Goals</span>
             </Link>
+            {isEmployee && (
+              <Link
+                href={TRANSACTION_HISTORY_PATH}
+                aria-current={isRiwayatActive ? 'page' : undefined}
+                className={`flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
+                  isRiwayatActive
+                    ? 'bg-orca-surface-muted/70 text-orca-primary'
+                    : 'text-orca-ink-muted hover:text-orca-primary'
+                }`}
+              >
+                <Receipt
+                  className={`h-5 w-5 ${isRiwayatActive ? 'text-orca-secondary' : ''}`}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                <span className="mt-0.5">Riwayat</span>
+              </Link>
+            )}
           </>
         )}
-        <Link
-          href={PROFILE_PATH}
-          className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-[11px] font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
-        >
-          <User className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-          <span className="mt-0.5">Profil</span>
-        </Link>
+        {!isEmployee && (
+          <Link
+            href={PROFILE_PATH}
+            className="flex min-h-[48px] flex-col items-center justify-center rounded-orca-btn text-[11px] font-semibold text-orca-ink-muted transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+          >
+            <User className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+            <span className="mt-0.5">Profil</span>
+          </Link>
+        )}
       </nav>
 
       <LogoutConfirmModal isOpen={isLogoutOpen} onClose={() => setIsLogoutOpen(false)} />
