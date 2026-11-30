@@ -4,6 +4,24 @@ Format pencatatan sesi untuk menjamin transparansi perubahan arsitektur, basis k
 
 ---
 
+## Sesi 14: 2026-11-30 — Investigasi & Perbaikan Kegagalan Deployment Vercel (Prisma Datasource Provider)
+
+### 1. Perintah Pengguna
+> Vercel - Deployment has failed — run this Vercel CLI command: npx vercel inspect dpl_FcrJutCwwVunFVEUWMmbNHYyxpxy --logs
+>
+> (Pilihan perbaikan pengguna: Opsi 1 — mengganti provider Prisma ke `postgresql` di `db/schema.prisma`)
+
+### 2. Perubahan yang Dilakukan
+- **Inspeksi Log Deployment Vercel**: Menjalankan `npx vercel inspect dpl_FcrJutCwwVunFVEUWMmbNHYyxpxy --logs` dan menemukan kegagalan pada langkah `npx prisma db push` dengan error `P1012` (`Error validating datasource db: the URL must start with the protocol file:.`) karena `db/schema.prisma` masih menggunakan `provider = "sqlite"` sementara `DATABASE_URL` di Vercel mengarah ke PostgreSQL (Supabase).
+- **Penyesuaian Skema Database (`db/schema.prisma`)**: Mengubah `datasource db.provider` pada baris 14 dari `"sqlite"` menjadi `"postgresql"` agar sesuai dengan database produksi Vercel (Supabase). Tidak ada perubahan tabel, kolom, maupun relasi.
+
+### 3. Status Verifikasi
+- `npx vercel inspect dpl_FcrJutCwwVunFVEUWMmbNHYyxpxy --logs`: ✅ Log berhasil diambil & akar masalah teridentifikasi (`P1012`).
+- `npx prisma validate` (dengan URL PostgreSQL) & `npx prisma generate`: ✅ Lolos (`The schema at db\schema.prisma is valid`, Prisma Client v6.19.3 berhasil digenerasi).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0; seluruh 39 rute lolos kompilasi produksi, ESLint, dan pengecekan tipe TypeScript tanpa error).
+
+---
+
 ## Sesi 13H (Tahap 13H): 2026-11-30 — Implementasi Keamanan Akun, Privasi, dan Audit Aktivitas (PB-25)
 
 ### 1. Perintah Pengguna
