@@ -52,9 +52,14 @@
   normalisasi (hindari data ganda),
   tentukan kunci utama dan kunci asing.
 - Tambahkan kolom teknis yang perlu (`passwordHash`, `createdAt`, `updatedAt`).
+- **Kompatibilitas PostgreSQL (Produksi Vercel/Supabase)**:
+  - Database produksi (Vercel) menggunakan **PostgreSQL (Supabase)** dan menyinkronkan skema saat build dengan `npx prisma generate && npx prisma db push && npm run build`.
+  - Pastikan `datasource db.provider` di `db/schema.prisma` bernilai `"postgresql"` sebelum push ke branch `main`.
+  - Jangan menambahkan atribut, tipe, atau sintaks khusus SQLite ke dalam `db/schema.prisma` agar skema tetap kompatibel dengan PostgreSQL.
 
 ## Setelah skema berubah
-- Jalankan: `npx prisma migrate dev --name <deskripsi-singkat>`
+- **Pengembangan lokal (SQLite `file:./dev.db`)**: Folder `db/migrations/` (`migration_lock.toml` = `"sqlite"`) dan perintah `npx prisma migrate dev --name <deskripsi-singkat>` hanya digunakan saat bekerja dengan SQLite lokal.
+- **Jangan** menjalankan `npx prisma migrate dev` atau `npx prisma migrate deploy` ketika `provider = "postgresql"` karena akan memicu error `P3019` (ketidakcocokan `migration_lock.toml`), kecuali seluruh folder migrasi diselaraskan ke PostgreSQL.
 - Jangan edit migrasi yang sudah jalan.
 - Laporkan tabel yang dibuat atau diubah.
  

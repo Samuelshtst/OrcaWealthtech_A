@@ -11,10 +11,11 @@
 ## 2. Database & ORM
 - **Database Lokal:** SQLite (`file:./dev.db`).
 - **Database Server / Produksi (Vercel):** PostgreSQL (Supabase).
-- **Koneksi:** Hanya dikonfigurasi melalui variabel lingkungan `DATABASE_URL`.
+- **Koneksi:** Hanya dikonfigurasi melalui variabel lingkungan `DATABASE_URL` (pastikan `.env` lokal juga disesuaikan apabila menjalankan aplikasi lokal dengan `provider = "postgresql"`).
 - **ORM:** Prisma (*schema-first*):
-  - Satu file skema terpusat: `db/schema.prisma` untuk seluruh fitur ekosistem.
-  - Setiap perubahan struktur data dilakukan di `db/schema.prisma` terlebih dahulu, lalu dieksekusi via `npx prisma migrate dev --name <nama_migrasi>`.
+  - Satu file skema terpusat: `db/schema.prisma` untuk seluruh fitur ekosistem (hindari atribut/tipe khusus SQLite agar tetap kompatibel dengan PostgreSQL).
+  - **Alur Skema Lokal (SQLite):** Setiap perubahan struktur data dilakukan di `db/schema.prisma` terlebih dahulu, lalu dieksekusi via `npx prisma migrate dev --name <nama_migrasi>` dengan riwayat migrasi di `db/migrations/` (`migration_lock.toml` = `"sqlite"`).
+  - **Alur Skema Produksi (Vercel/PostgreSQL):** Vercel menyinkronkan skema saat build dengan `npx prisma generate && npx prisma db push && npm run build`. Pastikan `db/schema.prisma` memakai `provider = "postgresql"` sebelum push ke branch `main`.
   - Agent menormalisasi entitas tabel secara mandiri berdasarkan referensi `product/*/dt*.md`.
 
 ## 3. Styling & Design System

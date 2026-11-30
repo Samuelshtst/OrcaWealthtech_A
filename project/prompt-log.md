@@ -14,11 +14,13 @@ Format pencatatan sesi untuk menjamin transparansi perubahan arsitektur, basis k
 ### 2. Perubahan yang Dilakukan
 - **Inspeksi Log Deployment Vercel**: Menjalankan `npx vercel inspect dpl_FcrJutCwwVunFVEUWMmbNHYyxpxy --logs` dan menemukan kegagalan pada langkah `npx prisma db push` dengan error `P1012` (`Error validating datasource db: the URL must start with the protocol file:.`) karena `db/schema.prisma` masih menggunakan `provider = "sqlite"` sementara `DATABASE_URL` di Vercel mengarah ke PostgreSQL (Supabase).
 - **Penyesuaian Skema Database (`db/schema.prisma`)**: Mengubah `datasource db.provider` pada baris 14 dari `"sqlite"` menjadi `"postgresql"` agar sesuai dengan database produksi Vercel (Supabase). Tidak ada perubahan tabel, kolom, maupun relasi.
+- **Penyelarasan Dokumentasi Operasional PostgreSQL (`AGENTS.md` & `product/general/tech-stack.md`)**: Menambahkan catatan pemisahan alur skema lokal (SQLite `file:./dev.db` + `db/migrations/` + `npx prisma migrate dev`) dan produksi Vercel (PostgreSQL/Supabase + `npx prisma generate && npx prisma db push && npm run build`), peringatan error `P3019` bila menjalankan `migrate dev/deploy` saat `provider = "postgresql"`, keharusan menjaga `provider = "postgresql"` sebelum push ke `main`, penyesuaian `.env` lokal, serta larangan sintaks khusus SQLite di `db/schema.prisma`.
 
 ### 3. Status Verifikasi
 - `npx vercel inspect dpl_FcrJutCwwVunFVEUWMmbNHYyxpxy --logs`: ✅ Log berhasil diambil & akar masalah teridentifikasi (`P1012`).
 - `npx prisma validate` (dengan URL PostgreSQL) & `npx prisma generate`: ✅ Lolos (`The schema at db\schema.prisma is valid`, Prisma Client v6.19.3 berhasil digenerasi).
 - `npm run build` (`next build`): ✅ Sukses (exit code 0; seluruh 39 rute lolos kompilasi produksi, ESLint, dan pengecekan tipe TypeScript tanpa error).
+- `git status --short` & `git diff --stat`: ✅ Perubahan working tree saat ini hanya pada `AGENTS.md`, `product/general/tech-stack.md`, dan `project/prompt-log.md` (`db/schema.prisma` sudah terlebih dahulu di-commit pada `7598908`).
 
 ---
 
