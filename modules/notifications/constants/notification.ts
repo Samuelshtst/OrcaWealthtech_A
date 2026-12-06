@@ -77,16 +77,42 @@ export const NOTIFICATION_EVENT_TYPES = {
   TRANSACTION_FAILED: 'transaction.failed',
   TRANSACTION_DELAYED: 'transaction.delayed',
 
-  // Aktivitas Keamanan (PB-02 / PB-03 / PB-09 / PB-25)
+  // Aktivitas Keamanan & Verifikasi (PB-02 / PB-03 / PB-09 / PB-25 / PB-26 / PB-27)
   SECURITY_LOGIN_ALERT: 'security.login_alert',
   SECURITY_PASSWORD_CHANGED: 'security.password_changed',
   SECURITY_EMAIL_CHANGE_REQUESTED: 'security.email_change_requested',
   SECURITY_SESSION_REVOKED: 'security.session_revoked',
+  AUTH_OTP_VERIFIED: 'auth.otp.verified',
+  KYC_SUBMITTED: 'kyc.submitted',
+  KYC_PENDING: 'kyc.pending',
+  KYC_APPROVED: 'kyc.approved',
+  KYC_NEEDS_CORRECTION: 'kyc.needs_correction',
+  KYC_REJECTED: 'kyc.rejected',
 
   // Program / Persetujuan / Edukasi (PB-14 / PB-16 / PB-22)
   PROGRAM_STATUS_UPDATED: 'program.status_updated',
   CONSENT_RECORDED: 'consent.recorded',
   SONAR_BEHAVIORAL_REMINDER: 'sonar.behavioral_reminder',
+
+  // Akun Investor (PB-28) & Pemesanan Produk Investasi (PB-29)
+  INVESTOR_ACCOUNT_REQUESTED: 'investor_account.requested',
+  INVESTOR_ACCOUNT_ACTIVE: 'investor_account.active',
+  INVESTOR_ACCOUNT_NEEDS_ACTION: 'investor_account.needs_action',
+  INVESTOR_ACCOUNT_REJECTED: 'investor_account.rejected',
+  INVESTMENT_ORDER_CREATED: 'transaction.order_created',
+
+  // Siklus Investasi Payroll (PB-32) & Penyelesaian Dana Payroll (PB-33)
+  PAYROLL_CYCLE_CONFIRMED: 'payroll.cycle_confirmed',
+  PAYROLL_CYCLE_FAILED: 'payroll.cycle_failed',
+  PAYROLL_SETTLEMENT_SETTLED: 'transaction.payroll_settled',
+  PAYROLL_SETTLEMENT_NEEDS_REVIEW: 'transaction.payroll_needs_review',
+  PAYROLL_SETTLEMENT_FAILED: 'transaction.payroll_failed',
+
+  // Penanganan Transaksi Gagal, Refund, & Rekonsiliasi (PB-35)
+  TRANSACTION_INCIDENT_RECORDED: 'transaction.incident_recorded',
+  TRANSACTION_RETRY_PROCESSED: 'transaction.retry_processed',
+  TRANSACTION_REFUND_UPDATED: 'transaction.refund_updated',
+  RECONCILIATION_RESOLVED: 'transaction.reconciliation_resolved',
 } as const;
 
 export const NOTIFICATION_AUDIT_ACTIONS = {

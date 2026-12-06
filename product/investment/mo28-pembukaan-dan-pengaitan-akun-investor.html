@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-28 — Pembukaan dan Pengaitan Akun Investor | Orca Wealthtech</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+</head>
+<body class="bg-[#F8FAFC] text-[#334155] font-sans min-h-screen">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 48 48"><path fill="currentColor" d="M4 25C9 9 26 4 36 14c2 2 4 3 8 3-2 3-5 4-8 3 0 6-5 10-11 9 2-4 1-8-3-10-5-2-10 0-14 5z"/><path d="M4 34q5-4 10 0t10 0t10 0t10 0" stroke="#1A5F7A" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M4 39q5-4 10 0t10 0t10 0t10 0" stroke="#48CFCB" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M4 44q5-4 10 0t10 0t10 0t10 0" stroke="#48CFCB" fill="none" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-md z-50 shadow-lg"></div>
+
+<div class="lg:flex min-h-screen">
+  <aside class="hidden lg:flex flex-col w-60 shrink-0 bg-[#0B192C] p-4 sticky top-0 h-screen">
+    <div data-logo="1" class="flex items-center gap-2 px-2 py-4"></div>
+    <nav class="flex flex-col gap-1 mt-4">
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="waves" class="w-5 h-5"></i>Orca Stream</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="pie-chart" class="w-5 h-5"></i>Portofolio</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg bg-white/10 text-white border-l-2 border-[#48CFCB] font-semibold text-sm"><i data-lucide="landmark" class="w-5 h-5"></i>Akun Investor</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-[#EF4444] hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="log-out" class="w-5 h-5"></i>Keluar Akun</a>
+    </nav>
+  </aside>
+
+  <div class="flex-1 min-w-0">
+    <header class="lg:hidden bg-white border-b border-[#E2E8F0] px-4 h-14 flex items-center gap-2"><div data-logo="0" class="flex items-center gap-2"></div></header>
+    <header class="hidden lg:flex items-center justify-between bg-white border-b border-[#E2E8F0] px-8 h-16 text-sm">
+      <p class="text-[#64748B]">Orca Stream <span class="mx-1">/</span> <span class="text-[#0F172A] font-semibold">Akun Investor</span></p>
+      <button class="min-h-[48px] flex items-center gap-2 px-3 rounded-lg hover:bg-[#F1F5F9] font-semibold text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="circle-user" class="w-5 h-5"></i>Budi Santoso<i data-lucide="chevron-down" class="w-4 h-4"></i></button>
+    </header>
+
+    <main class="max-w-[720px] mx-auto p-4 pb-32 lg:p-8 lg:pb-12">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="font-head font-bold text-2xl lg:text-[28px] leading-8 lg:leading-9 tracking-tight text-[#0F172A]">Akun Investor</h1>
+        <span id="sbadge"></span>
+      </div>
+      <p class="flex items-center gap-2 text-xs text-[#0284C7] font-semibold mt-2"><i data-lucide="flask-conical" class="w-4 h-4 shrink-0"></i>Mode simulasi: ini bukan akun investor sungguhan pada mitra.</p>
+      <ol id="steps" class="mt-5 flex items-center gap-2 text-xs font-semibold" aria-label="Langkah"></ol>
+      <div id="banner" class="mt-4"></div>
+      <section id="view" class="mt-4 bg-white border border-[#E2E8F0] rounded-2xl p-5 lg:p-8 shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)]"></section>
+    </main>
+  </div>
+</div>
+
+<div class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="sw" class="hidden w-72 max-h-[60vh] overflow-auto bg-white border border-[#E2E8F0] rounded-2xl p-2 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)] focus-within:border-[#48CFCB]"></div>
+  <button id="swb" class="min-h-[48px] flex items-center gap-2 px-4 rounded-full bg-[#0B192C] text-white font-semibold text-sm shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layers" class="w-5 h-5"></i>State: <span id="swl">Default</span></button>
+</div>
+
+<script>
+const MITRA='Mitra Investasi Simulasi';
+const STATES={
+default:{l:'Default (Pilih alur & persetujuan)',view:'choose'},
+loading:{l:'Loading data',view:'status',load:1},
+empty:{l:'Empty: belum ada pengajuan',view:'status',st:'none'},
+unsup:{l:'Alur tidak didukung mitra',view:'choose',unsup:1},
+noconsent:{l:'C Tidak menyetujui',view:'choose',hint:1},
+kyc:{l:'A KYC belum memenuhi syarat',view:'kyc',kyc:['Menunggu Verifikasi','warning']},
+kycrej:{l:'A KYC perlu perbaikan/ditolak',view:'kyc',kyc:['Perlu Perbaikan','error']},
+data:{l:'B Data tidak sesuai dengan KYC',view:'data'},
+sending:{l:'Loading: Mengirim pengajuan',view:'choose',sending:1},
+dup:{l:'H Permintaan/callback duplikat',view:'choose',dup:1},
+pending:{l:'D Menunggu (AC-3)',view:'status',st:'pending'},
+refresh:{l:'Loading: Muat ulang status',view:'status',st:'pending',ref:1},
+ok:{l:'Success: Aktif/Terhubung',view:'status',st:'active',toast:'Akun investor terhubung dengan '+MITRA+'. Referensi akun: INV-****4821.'},
+needs:{l:'E Perlu tindak lanjut',view:'status',st:'needs'},
+rej:{l:'E Ditolak',view:'status',st:'rejected'},
+rejno:{l:'E Ditolak: ajukan ulang tidak diizinkan',view:'status',st:'rejected',noretry:1},
+linkfail:{l:'F Pengaitan ditolak (data tidak cocok)',view:'status',st:'linkfail'},
+timeout:{l:'G Timeout/layanan mitra tidak tersedia',view:'status',st:'pending',bn:['error','Layanan mitra belum dapat dihubungi. Akun investor belum dibuka atau dikaitkan. Silakan coba lagi nanti.',1]},
+invalid:{l:'Respons mitra tidak valid',view:'status',st:'pending',bn:['warning','Pembaruan dari mitra tidak dapat diverifikasi dan belum kami gunakan. Akun investor belum aktif.']},
+forbidden:{l:'AC-5 Akun milik pengguna lain',view:'full'}
+};
+const ST={
+none:['Belum Dimulai','muted','minus-circle'],
+pending:['Menunggu','warning','clock'],
+active:['Aktif','success','check-circle-2'],
+needs:['Perlu Tindak Lanjut','warning','alert-triangle'],
+rejected:['Ditolak','error','x-circle'],
+linkfail:['Ditolak','error','x-circle']
+};
+const $=i=>document.getElementById(i);
+const C={info:['#0284C7','#F0F9FF','info'],warning:['#F59E0B','#FFFBEB','alert-triangle'],error:['#EF4444','#FEF2F2','alert-circle'],success:['#10B981','#ECFDF5','check-circle-2'],muted:['#64748B','#F1F5F9','minus-circle']};
+const BASE='min-h-[48px] w-full rounded-xl px-4 font-semibold text-base inline-flex items-center justify-center gap-2 transition disabled:bg-[#CBD5E1] disabled:text-[#64748B] disabled:border-transparent disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25';
+const B={p:'bg-[#0B192C] hover:bg-[#162B47] text-white',s:'bg-white border-[1.5px] border-[#CBD5E1] text-[#0B192C] hover:bg-[#F1F5F9]'};
+const OPT='flex items-start gap-3 min-h-[48px] p-4 border-[1.5px] rounded-xl cursor-pointer focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25 has-[:disabled]:cursor-not-allowed has-[:disabled]:bg-[#F1F5F9]';
+const SPIN='<i data-lucide="loader-2" class="animate-spin w-5 h-5"></i>';
+const logo=r=>{const k=r?'text-white':'text-[#0B192C]';return `<svg class="w-9 h-9 ${k}"><use href="#orca"/></svg><div class="leading-none"><div class="font-head font-bold text-xl ${k}">orca</div><div class="text-[8px] tracking-[0.25em] font-semibold ${k}">WEALTHTECH</div></div><span class="ml-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#48CFCB] text-[#0B192C]">B2B2C</span>`};
+const bn=(t,x,r)=>{const[c,g,i]=C[t];return `<div role="alert" class="flex gap-3 rounded-xl border p-4 text-sm" style="border-color:${c};background:${g}"><i data-lucide="${i}" class="w-5 h-5 shrink-0" style="color:${c}"></i><div class="flex-1"><p>${x}</p>${r?`<button data-b="s" data-x="mt-3 !w-auto" onclick="retry()">Coba Lagi</button>`:''}</div></div>`};
+const bd=(t,k)=>{const c=C[k],i=(Object.values(ST).find(v=>v[0]==t)||[0,0,'info'])[2];return `<span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-[#0F172A] whitespace-nowrap" style="background:${c[1]}"><i data-lucide="${i}" class="w-4 h-4" style="color:${c[0]}"></i>${t}</span>`};
+const H=t=>`<h2 class="font-head font-semibold text-lg text-[#0F172A]">${t}</h2>`;
+const row=(a,b)=>`<div class="flex justify-between gap-4 py-2 text-sm"><dt class="text-[#64748B]">${a}</dt><dd class="text-right text-[#0F172A] tabular-nums">${b}</dd></div>`;
+let key='default',consent=false,alur='new',tm;
+
+function steps(i){
+ $('steps').innerHTML=['Syarat KYC','Pilih Alur','Status'].map((t,n)=>{const on=n==i,done=n<i;
+  return `<li class="flex items-center gap-2 ${n?'flex-1':''}">${n?'<span class="flex-1 h-px bg-[#CBD5E1]"></span>':''}<span class="inline-flex items-center gap-2 ${on?'text-[#0F172A]':'text-[#64748B]'}"><span class="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0 ${on?'bg-[#0B192C] text-white':done?'bg-[#48CFCB] text-[#0B192C]':'bg-[#E2E8F0]'}">${n+1}</span><span class="${on?'':'hidden sm:inline'}">${t}</span></span></li>`}).join('')}
+
+function chooseView(s){
+ const busy=!!(s.sending||s.dup),lab=alur=='new'?'Ajukan Pembukaan Akun':'Ajukan Pengaitan Akun';
+ const opt=(v,t,d,dis)=>`<label class="${OPT} ${alur==v&&!dis?'!border-[#48CFCB] bg-[#F0FDFA]':'border-[#CBD5E1]'}"><input type="radio" name="alur" value="${v}" ${alur==v?'checked':''} ${dis||busy?'disabled':''} onchange="setAlur('${v}')" class="mt-1 w-5 h-5 accent-[#0B192C] shrink-0"><span><b class="block text-[#0F172A]">${t}</b><span class="text-sm">${d}</span></span></label>`;
+ return H('Pilih Alur dan Setujui')+`<p class="text-sm mt-2">Akun investor dibuka atau dikaitkan melalui <b class="text-[#0F172A]">${MITRA}</b>. Pilih alur dan setujui pemrosesan data Anda.</p>
+ <div class="flex items-center justify-between gap-3 mt-4 text-sm"><span>Status KYC</span>${bd('Aktif','success').replace('Aktif','Berhasil')}</div>
+ <fieldset class="mt-4 grid gap-3"><legend class="text-sm font-semibold text-[#0F172A] mb-2">Pilih alur *</legend>
+  ${opt('new','Buka akun investor baru','Mitra membuatkan akun investor untuk Anda.')}
+  ${opt('link','Kaitkan akun yang sudah ada','Hubungkan akun investor yang sudah Anda miliki.',s.unsup)}
+  ${s.unsup?'<p class="text-xs text-[#EF4444]" role="alert">Alur ini belum didukung oleh '+MITRA+'.</p>':''}
+ </fieldset>
+ <div class="mt-4 border-t border-[#E2E8F0] pt-4"><h3 class="text-sm font-semibold text-[#0F172A]">Data yang dikirim ke mitra</h3>
+  <dl class="divide-y divide-[#E2E8F0] mt-1">${row('Nama','Budi Santoso')}${row('Nomor identitas','3174********0001')}${row('Tanggal lahir','25 Mar 1995')}</dl>
+  <p class="text-xs text-[#64748B] mt-1 flex gap-2"><i data-lucide="lock" class="w-4 h-4 shrink-0"></i>Data diambil dari KYC Anda. Hanya data yang diperlukan mitra yang dikirim.</p></div>
+ <label class="${OPT} mt-4 ${s.hint?'!border-[#EF4444]':'border-[#CBD5E1]'}"><input type="checkbox" ${consent?'checked':''} ${busy?'disabled':''} onchange="tgC(this.checked)" class="mt-0.5 w-6 h-6 accent-[#0B192C] shrink-0"><span class="text-sm">Saya menyetujui pemrosesan data saya oleh ${MITRA} untuk ${alur=='new'?'pembukaan':'pengaitan'} akun investor.</span></label>
+ <p class="${s.hint?'':'hidden'} text-xs text-[#EF4444] mt-1" role="alert">Centang persetujuan untuk melanjutkan. Data Anda belum dikirim ke mitra.</p>
+ <div class="grid lg:flex gap-3 mt-6">
+  <button data-b="p" data-x="lg:!w-auto lg:min-w-[220px]" ${busy||s.unsup&&alur=='link'?'disabled':''} onclick="submit()">${s.sending?SPIN+'Mengirim Pengajuan...':lab}</button>
+  <button data-b="s" data-x="lg:!w-auto" ${s.sending?'disabled':''} onclick="set('default')">Kembali</button></div>
+ <p class="${s.dup?'':'hidden'} text-xs text-[#64748B] mt-2">Permintaan Anda sudah tercatat. Mohon tunggu, jangan kirim ulang.</p>`}
+
+function kycView(s){const[t,k]=s.kyc,c=C[k];
+ return `<div class="flex flex-col items-center text-center gap-3"><i data-lucide="shield-alert" class="w-12 h-12" style="color:${c[0]}"></i><h2 class="font-head font-bold text-2xl text-[#0F172A]">KYC Anda belum memenuhi syarat</h2>
+ <div class="flex items-center gap-2 text-sm">Status KYC: ${bd(t,k)}</div>
+ <p class="max-w-md">KYC Anda belum memenuhi syarat. Selesaikan verifikasi KYC terlebih dahulu untuk membuka atau mengaitkan akun investor.</p>
+ <button data-b="p" data-x="lg:!w-auto lg:min-w-[220px]" onclick="void 0">Selesaikan KYC</button></div>`}
+
+function dataView(){
+ return H('Data Perlu Diperbaiki')+`<div class="mt-4">${bn('error','Data profil belum sesuai dengan data KYC. Perbarui data profil lalu ajukan kembali.')}</div>
+ <ul class="mt-4 space-y-2 text-sm list-disc pl-5"><li>Nama di profil berbeda dari nama pada KYC.</li><li>Tanggal lahir di profil belum sesuai.</li></ul>
+ <p class="text-xs text-[#64748B] mt-3">Pengajuan dapat dilanjutkan setelah data sesuai.</p>
+ <div class="grid lg:flex gap-3 mt-6"><button data-b="p" data-x="lg:!w-auto lg:min-w-[220px]" onclick="void 0">Perbarui Data Profil</button><button data-b="s" data-x="lg:!w-auto" onclick="set('default')">Kembali</button></div>`}
+
+function statusView(s){
+ if(s.load)return `<div class="animate-pulse space-y-3"><div class="bg-[#E2E8F0] rounded-lg h-7 w-1/2"></div><div class="bg-[#E2E8F0] rounded-lg h-5 w-full"></div><div class="bg-[#E2E8F0] rounded-lg h-5 w-3/4"></div><div class="bg-[#E2E8F0] rounded-lg h-12"></div></div><p class="text-sm text-[#64748B] mt-3">Memuat status akun investor...</p>`;
+ if(s.st=='none')return `<div class="flex flex-col items-center text-center gap-3 py-4"><i data-lucide="landmark" class="w-12 h-12 text-[#1A5F7A]"></i><h2 class="font-head font-bold text-2xl text-[#0F172A]">Belum ada pengajuan akun investor</h2><p class="max-w-sm">Buka akun baru atau kaitkan akun yang sudah ada untuk menggunakan fitur investasi.</p><button data-b="p" data-x="lg:!w-auto lg:min-w-[220px]" onclick="set('default')">Mulai Pengajuan</button></div>`;
+ const k=s.st,lf=k=='linkfail';
+ const ref=`<dl class="divide-y divide-[#E2E8F0] mt-3">${row('Mitra',MITRA)}${row('Referensi akun','INV-****4821')}${row(k=='active'?'Terhubung':'Diajukan','25 Nov 2026, 10.05')}</dl>`;
+ const txt={
+  pending:`Menunggu proses dari ${MITRA}. Akun investor belum aktif dan belum dapat dipakai untuk transaksi.`,
+  active:`Akun investor terhubung dengan ${MITRA}. Referensi akun: INV-****4821.`,
+  needs:`Mitra memerlukan tindak lanjut: lengkapi persyaratan yang diminta mitra. Akun investor belum aktif.`,
+  rejected:'Pengajuan tidak dapat dilanjutkan oleh mitra. Akun investor belum aktif.',
+  linkfail:'Akun investor tidak dapat dikaitkan karena data tidak cocok atau sudah terhubung ke akun lain. Hubungi bantuan.'}[k];
+ const help='<button data-b="s" data-x="lg:!w-auto" onclick="void 0"><i data-lucide="life-buoy" class="w-5 h-5"></i>Hubungi Bantuan</button>';
+ const retryBtn=s.noretry?'<p class="text-xs text-[#64748B] self-center">Pengajuan ulang belum tersedia untuk status ini.</p>':'<button data-b="p" data-x="lg:!w-auto lg:min-w-[160px]" onclick="set('default')">Ajukan Ulang</button>';
+ const acts={
+  pending:`<button data-b="s" data-x="lg:!w-auto" ${s.ref?'disabled':''} onclick="retry()">${s.ref?SPIN+'Memperbarui...':'<i data-lucide="refresh-cw" class="w-5 h-5"></i>Muat Ulang Status'}</button>`,
+  active:`<button data-b="p" data-x="lg:!w-auto lg:min-w-[160px]" onclick="set('default')">Ke Dashboard</button>`,
+  needs:`<button data-b="p" data-x="lg:!w-auto lg:min-w-[200px]" onclick="void 0">Lengkapi Persyaratan</button>${retryBtn}`,
+  rejected:retryBtn+help,
+  linkfail:help+'<button data-b="s" data-x="lg:!w-auto" onclick="set('default')">Kembali</button>'}[k];
+ return `<div class="flex flex-wrap items-center justify-between gap-2">${H(k=='active'?'Profil Investasi':'Status Pengajuan')}${bd(ST[k][0],ST[k][1])}</div>
+ <p class="text-sm mt-3">${txt}</p>${lf?'':ref}
+ ${k=='active'?`<div class="mt-4">${bn('info','Akun simulasi, bukan akun aktif pada mitra sungguhan.')}</div>`:''}
+ <div class="grid lg:flex gap-3 mt-6">${acts}</div>`}
+
+function render(){
+ const s=STATES[key],v=s.view;
+ $('swl').textContent=s.l;$('sw').classList.add('hidden');
+ document.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('bg-[#48CFCB]/25',b.dataset.k==key));
+ const k=v=='status'&&!s.load&&s.st?s.st:v=='full'||v=='kyc'?null:null;
+ $('sbadge').innerHTML=k?bd(ST[k][0],ST[k][1]):bd('Belum Dimulai','muted');
+ $('steps').classList.toggle('hidden',v=='full');
+ steps(v=='kyc'?0:v=='status'?2:1);
+ $('banner').innerHTML=s.bn?bn(s.bn[0],s.bn[1],s.bn[2]):'';
+ $('view').innerHTML=v=='choose'?chooseView(s):v=='kyc'?kycView(s):v=='data'?dataView():v=='status'?statusView(s):
+  `<div class="flex flex-col items-center text-center gap-3"><i data-lucide="shield-alert" class="w-12 h-12 text-[#EF4444]"></i><h2 class="font-head font-bold text-2xl text-[#0F172A]">Akses ditolak</h2><p>Anda tidak memiliki akses ke akun investor ini.</p><button data-b="p" data-x="lg:!w-auto lg:min-w-[220px]" onclick="set('default')">Kembali ke Akun Investor</button></div>`;
+ const T=$('toast');T.classList.toggle('hidden',!s.toast);clearTimeout(tm);
+ if(s.toast){T.innerHTML=bn('success',s.toast);tm=setTimeout(()=>T.classList.add('hidden'),6000)}
+ document.querySelectorAll('[data-b]').forEach(e=>e.className=BASE+' '+B[e.dataset.b]+' '+(e.dataset.x||''));
+ window.lucide&&lucide.createIcons()}
+
+function set(k){key=k;const s=STATES[k];consent=!!(s.sending||s.dup);if(k=='default'||s.unsup)alur=s.unsup?'link':'new';if(s.unsup)alur='new';render();window.scrollTo({top:0})}
+function setAlur(a){alur=a;render()}
+function tgC(c){consent=c;if(c&&key=='noconsent'){key='default'}render()}
+function submit(){if(!consent){key='noconsent';render();return}
+ key='sending';render();setTimeout(()=>{key='pending';render()},1000)}
+function retry(){key='refresh';render();setTimeout(()=>{if(key=='refresh'){key='pending';render()}},1000)}
+
+document.querySelectorAll('[data-logo]').forEach(e=>e.innerHTML=logo(e.dataset.logo=='1'));
+$('sw').innerHTML=Object.entries(STATES).map(([k,s])=>`<button data-k="${k}" onclick="set('${k}')" class="w-full text-left min-h-[48px] px-3 rounded-lg text-sm font-semibold hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25">${s.l}</button>`).join('');
+$('swb').onclick=()=>$('sw').classList.toggle('hidden');
+set('default');
+</script>
+</body>
+</html>

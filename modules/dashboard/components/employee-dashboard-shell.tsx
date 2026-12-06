@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Bell, CalendarClock, FileCheck, LayoutDashboard, LogOut, PieChart, Radar, Target, TrendingUp, User } from 'lucide-react';
+import { Bell, CalendarClock, FileCheck, IdCard, Landmark, LayoutDashboard, LogOut, PieChart, Radar, Scale, ShoppingBag, Target, TrendingUp, User } from 'lucide-react';
 import { LogoutConfirmModal } from '@/modules/auth/components/logout-button';
 import { UserProfileMenu } from '@/modules/auth/components/user-profile-menu';
 import { LOGOUT_COPY } from '@/modules/auth/constants/login';
@@ -99,6 +99,34 @@ export function EmployeeDashboardShell({ user, children }: EmployeeDashboardShel
             >
               <Bell className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
               <span>Notifikasi</span>
+            </Link>
+            <Link
+              href="/verifikasi-kyc"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <IdCard className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Verifikasi KYC</span>
+            </Link>
+            <Link
+              href="/akun-investor"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <Landmark className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Akun Investor</span>
+            </Link>
+            <Link
+              href="/pesan-investasi"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <ShoppingBag className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Beli Reksa Dana</span>
+            </Link>
+            <Link
+              href="/penanganan-transaksi"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <Scale className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Transaksi Bermasalah</span>
             </Link>
             <Link
               href={EMPLOYEE_PROFILE_PATH}

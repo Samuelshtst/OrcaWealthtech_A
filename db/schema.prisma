@@ -10,6 +10,7 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// Produksi Vercel/Supabase menggunakan PostgreSQL (sinkronisasi build: prisma generate && prisma db push).
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -35,6 +36,8 @@ model User {
   /// pending_verification | active | disabled
   accountStatus String   @default("pending_verification")
   emailVerified Boolean  @default(false)
+  /// Status verifikasi nomor telepon/SMS/WhatsApp melalui OTP registrasi (PB-26)
+  phoneVerified Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -75,6 +78,27 @@ model User {
   sonarReminderLogs               SonarReminderLog[]
   notifications                   UserNotification[]
   privacySecuritySetting          UserPrivacySecuritySetting?
+  otpVerifications                OtpVerification[]
+  otpVerificationLogs             OtpVerificationLog[]
+  kycVerifications                KycVerification[]
+  kycDocuments                    KycDocument[]
+  investorAccountRequests         InvestorAccountRequest[]
+  bankAccounts                    UserBankAccount[]
+  paymentTransactions             PaymentTransaction[]
+  sonarTransactionReflections     SonarTransactionReflection[]
+  investmentOrders                InvestmentOrder[]
+  redemptionOrders                RedemptionOrder[]
+  triggeredPayrollBatches         PayrollCycleBatch[]                    @relation("PayrollBatchTriggeredBy")
+  payrollCycleContributions       PayrollCycleContribution[]
+  payrollFundSettlements          PayrollFundSettlement[]
+  failedTransactionIncidents      FailedTransactionIncident[]            @relation("FailedIncidentUser")
+  assignedFailedIncidents         FailedTransactionIncident[]            @relation("FailedIncidentAssignedTo")
+  resolvedFailedIncidents         FailedTransactionIncident[]            @relation("FailedIncidentResolvedBy")
+  cancellationRefundRequests      TransactionCancellationRefundRequest[] @relation("CancelRefundUser")
+  requestedCancelRefunds          TransactionCancellationRefundRequest[] @relation("CancelRefundRequestedBy")
+  reviewedCancelRefunds           TransactionCancellationRefundRequest[] @relation("CancelRefundReviewedBy")
+  triggeredReconciliationBatches  ReconciliationBatch[]                  @relation("ReconciliationBatchTriggeredBy")
+  reviewedReconciliationItems     ReconciliationItem[]                   @relation("ReconciliationItemReviewedBy")
 
   @@index([accountType])
   @@map("users")
@@ -209,6 +233,10 @@ model Company {
   investmentTransactions         InvestmentTransaction[]
   wellnessAggregateSnapshots     CompanyWellnessAggregateSnapshot[]
   notifications                  UserNotification[]
+  payrollCycleBatches            PayrollCycleBatch[]
+  payrollCycleContributions      PayrollCycleContribution[]
+  payrollFundSettlements         PayrollFundSettlement[]
+  failedTransactionIncidents     FailedTransactionIncident[]
 
   @@index([registeredByUserId])
   @@index([registrationStatus])
@@ -276,6 +304,7 @@ model EmployeeProfile {
   investmentProgramConsents InvestmentProgramConsent[]
   investmentInstructions    InvestmentInstruction[]
   investmentTransactions    InvestmentTransaction[]
+  payrollCycleContributions PayrollCycleContribution[]
 
   @@index([companyId])
   @@index([invitationId])
@@ -549,10 +578,11 @@ model HrisPayrollIntegration {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
-  company   Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  createdBy User?                @relation("HrisIntegrationCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  updatedBy User?                @relation("HrisIntegrationUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
-  syncRuns  HrisPayrollSyncRun[]
+  company             Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy           User?                @relation("HrisIntegrationCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  updatedBy           User?                @relation("HrisIntegrationUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  syncRuns            HrisPayrollSyncRun[]
+  payrollCycleBatches PayrollCycleBatch[]
 
   @@unique([companyId, name])
   @@index([companyId, status])
@@ -589,6 +619,7 @@ model HrisPayrollSyncRun {
   company                Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
   triggeredBy            User?                   @relation("HrisSyncRunTriggeredBy", fields: [triggeredByUserId], references: [id], onDelete: SetNull)
   investmentTransactions InvestmentTransaction[]
+  payrollCycleBatches    PayrollCycleBatch[]
 
   @@index([integrationId, startedAt])
   @@index([companyId, startedAt])
@@ -616,11 +647,17 @@ model InvestmentPartner {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  products           InvestmentProduct[]
-  transactions       InvestmentTransaction[]
-  transactionEvents  InvestmentTransactionEvent[]
-  accountLinks       PartnerAccountLink[]
-  portfolioSnapshots PortfolioSummarySnapshot[]
+  products                InvestmentProduct[]
+  transactions            InvestmentTransaction[]
+  transactionEvents       InvestmentTransactionEvent[]
+  accountLinks            PartnerAccountLink[]
+  portfolioSnapshots      PortfolioSummarySnapshot[]
+  kycVerifications        KycVerification[]
+  investorAccountRequests InvestorAccountRequest[]
+  investmentOrders        InvestmentOrder[]
+  redemptionOrders        RedemptionOrder[]
+  payrollFundSettlements  PayrollFundSettlement[]
+  reconciliationBatches   ReconciliationBatch[]
 
   @@index([verificationStatus, isActive])
   @@map("investment_partners")
@@ -684,6 +721,8 @@ model InvestmentProduct {
   transactions      InvestmentTransaction[]
   portfolioHoldings PortfolioHoldingItem[]
   sonarContents     SonarContent[]
+  investmentOrders  InvestmentOrder[]
+  redemptionOrders  RedemptionOrder[]
 
   @@index([partnerId])
   @@index([category, isMvpEligible, status])
@@ -794,12 +833,13 @@ model InvestmentProgramConsent {
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
 
-  user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  employeeProfile EmployeeProfile         @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
-  company         Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  product         InvestmentProduct       @relation(fields: [productId], references: [id], onDelete: Restrict)
-  programTerm     InvestmentProgramTerm   @relation(fields: [programTermId], references: [id], onDelete: Restrict)
-  instructions    InvestmentInstruction[]
+  user             User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employeeProfile  EmployeeProfile         @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  company          Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product          InvestmentProduct       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  programTerm      InvestmentProgramTerm   @relation(fields: [programTermId], references: [id], onDelete: Restrict)
+  instructions     InvestmentInstruction[]
+  investmentOrders InvestmentOrder[]
 
   @@index([userId, status])
   @@index([companyId, userId, status])
@@ -875,9 +915,10 @@ model InvestmentInstruction {
   company         Company                        @relation(fields: [companyId], references: [id], onDelete: Restrict)
   consent         InvestmentProgramConsent       @relation(fields: [consentId], references: [id], onDelete: Restrict)
   product         InvestmentProduct              @relation(fields: [productId], references: [id], onDelete: Restrict)
-  programTerm     InvestmentProgramTerm          @relation(fields: [programTermId], references: [id], onDelete: Restrict)
-  histories       InvestmentInstructionHistory[]
-  transactions    InvestmentTransaction[]
+  programTerm               InvestmentProgramTerm          @relation(fields: [programTermId], references: [id], onDelete: Restrict)
+  histories                 InvestmentInstructionHistory[]
+  transactions              InvestmentTransaction[]
+  payrollCycleContributions PayrollCycleContribution[]
 
   @@index([userId, status])
   @@index([companyId, userId, status])
@@ -1003,9 +1044,13 @@ model InvestmentTransaction {
   employeeProfile EmployeeProfile?             @relation(fields: [employeeProfileId], references: [id], onDelete: SetNull)
   company         Company?                     @relation(fields: [companyId], references: [id], onDelete: SetNull)
   hrisSyncRun     HrisPayrollSyncRun?          @relation(fields: [hrisSyncRunId], references: [id], onDelete: SetNull)
-  partner         InvestmentPartner?           @relation(fields: [partnerId], references: [id], onDelete: Restrict)
-  product         InvestmentProduct?           @relation(fields: [productId], references: [id], onDelete: Restrict)
-  events          InvestmentTransactionEvent[]
+  partner                    InvestmentPartner?           @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  product                    InvestmentProduct?           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  events                     InvestmentTransactionEvent[]
+  investmentOrder            InvestmentOrder?
+  redemptionOrder            RedemptionOrder?
+  failedTransactionIncidents FailedTransactionIncident[]
+  reconciliationItems        ReconciliationItem[]
 
   @@unique([partnerId, externalTransactionRef])
   @@index([userId, createdAt])
@@ -1060,17 +1105,34 @@ model InvestmentTransactionEvent {
 // INVESTMENT: PB-20 Ringkasan Portofolio & PB-21 Orca Goals
 // -----------------------------------------------------------------------------
 
-/// Pemetaan identitas akun pengguna Orca dengan akun investasi pada partner berizin (PB-20 Precondition 5 & EF-03).
+/// Pemetaan identitas akun pengguna Orca dengan akun investasi/SID pada partner berizin (PB-20 & PB-28).
 model PartnerAccountLink {
   id                    String    @id @default(uuid())
   userId                String
   partnerId             String
+  /// Referensi verifikasi KYC PB-27 yang memenuhi syarat saat pembukaan/pengaitan akun investor (PB-28)
+  kycVerificationId     String?
   /// Identitas/referensi akun investor tervalidasi pada partner (bukan password/token mentah)
   externalInvestorIdRef String
   /// Label aman tersamar untuk UI, contoh: "SID ••••4821"
   maskedAccountLabel    String?
-  /// PENDING_VERIFICATION | ACTIVE | REVOKED | SUSPENDED
+  /// OPEN_NEW | LINK_EXISTING (PB-28)
+  linkMode              String    @default("LINK_EXISTING")
+  /// Hash SHA-256 SID untuk proteksi keunikan & kepemilikan lintas akun tanpa menyimpan nomor penuh secara bebas (PB-28)
+  sidNumberHash         String?
+  /// Referensi IFUA (Investor Fund Unit Account) dari mitra bila tersedia (PB-28)
+  ifuaRef               String?
+  /// NOT_STARTED | PENDING_VERIFICATION | PENDING | ACTIVE | NEEDS_ACTION | REJECTED | ERROR | REVOKED | SUSPENDED
   linkStatus            String    @default("ACTIVE")
+  /// Status asli dari mitra yang disimpan terpisah dari status terstandar Orca (PB-28)
+  rawPartnerStatus      String?
+  /// Alasan aman/instruksi tindak lanjut bila status NEEDS_ACTION atau REJECTED (PB-28)
+  statusReasonSafe      String?
+  /// Penanda akun hasil simulasi prototipe agar dibedakan dari akun investor riil (PB-28)
+  isSimulated           Boolean   @default(false)
+  /// Jejak persetujuan pemrosesan data pembukaan/pengaitan akun investor (PB-28)
+  consentVersion        String?
+  consentedAt           DateTime?
   /// Persetujuan hak baca ringkasan portofolio dari partner
   accessScopeGranted    Boolean   @default(true)
   verifiedAt            DateTime?
@@ -1082,13 +1144,19 @@ model PartnerAccountLink {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  user               User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  partner            InvestmentPartner          @relation(fields: [partnerId], references: [id], onDelete: Restrict)
-  portfolioSnapshots PortfolioSummarySnapshot[]
+  user                    User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  partner                 InvestmentPartner          @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  kycVerification         KycVerification?           @relation(fields: [kycVerificationId], references: [id], onDelete: SetNull)
+  portfolioSnapshots      PortfolioSummarySnapshot[]
+  investorAccountRequests InvestorAccountRequest[]
+  investmentOrders        InvestmentOrder[]
+  redemptionOrders        RedemptionOrder[]
 
   @@unique([userId, partnerId])
   @@unique([partnerId, externalInvestorIdRef])
+  @@unique([partnerId, sidNumberHash])
   @@index([userId, linkStatus])
+  @@index([kycVerificationId])
   @@map("partner_account_links")
 }
 
@@ -1389,4 +1457,931 @@ model UserPrivacySecuritySetting {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_privacy_security_settings")
+}
+
+// -----------------------------------------------------------------------------
+// AUTH: PB-26 Verifikasi OTP Registrasi & PB-27 Verifikasi KYC melalui Mitra
+// -----------------------------------------------------------------------------
+
+/// Kode tantangan OTP ter-hash untuk verifikasi kepemilikan email atau nomor telepon saat registrasi (PB-26).
+model OtpVerification {
+  id                 String    @id @default(uuid())
+  userId             String
+  /// REGISTRATION_CONTACT | EMAIL_VERIFICATION | PHONE_VERIFICATION
+  purpose            String    @default("REGISTRATION_CONTACT")
+  /// EMAIL | PHONE
+  contactType        String
+  /// EMAIL | SMS | WHATSAPP (hanya kanal yang aktif/dikonfigurasi)
+  channel            String
+  /// Tujuan pengiriman tersamarkan untuk UI, contoh: b***@example.com atau +62812****890
+  destinationMasked  String
+  /// Hash SHA-256 kontak ternormalisasi untuk validasi konsistensi tanpa menggandakan PII mentah
+  destinationHash    String
+  /// Hash/HMAC aman kode OTP; kode OTP asli DILARANG disimpan dalam bentuk plaintext
+  otpHash            String
+  /// PENDING | VERIFIED | EXPIRED | SUPERSEDED | LOCKED_MAX_ATTEMPTS | DELIVERY_FAILED
+  status             String    @default("PENDING")
+  /// PENDING | SENT | FAILED (kegagalan provider tidak boleh menandai kontak terverifikasi)
+  deliveryStatus     String    @default("PENDING")
+  /// Penanda pengiriman simulasi prototipe agar dibedakan dari pengiriman produksi
+  isSimulated        Boolean   @default(false)
+  providerName       String?
+  providerMessageRef String?
+  safeErrorCode      String?
+  safeErrorSummary   String?
+  attemptCount       Int       @default(0)
+  maxAttempts        Int       @default(5)
+  resendCount        Int       @default(0)
+  cooldownUntil      DateTime?
+  expiresAt          DateTime
+  sentAt             DateTime?
+  verifiedAt         DateTime?
+  invalidatedAt      DateTime?
+  ipAddress          String?
+  userAgent          String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  user User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs OtpVerificationLog[]
+
+  @@index([userId, purpose, status])
+  @@index([destinationHash, status])
+  @@index([expiresAt])
+  @@map("otp_verifications")
+}
+
+/// Log append-only pengiriman & percobaan verifikasi OTP tanpa menyimpan kode OTP mentah (PB-26).
+model OtpVerificationLog {
+  id                String   @id @default(uuid())
+  otpVerificationId String
+  userId            String
+  /// ISSUED | DELIVERY_SENT | DELIVERY_FAILED | VERIFY_SUCCESS | VERIFY_FAILED_MISMATCH | VERIFY_FAILED_EXPIRED | LOCKED | SUPERSEDED
+  eventType         String
+  /// EMAIL | SMS | WHATSAPP
+  channel           String
+  providerStatus    String?
+  safeErrorCode     String?
+  safeMessage       String?
+  ipAddress         String?
+  userAgent         String?
+  createdAt         DateTime @default(now())
+
+  otpVerification OtpVerification @relation(fields: [otpVerificationId], references: [id], onDelete: Cascade)
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([otpVerificationId, createdAt])
+  @@index([userId, createdAt])
+  @@map("otp_verification_logs")
+}
+
+/// Pengajuan & status verifikasi identitas KYC melalui mitra berwenang dengan riwayat pengajuan ulang (PB-27).
+model KycVerification {
+  id                    String    @id @default(uuid())
+  /// ID referensi internal unik pengajuan KYC, contoh: KYC-2026-000123
+  referenceCode         String    @unique
+  userId                String
+  /// Referensi opsional mitra investasi bila KYC dilakukan oleh mitra yang sama
+  partnerId             String?
+  /// Kunci idempotensi untuk mencegah pengajuan KYC ganda akibat retry/timeout
+  idempotencyKey        String?   @unique
+  /// Nomor urut pengajuan (1, 2, ...) saat pengguna mengajukan ulang karena NEEDS_CORRECTION
+  submissionNumber      Int       @default(1)
+  isLatest              Boolean   @default(true)
+  kycProviderCode       String
+  kycProviderName       String
+  externalRequestRef    String?
+  /// Bukti persetujuan eksplisit sebelum data KYC dikirim ke mitra
+  consentAccepted       Boolean   @default(true)
+  consentVersion        String
+  consentedAt           DateTime  @default(now())
+  /// Status internal terstandar Orca: NOT_STARTED | PENDING | APPROVED | NEEDS_CORRECTION | REJECTED | ERROR
+  status                String    @default("PENDING")
+  /// Status asli dari mitra disimpan terpisah agar tidak menghilangkan konteks sumber
+  rawPartnerStatus      String?
+  /// Gangguan teknis (timeout/error integrasi) dibedakan dari keputusan pemeriksaan mitra
+  technicalErrorCode    String?
+  technicalErrorSummary String?
+  /// Daftar field/dokumen yang perlu diperbaiki (JSON aman) saat status NEEDS_CORRECTION
+  correctionFieldsJson  String?
+  /// Alasan aman yang boleh ditampilkan kepada pengguna
+  reasonSafe            String?
+  /// Nama legal terverifikasi dari mitra KYC sebagai acuan pencocokan rekening bank PB-30
+  verifiedLegalName     String?
+  /// Nomor identitas tersamarkan untuk tampilan aman, contoh: 3273••••••••0001
+  maskedIdentityNumber  String?
+  /// Hash SHA-256 nomor identitas untuk pemeriksaan konsistensi tanpa menyimpan NIK bebas
+  identityNumberHash    String?
+  /// Penanda proses simulasi prototipe agar dibedakan dari KYC resmi
+  isSimulated           Boolean   @default(false)
+  submittedAt           DateTime?
+  verifiedAt            DateTime?
+  expiresAt             DateTime?
+  sourceUpdatedAt       DateTime?
+  lastReceivedAt        DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user                    User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  partner                 InvestmentPartner?       @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  documents               KycDocument[]
+  events                  KycVerificationEvent[]
+  partnerAccountLinks     PartnerAccountLink[]
+  investorAccountRequests InvestorAccountRequest[]
+  bankAccounts            UserBankAccount[]
+
+  @@unique([kycProviderCode, externalRequestRef])
+  @@index([userId, isLatest])
+  @@index([userId, status])
+  @@index([partnerId])
+  @@map("kyc_verifications")
+}
+
+/// Referensi dokumen identitas KYC yang diunggah/dikirim ke mitra dengan dukungan kebijakan retensi (PB-27).
+model KycDocument {
+  id                   String    @id @default(uuid())
+  kycVerificationId    String
+  userId               String
+  /// KTP | SELFIE_LIVENESS | NPWP | PASSPORT | OTHER
+  documentType         String
+  /// Referensi penyimpanan terenkripsi atau vault mitra (bukan biner mentah di DB)
+  storageRef           String
+  fileMimeType         String?
+  fileSizeBytes        Int?
+  checksumSha256       String?
+  maskedDocumentNumber String?
+  /// UPLOADED | SUBMITTED | VERIFIED | NEEDS_CORRECTION | REJECTED | EXPIRED | PURGED
+  verificationStatus   String    @default("UPLOADED")
+  rejectionReasonSafe  String?
+  retentionExpiresAt   DateTime?
+  purgedAt             DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  kycVerification KycVerification @relation(fields: [kycVerificationId], references: [id], onDelete: Cascade)
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([kycVerificationId, documentType])
+  @@index([userId, verificationStatus])
+  @@map("kyc_documents")
+}
+
+/// Log append-only pembaruan status KYC & karantina callback mitra yang tidak valid/tidak cocok (PB-27).
+model KycVerificationEvent {
+  id                   String    @id @default(uuid())
+  /// Nullable agar callback dengan referensi/signature tidak valid tetap dapat dikarantina
+  kycVerificationId    String?
+  /// INTERNAL_ORCA | PARTNER_API | PARTNER_WEBHOOK | SIMULATOR
+  eventSource          String
+  externalEventId      String?
+  externalRequestRef   String?
+  previousStatus       String?
+  newStatus            String
+  rawPartnerStatus     String?
+  /// APPLIED | IGNORED_DUPLICATE | QUARANTINED_INVALID
+  ingestionStatus      String    @default("APPLIED")
+  safeMessage          String?
+  sanitizedPayloadJson String?
+  sourceUpdatedAt      DateTime?
+  receivedAt           DateTime  @default(now())
+  createdAt            DateTime  @default(now())
+
+  kycVerification KycVerification? @relation(fields: [kycVerificationId], references: [id], onDelete: Cascade)
+
+  @@unique([eventSource, externalEventId])
+  @@index([kycVerificationId, receivedAt])
+  @@index([ingestionStatus, receivedAt])
+  @@map("kyc_verification_events")
+}
+
+// -----------------------------------------------------------------------------
+// INVESTMENT: PB-28 Pembukaan & Pengaitan Akun Investor (SID)
+// -----------------------------------------------------------------------------
+
+/// Permintaan pembukaan akun investor baru atau pengaitan SID eksisting melalui mitra berwenang (PB-28).
+model InvestorAccountRequest {
+  id                         String    @id @default(uuid())
+  /// Nomor referensi permintaan internal unik, contoh: INV-2026-000123
+  referenceCode              String    @unique
+  userId                     String
+  partnerId                  String
+  /// Prasyarat KYC yang telah memenuhi syarat (PB-27)
+  kycVerificationId          String
+  /// Terisi setelah validasi kepemilikan & aktivasi akun investor pada PartnerAccountLink berhasil
+  partnerAccountLinkId       String?
+  /// OPEN_NEW | LINK_EXISTING
+  requestType                String
+  /// Kunci idempotensi agar pengiriman ulang/callback duplikat tidak membuat pengaitan ganda
+  idempotencyKey             String?   @unique
+  consentAccepted            Boolean   @default(true)
+  consentVersion             String
+  consentedAt                DateTime  @default(now())
+  /// NOT_STARTED | PENDING | ACTIVE | NEEDS_ACTION | REJECTED | ERROR
+  status                     String    @default("PENDING")
+  rawPartnerStatus           String?
+  externalRequestRef         String?
+  returnedExternalInvestorRef String?
+  /// PENDING | MATCHED | MISMATCH | DUPLICATE_OWNERSHIP_CONFLICT
+  ownershipValidationStatus  String    @default("PENDING")
+  isSimulated                Boolean   @default(false)
+  safeErrorCode              String?
+  statusReasonSafe           String?
+  submittedAt                DateTime?
+  completedAt                DateTime?
+  sourceUpdatedAt            DateTime?
+  lastReceivedAt             DateTime?
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  partner            InvestmentPartner   @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  kycVerification    KycVerification     @relation(fields: [kycVerificationId], references: [id], onDelete: Restrict)
+  partnerAccountLink PartnerAccountLink? @relation(fields: [partnerAccountLinkId], references: [id], onDelete: SetNull)
+
+  @@unique([partnerId, externalRequestRef])
+  @@index([userId, partnerId, status])
+  @@index([kycVerificationId])
+  @@index([partnerAccountLinkId])
+  @@map("investor_account_requests")
+}
+
+// -----------------------------------------------------------------------------
+// PAYMENT: PB-30 Rekening Bank Utama & Metode Pembayaran Pembelian
+// -----------------------------------------------------------------------------
+
+/// Rekening bank utama terverifikasi atas nama investor sebagai tujuan tunggal pencairan redemption (PB-30 & PB-34).
+model UserBankAccount {
+  id                     String    @id @default(uuid())
+  userId                 String
+  /// Diisi sama dengan userId HANYA saat isPrimary = true dan status = "ACTIVE" (null selainnya)
+  /// Menjamin pada level database setiap pengguna paling banyak memiliki 1 rekening utama aktif
+  activePrimaryUserId    String?   @unique
+  /// Referensi verifikasi KYC PB-27 yang dipakai untuk pencocokan nama pemilik rekening
+  kycVerificationId      String?
+  bankCode               String
+  bankName               String
+  /// Nomor rekening terenkripsi atau token/referensi aman (bukan plaintext bebas)
+  accountNumberEncrypted String
+  /// Hash SHA-256 (bankCode:accountNumber) untuk deduplikasi dan snapshot pencairan
+  accountNumberHash      String
+  /// Tampilan tersamarkan aman untuk UI, contoh: ••••••4821
+  accountNumberMasked    String
+  accountHolderName      String
+  verifiedHolderName     String?
+  isPrimary              Boolean   @default(false)
+  /// PENDING_VERIFICATION | ACTIVE | REPLACED | REJECTED | FAILED | INACTIVE
+  status                 String    @default("PENDING_VERIFICATION")
+  /// PENDING | VERIFIED | NAME_MISMATCH | FAILED | UNCONFIRMED_TIMEOUT
+  verificationStatus     String    @default("PENDING")
+  /// PENDING | MATCHED | MISMATCH
+  nameMatchStatus        String    @default("PENDING")
+  verificationProvider   String?
+  verificationRef        String?   @unique
+  isSimulated            Boolean   @default(false)
+  rejectionReasonSafe    String?
+  /// Menunjuk ke rekening pengganti baru bila rekening lama telah diganti secara atomik
+  replacedByAccountId    String?
+  verifiedAt             DateTime?
+  activatedAt            DateTime?
+  deactivatedAt          DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kycVerification   KycVerification?  @relation(fields: [kycVerificationId], references: [id], onDelete: SetNull)
+  replacedByAccount UserBankAccount?  @relation("BankAccountReplacement", fields: [replacedByAccountId], references: [id], onDelete: SetNull)
+  replacesAccounts  UserBankAccount[] @relation("BankAccountReplacement")
+  redemptionOrders  RedemptionOrder[]
+
+  @@index([userId, status])
+  @@index([userId, isPrimary])
+  @@index([kycVerificationId])
+  @@map("user_bank_accounts")
+}
+
+/// Master kanal metode pembayaran pembelian yang sedang dikonfigurasi dan aktif (PB-30).
+model PaymentChannel {
+  id              String   @id @default(uuid())
+  code            String   @unique
+  name            String
+  /// VIRTUAL_ACCOUNT | BANK_TRANSFER | QRIS | EWALLET
+  channelCategory String
+  providerName    String
+  isActive        Boolean  @default(true)
+  isSimulated     Boolean  @default(false)
+  minAmountIdr    Decimal?
+  maxAmountIdr    Decimal?
+  expiryMinutes   Int      @default(1440)
+  feeInfoText     String?
+  displayOrder    Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  paymentTransactions PaymentTransaction[]
+
+  @@index([isActive, channelCategory, displayOrder])
+  @@map("payment_channels")
+}
+
+/// Instruksi & status transaksi pembayaran untuk pesanan pembelian langsung (terpisah dari rekening bank utama) (PB-30).
+model PaymentTransaction {
+  id                       String    @id @default(uuid())
+  /// Nomor referensi pembayaran internal unik, contoh: PAY-2026-000123
+  referenceCode            String    @unique
+  orderId                  String
+  userId                   String
+  paymentChannelId         String
+  /// Snapshot kanal pembayaran saat instruksi dibuat
+  channelCodeSnapshot      String
+  channelNameSnapshot      String
+  channelCategorySnapshot  String
+  providerName             String
+  externalPaymentRef       String?   @unique
+  idempotencyKey           String?   @unique
+  currency                 String    @default("IDR")
+  amount                   Decimal
+  adminFee                 Decimal?
+  totalPayableAmount       Decimal
+  /// Nomor VA/tujuan pembayaran tersamarkan atau referensi QR/deep-link yang aman
+  paymentDestinationMasked String?
+  instructionSummaryJson   String?
+  /// INITIATED | PENDING | CONFIRMED | EXPIRED | FAILED | CANCELED | UNCONFIRMED_TIMEOUT
+  status                   String    @default("INITIATED")
+  rawProviderStatus        String?
+  isSimulated              Boolean   @default(false)
+  expiresAt                DateTime?
+  paidAt                   DateTime?
+  confirmedAt              DateTime?
+  failedAt                 DateTime?
+  safeErrorCode            String?
+  safeErrorSummary         String?
+  sourceUpdatedAt          DateTime?
+  lastReceivedAt           DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  order                      InvestmentOrder                        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  user                       User                                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paymentChannel             PaymentChannel                         @relation(fields: [paymentChannelId], references: [id], onDelete: Restrict)
+  failedTransactionIncidents FailedTransactionIncident[]
+  cancellationRefundRequests TransactionCancellationRefundRequest[]
+  reconciliationItems        ReconciliationItem[]
+
+  @@index([orderId, status])
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+  @@map("payment_transactions")
+}
+
+// -----------------------------------------------------------------------------
+// INVESTMENT & PAYMENT: Refleksi Orca Sonar, Order Pembelian (PB-29/31) & Redemption (PB-34)
+// -----------------------------------------------------------------------------
+
+/// Catatan 3 pertanyaan refleksi wajib Orca Sonar (non-blocking) pada pembelian PB-29 dan redemption PB-34.
+model SonarTransactionReflection {
+  id                     String    @id @default(uuid())
+  userId                 String
+  /// PURCHASE_ORDER | REDEMPTION_ORDER
+  transactionContext     String
+  /// Versi kuesioner refleksi Sonar, contoh: v1.0
+  questionnaireVersion   String    @default("v1.0")
+  q1Key                  String
+  q1Answer               Boolean
+  q2Key                  String
+  q2Answer               Boolean
+  q3Key                  String
+  q3Answer               Boolean
+  /// True bila minimal satu jawaban bernilai Tidak sehingga pengingat edukatif ditampilkan
+  hasNoAnswer            Boolean   @default(false)
+  reminderShown          Boolean   @default(false)
+  reminderAcknowledged   Boolean   @default(false)
+  reminderAcknowledgedAt DateTime?
+  /// Snapshot JSON teks lengkap ketiga pertanyaan yang dijawab pengguna untuk jejak audit
+  questionsSnapshotJson  String
+  answeredAt             DateTime  @default(now())
+  createdAt              DateTime  @default(now())
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  investmentOrder InvestmentOrder?
+  redemptionOrder RedemptionOrder?
+
+  @@index([userId, transactionContext, answeredAt])
+  @@map("sonar_transaction_reflections")
+}
+
+/// Pesanan pembelian produk RDPU (pembelian langsung PB-29/30 atau hasil penyelesaian payroll PB-33) & alokasi unit (PB-31).
+model InvestmentOrder {
+  id                       String    @id @default(uuid())
+  /// Nomor referensi order unik, contoh: ORD-2026-000123
+  referenceCode            String    @unique
+  userId                   String
+  partnerId                String
+  partnerAccountLinkId     String
+  productId                String
+  /// Persetujuan eksplisit PB-16 yang berlaku saat order dibuat
+  consentId                String?
+  /// Refleksi Orca Sonar wajib untuk order pembelian langsung PB-29 (nullable untuk order payroll)
+  sonarReflectionId        String?   @unique
+  /// Referensi penyelesaian dana payroll PB-33 (unique: 1 penyelesaian dana -> maksimal 1 order)
+  payrollSettlementId      String?   @unique
+  /// Tautan 1:1 ke riwayat transaksi PB-19 setelah sinkronisasi
+  investmentTransactionId  String?   @unique
+  /// DIRECT_PURCHASE | PAYROLL_SETTLEMENT
+  orderSource              String
+  currency                 String    @default("IDR")
+  orderAmount              Decimal
+  /// Snapshot immutabel produk dan ketentuan nominal saat order dikonfirmasi
+  productCodeSnapshot      String
+  productNameSnapshot      String
+  productRulesSnapshotJson String?
+  /// Status siklus hidup order: PENDING_PAYMENT | FUNDING_CONFIRMED | READY_FOR_SUBMISSION | PROCESSING | COMPLETED | EXPIRED | CANCELED | REJECTED | FAILED
+  orderStatus              String    @default("PENDING_PAYMENT")
+  /// Status sumber dana terpisah: UNPAID | PAYMENT_PENDING | FUNDED | PAYMENT_EXPIRED | PAYMENT_FAILED | REFUNDED
+  fundingStatus            String    @default("UNPAID")
+  /// Status pemrosesan mitra terpisah (PB-31): NOT_SUBMITTED | QUEUED | SUBMITTED | ACCEPTED | PROCESSING | ALLOCATED | REJECTED | FAILED | PENDING_INQUIRY
+  partnerProcessingStatus  String    @default("NOT_SUBMITTED")
+  /// Status alokasi unit terpisah (PB-31): NOT_ALLOCATED | PENDING_VALIDATION | ALLOCATED | NEEDS_REVIEW | FAILED
+  allocationStatus         String    @default("NOT_ALLOCATED")
+  externalOrderRef         String?
+  rawPartnerStatus         String?
+  /// Data alokasi unit nullable hingga konfirmasi mitra tervalidasi (tidak boleh dikarang)
+  allocatedUnits           Decimal?
+  navPerUnit               Decimal?
+  navDate                  DateTime?
+  allocatedAmount          Decimal?
+  feeAmount                Decimal?
+  partnerTransactionDate   DateTime?
+  partnerAllocationRef     String?
+  portfolioSyncedAt        DateTime?
+  idempotencyKey           String?   @unique
+  isSimulated              Boolean   @default(false)
+  safeErrorCode            String?
+  statusReasonSafe         String?
+  submittedToPartnerAt     DateTime?
+  allocatedAt              DateTime?
+  sourceUpdatedAt          DateTime?
+  lastReceivedAt           DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  user                       User                                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  partner                    InvestmentPartner                      @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  partnerAccountLink         PartnerAccountLink                     @relation(fields: [partnerAccountLinkId], references: [id], onDelete: Restrict)
+  product                    InvestmentProduct                      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  consent                    InvestmentProgramConsent?              @relation(fields: [consentId], references: [id], onDelete: SetNull)
+  sonarReflection            SonarTransactionReflection?            @relation(fields: [sonarReflectionId], references: [id], onDelete: SetNull)
+  payrollSettlement          PayrollFundSettlement?                 @relation(fields: [payrollSettlementId], references: [id], onDelete: SetNull)
+  investmentTransaction      InvestmentTransaction?                 @relation(fields: [investmentTransactionId], references: [id], onDelete: SetNull)
+  paymentTransactions        PaymentTransaction[]
+  failedTransactionIncidents FailedTransactionIncident[]
+  cancellationRefundRequests TransactionCancellationRefundRequest[]
+  reconciliationItems        ReconciliationItem[]
+
+  @@unique([partnerId, externalOrderRef])
+  @@index([userId, createdAt])
+  @@index([userId, orderStatus])
+  @@index([partnerProcessingStatus])
+  @@index([productId])
+  @@map("investment_orders")
+}
+
+/// Permintaan penjualan kembali (redemption) unit RDPU & pencairan ke snapshot rekening bank utama terverifikasi (PB-34).
+model RedemptionOrder {
+  id                               String    @id @default(uuid())
+  /// Nomor referensi redemption unik, contoh: RED-2026-000123
+  referenceCode                    String    @unique
+  userId                           String
+  partnerId                        String
+  partnerAccountLinkId             String
+  productId                        String
+  /// Referensi rekening bank utama terverifikasi saat pengajuan dibuat
+  bankAccountId                    String
+  /// Refleksi 3 pertanyaan Orca Sonar wajib sebelum konfirmasi redemption (PB-34)
+  sonarReflectionId                String    @unique
+  /// Tautan 1:1 ke riwayat transaksi PB-19
+  investmentTransactionId          String?   @unique
+  /// BY_UNITS | BY_AMOUNT | ALL_UNITS
+  redemptionMode                   String
+  currency                         String    @default("IDR")
+  requestedUnits                   Decimal?
+  requestedAmount                  Decimal?
+  availableUnitsSnapshot           Decimal?
+  indicativeAmountSnapshot         Decimal?
+  sourcePositionAsOf               DateTime?
+  /// Snapshot immutabel rekening tujuan pencairan (tidak berubah meski rekening utama user diganti kemudian)
+  destinationBankCodeSnapshot      String
+  destinationBankNameSnapshot      String
+  destinationAccountMaskedSnapshot String
+  destinationHolderNameSnapshot    String
+  destinationAccountHashSnapshot   String
+  /// Snapshot immutabel produk dan ketentuan redemption
+  productCodeSnapshot              String
+  productNameSnapshot              String
+  redemptionRulesSnapshotJson      String?
+  /// Status redemption terpisah: DRAFT | SUBMITTED | PROCESSING | SETTLED | REJECTED | FAILED | NEEDS_REVIEW | PENDING_INQUIRY
+  redemptionStatus                 String    @default("SUBMITTED")
+  /// Status pencairan dana terpisah: NOT_INITIATED | PENDING_PAYOUT | DISBURSED | FAILED | NEEDS_REVIEW
+  payoutStatus                     String    @default("NOT_INITIATED")
+  externalRedemptionRef            String?
+  rawPartnerStatus                 String?
+  /// Nilai penyelesaian & pencairan aktual dari konfirmasi mitra (nullable hingga tervalidasi)
+  settledUnits                     Decimal?
+  navPerUnit                       Decimal?
+  navDate                          DateTime?
+  grossPayoutAmount                Decimal?
+  redemptionFeeAmount              Decimal?
+  netPayoutAmount                  Decimal?
+  partnerPayoutRef                 String?
+  portfolioSyncedAt                DateTime?
+  idempotencyKey                   String?   @unique
+  isSimulated                      Boolean   @default(false)
+  safeErrorCode                    String?
+  statusReasonSafe                 String?
+  submittedAt                      DateTime?
+  settledAt                        DateTime?
+  disbursedAt                      DateTime?
+  sourceUpdatedAt                  DateTime?
+  lastReceivedAt                   DateTime?
+  createdAt                        DateTime  @default(now())
+  updatedAt                        DateTime  @updatedAt
+
+  user                       User                                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  partner                    InvestmentPartner                      @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  partnerAccountLink         PartnerAccountLink                     @relation(fields: [partnerAccountLinkId], references: [id], onDelete: Restrict)
+  product                    InvestmentProduct                      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  bankAccount                UserBankAccount                        @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  sonarReflection            SonarTransactionReflection             @relation(fields: [sonarReflectionId], references: [id], onDelete: Restrict)
+  investmentTransaction      InvestmentTransaction?                 @relation(fields: [investmentTransactionId], references: [id], onDelete: SetNull)
+  failedTransactionIncidents FailedTransactionIncident[]
+  cancellationRefundRequests TransactionCancellationRefundRequest[]
+  reconciliationItems        ReconciliationItem[]
+
+  @@unique([partnerId, externalRedemptionRef])
+  @@index([userId, createdAt])
+  @@index([userId, redemptionStatus])
+  @@index([bankAccountId])
+  @@index([productId])
+  @@map("redemption_orders")
+}
+
+// -----------------------------------------------------------------------------
+// PROGRAM: PB-32 Siklus Batch Investasi Payroll & PB-33 Penyelesaian Dana Payroll
+// -----------------------------------------------------------------------------
+
+/// Catatan batch pemrosesan siklus payroll simulasi per perusahaan dan periode (PB-32).
+model PayrollCycleBatch {
+  id                        String    @id @default(uuid())
+  /// Nomor referensi batch siklus payroll unik, contoh: PRC-202612-0001
+  referenceCode             String    @unique
+  companyId                 String
+  integrationId             String?
+  hrisSyncRunId             String?
+  triggeredByUserId         String?
+  /// Identitas periode payroll, contoh: "2026-12" atau "2026-12-W2"
+  payrollPeriod             String
+  scheduledDate             DateTime
+  environment               String    @default("sandbox")
+  isSimulated               Boolean   @default(true)
+  /// SCHEDULED | PROCESSING | COMPLETED | PARTIALLY_FAILED | FAILED | NO_ELIGIBLE_INSTRUCTIONS
+  status                    String    @default("SCHEDULED")
+  totalEligibleInstructions Int       @default(0)
+  confirmedCount            Int       @default(0)
+  failedCount               Int       @default(0)
+  needsReviewCount          Int       @default(0)
+  totalConfirmedAmount      Decimal   @default(0)
+  externalBatchRef          String?
+  idempotencyKey            String?   @unique
+  startedAt                 DateTime?
+  completedAt               DateTime?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  company       Company                    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  integration   HrisPayrollIntegration?    @relation(fields: [integrationId], references: [id], onDelete: SetNull)
+  hrisSyncRun   HrisPayrollSyncRun?        @relation(fields: [hrisSyncRunId], references: [id], onDelete: SetNull)
+  triggeredBy   User?                      @relation("PayrollBatchTriggeredBy", fields: [triggeredByUserId], references: [id], onDelete: SetNull)
+  contributions PayrollCycleContribution[]
+  settlements   PayrollFundSettlement[]
+
+  @@index([companyId, payrollPeriod])
+  @@index([status, scheduledDate])
+  @@map("payroll_cycle_batches")
+}
+
+/// Rincian kontribusi per instruksi karyawan pada suatu periode siklus payroll dengan kunci unik anti-duplikasi (PB-32).
+model PayrollCycleContribution {
+  id                       String    @id @default(uuid())
+  /// Nomor referensi kontribusi unik, contoh: PCO-202612-000123
+  referenceCode            String    @unique
+  batchId                  String
+  companyId                String
+  userId                   String
+  employeeProfileId        String
+  instructionId            String
+  instructionVersion       Int
+  payrollPeriod            String
+  currency                 String    @default("IDR")
+  /// NOMINAL | PERSENTASE
+  expectedContributionType String
+  expectedAmount           Decimal
+  expectedPercentageBps    Int?
+  /// Nominal hasil pemotongan simulasi yang diterima dari sandbox (nullable bila gagal/belum terkonfirmasi)
+  deductedAmount           Decimal?
+  amountDiscrepancy        Decimal?
+  /// Status validasi terpisah: PENDING | VALID | PARTICIPANT_MISMATCH | PERIOD_MISMATCH | AMOUNT_MISMATCH | INSTRUCTION_INACTIVE | INVALID
+  validationStatus         String    @default("PENDING")
+  /// Status kontribusi terpisah: SCHEDULED | PROCESSING | CONTRIBUTION_CONFIRMED | FAILED | NEEDS_REVIEW | PENDING_SANDBOX_CONFIRMATION
+  contributionStatus       String    @default("SCHEDULED")
+  externalPayrollItemRef   String?
+  rawSandboxStatus         String?
+  idempotencyKey           String?   @unique
+  isSimulated              Boolean   @default(true)
+  failureReasonSafe        String?
+  /// Ringkasan validasi terbatas tanpa menyimpan data gaji di luar kebutuhan kontribusi
+  sanitizedSummaryJson     String?
+  processedAt              DateTime?
+  confirmedAt              DateTime?
+  sourceUpdatedAt          DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  batch                      PayrollCycleBatch           @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  company                    Company                     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  user                       User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employeeProfile            EmployeeProfile             @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  instruction                InvestmentInstruction       @relation(fields: [instructionId], references: [id], onDelete: Restrict)
+  settlements                PayrollFundSettlement[]
+  failedTransactionIncidents FailedTransactionIncident[]
+
+  @@unique([instructionId, payrollPeriod])
+  @@index([batchId, contributionStatus])
+  @@index([companyId, payrollPeriod])
+  @@index([userId, payrollPeriod])
+  @@map("payroll_cycle_contributions")
+}
+
+/// Catatan penyaluran & konfirmasi penerimaan dana payroll pada mitra sebelum diteruskan ke order investasi PB-31 (PB-33).
+model PayrollFundSettlement {
+  id                          String    @id @default(uuid())
+  /// Nomor referensi penyelesaian dana unik, contoh: PST-202612-000123
+  referenceCode               String    @unique
+  batchId                     String
+  contributionId              String
+  /// Diisi sama dengan contributionId HANYA saat receiptConfirmationStatus = "RECEIVED" (anti penyelesaian ganda)
+  confirmedContributionId     String?   @unique
+  companyId                   String
+  userId                      String
+  partnerId                   String
+  currency                    String    @default("IDR")
+  expectedAmount              Decimal
+  receivedAmount              Decimal?
+  amountDiscrepancy           Decimal?
+  /// Status instruksi penyaluran terpisah: INITIATED | PROCESSING | COMPLETED | FAILED | NEEDS_REVIEW | PENDING_INQUIRY
+  disbursementStatus          String    @default("INITIATED")
+  /// Status respons mitra terpisah: PENDING | ACCEPTED | MATCHED | MISMATCH | REJECTED | FAILED | TIMEOUT
+  partnerResponseStatus       String    @default("PENDING")
+  /// Status konfirmasi penerimaan dana terpisah: UNCONFIRMED | RECEIVED | MISMATCH_HELD | FAILED
+  receiptConfirmationStatus   String    @default("UNCONFIRMED")
+  externalSettlementRef       String?   @unique
+  externalConfirmationEventId String?   @unique
+  rawPartnerStatus            String?
+  idempotencyKey              String?   @unique
+  isSimulated                 Boolean   @default(true)
+  discrepancyReasonSafe       String?
+  failureReasonSafe           String?
+  dispatchedAt                DateTime?
+  receivedConfirmedAt         DateTime?
+  forwardedToOrderAt          DateTime?
+  sourceUpdatedAt             DateTime?
+  lastReceivedAt              DateTime?
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  batch                      PayrollCycleBatch                      @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  contribution               PayrollCycleContribution               @relation(fields: [contributionId], references: [id], onDelete: Restrict)
+  company                    Company                                @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  user                       User                                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  partner                    InvestmentPartner                      @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  investmentOrder            InvestmentOrder?
+  failedTransactionIncidents FailedTransactionIncident[]
+  cancellationRefundRequests TransactionCancellationRefundRequest[]
+  reconciliationItems        ReconciliationItem[]
+
+  @@index([batchId, receiptConfirmationStatus])
+  @@index([contributionId])
+  @@index([companyId, disbursementStatus])
+  @@index([userId, createdAt])
+  @@map("payroll_fund_settlements")
+}
+
+// -----------------------------------------------------------------------------
+// PAYMENT / OPS: PB-35 Penanganan Transaksi Gagal, Pembatalan/Refund & Rekonsiliasi
+// -----------------------------------------------------------------------------
+
+/// Tiket & log penanganan transaksi gagal, ditolak, kedaluwarsa, atau anomali lintas fitur (PB-35).
+model FailedTransactionIncident {
+  id                      String    @id @default(uuid())
+  /// Nomor tiket insiden unik, contoh: INC-2026-000123
+  ticketCode              String    @unique
+  userId                  String?
+  companyId               String?
+  /// PAYMENT | PURCHASE_ORDER | PAYROLL_CONTRIBUTION | PAYROLL_SETTLEMENT | REDEMPTION
+  sourceTransactionType   String
+  paymentTransactionId    String?
+  investmentOrderId       String?
+  payrollContributionId   String?
+  payrollSettlementId     String?
+  redemptionOrderId       String?
+  investmentTransactionId String?
+  internalReference       String?
+  externalReference       String?
+  providerOrPartnerName   String?
+  /// PAYMENT_FAILED | PAYMENT_EXPIRED | PARTNER_REJECTED | PARTNER_FAILED | PAYROLL_MISMATCH | SETTLEMENT_DISCREPANCY | TIMEOUT_UNCONFIRMED | INVALID_CALLBACK
+  failureCategory         String
+  failureCode             String?
+  failureReasonSafe       String
+  followUpAction          String?
+  /// OPEN | IN_REVIEW | WAITING_PARTNER | RESOLVED | CLOSED
+  status                  String    @default("OPEN")
+  assignedToUserId        String?
+  resolvedByUserId        String?
+  resolutionNotes         String?
+  isSimulated             Boolean   @default(false)
+  occurredAt              DateTime  @default(now())
+  resolvedAt              DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  user                       User?                                  @relation("FailedIncidentUser", fields: [userId], references: [id], onDelete: SetNull)
+  company                    Company?                               @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  assignedTo                 User?                                  @relation("FailedIncidentAssignedTo", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  resolvedBy                 User?                                  @relation("FailedIncidentResolvedBy", fields: [resolvedByUserId], references: [id], onDelete: SetNull)
+  paymentTransaction         PaymentTransaction?                    @relation(fields: [paymentTransactionId], references: [id], onDelete: SetNull)
+  investmentOrder            InvestmentOrder?                       @relation(fields: [investmentOrderId], references: [id], onDelete: SetNull)
+  payrollContribution        PayrollCycleContribution?              @relation(fields: [payrollContributionId], references: [id], onDelete: SetNull)
+  payrollSettlement          PayrollFundSettlement?                 @relation(fields: [payrollSettlementId], references: [id], onDelete: SetNull)
+  redemptionOrder            RedemptionOrder?                       @relation(fields: [redemptionOrderId], references: [id], onDelete: SetNull)
+  investmentTransaction      InvestmentTransaction?                 @relation(fields: [investmentTransactionId], references: [id], onDelete: SetNull)
+  cancellationRefundRequests TransactionCancellationRefundRequest[]
+  reconciliationItems        ReconciliationItem[]
+
+  @@index([userId, status, occurredAt])
+  @@index([sourceTransactionType, status])
+  @@index([internalReference])
+  @@index([externalReference])
+  @@map("failed_transaction_incidents")
+}
+
+/// Permintaan & hasil pembatalan atau refund transaksi yang dicatat terpisah dari status investasi (PB-35).
+model TransactionCancellationRefundRequest {
+  id                    String    @id @default(uuid())
+  /// Nomor referensi permintaan unik, contoh: RFD-2026-000123 / CNL-2026-000123
+  referenceCode         String    @unique
+  userId                String
+  requestedByUserId     String?
+  reviewedByUserId      String?
+  incidentId            String?
+  /// PAYMENT | PURCHASE_ORDER | PAYROLL_SETTLEMENT | REDEMPTION
+  sourceTransactionType String
+  paymentTransactionId  String?
+  investmentOrderId     String?
+  payrollSettlementId   String?
+  redemptionOrderId     String?
+  /// CANCELLATION | REFUND
+  requestType           String
+  currency              String    @default("IDR")
+  requestedAmount       Decimal?
+  /// Nominal refund aktual yang terisi HANYA setelah konfirmasi sah dari penyedia/mitra
+  confirmedRefundAmount Decimal?
+  reasonCategory        String
+  reasonDetail          String?
+  /// Status permintaan terpisah: REQUESTED | SUBMITTED | PROCESSING | APPROVED | REJECTED | COMPLETED | FAILED
+  requestStatus         String    @default("REQUESTED")
+  /// Status hasil penyedia/mitra terpisah: PENDING | APPROVED | REJECTED | REFUND_COMPLETED | CANCELLATION_COMPLETED | FAILED
+  providerOutcomeStatus String    @default("PENDING")
+  providerOrPartnerName String?
+  externalRequestRef    String?   @unique
+  externalOutcomeRef    String?   @unique
+  rawProviderStatus     String?
+  idempotencyKey        String?   @unique
+  isSimulated           Boolean   @default(false)
+  rejectionReasonSafe   String?
+  submittedAt           DateTime?
+  completedAt           DateTime?
+  sourceUpdatedAt       DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user               User                       @relation("CancelRefundUser", fields: [userId], references: [id], onDelete: Cascade)
+  requestedBy        User?                      @relation("CancelRefundRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
+  reviewedBy         User?                      @relation("CancelRefundReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  incident           FailedTransactionIncident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+  paymentTransaction PaymentTransaction?        @relation(fields: [paymentTransactionId], references: [id], onDelete: SetNull)
+  investmentOrder    InvestmentOrder?           @relation(fields: [investmentOrderId], references: [id], onDelete: SetNull)
+  payrollSettlement  PayrollFundSettlement?     @relation(fields: [payrollSettlementId], references: [id], onDelete: SetNull)
+  redemptionOrder    RedemptionOrder?           @relation(fields: [redemptionOrderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, requestStatus])
+  @@index([incidentId])
+  @@index([sourceTransactionType, requestStatus])
+  @@map("transaction_cancellation_refund_requests")
+}
+
+/// Batch eksekusi rekonsiliasi terjadwal atau manual antara data transaksi Orca dan penyedia/mitra (PB-35).
+model ReconciliationBatch {
+  id                   String    @id @default(uuid())
+  /// Kode batch rekonsiliasi unik, contoh: REC-20261207-001
+  batchCode            String    @unique
+  /// PAYMENT_PROVIDER | INVESTMENT_PARTNER | PAYROLL_SETTLEMENT
+  sourceType           String
+  partnerId            String?
+  providerName         String
+  /// SCHEDULED | MANUAL
+  triggerMode          String    @default("MANUAL")
+  triggeredByUserId    String?
+  periodStart          DateTime
+  periodEnd            DateTime
+  /// RUNNING | COMPLETED | INCOMPLETE | FAILED
+  status               String    @default("RUNNING")
+  reportFileRef        String?
+  reportChecksumSha256 String?
+  totalRecordsChecked  Int       @default(0)
+  matchedCount         Int       @default(0)
+  mismatchCount        Int       @default(0)
+  unmatchedCount       Int       @default(0)
+  needsReviewCount     Int       @default(0)
+  resolvedCount        Int       @default(0)
+  isSimulated          Boolean   @default(false)
+  safeErrorCode        String?
+  safeErrorSummary     String?
+  startedAt            DateTime  @default(now())
+  completedAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  partner     InvestmentPartner?   @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  triggeredBy User?                @relation("ReconciliationBatchTriggeredBy", fields: [triggeredByUserId], references: [id], onDelete: SetNull)
+  items       ReconciliationItem[]
+
+  @@index([sourceType, periodStart, periodEnd])
+  @@index([status, startedAt])
+  @@map("reconciliation_batches")
+}
+
+/// Rincian item pencocokan data Orca vs eksternal tanpa menimpa data sumber asli dan tanpa auto-success (PB-35).
+model ReconciliationItem {
+  id                      String    @id @default(uuid())
+  batchId                 String
+  incidentId              String?
+  /// PAYMENT | PURCHASE_ORDER | PAYROLL_SETTLEMENT | REDEMPTION | UNKNOWN_EXTERNAL
+  sourceTransactionType   String
+  paymentTransactionId    String?
+  investmentOrderId       String?
+  payrollSettlementId     String?
+  redemptionOrderId       String?
+  investmentTransactionId String?
+  /// Snapshot data sisi Orca saat rekonsiliasi dijalankan
+  internalReference       String?
+  internalAmount          Decimal?
+  internalStatus          String?
+  internalTimestamp       DateTime?
+  /// Snapshot data sisi penyedia/mitra eksternal (disimpan utuh, tidak ditimpa)
+  externalReference       String?
+  externalAmount          Decimal?
+  externalStatus          String?
+  externalTimestamp       DateTime?
+  externalEventId         String?
+  currency                String    @default("IDR")
+  amountDifference        Decimal?
+  timeDifferenceSeconds   Int?
+  /// MATCHED | MISMATCH_AMOUNT | MISMATCH_STATUS | MISMATCH_TIMESTAMP | MISMATCH_MULTIPLE | UNMATCHED_INTERNAL | UNMATCHED_EXTERNAL | NEEDS_REVIEW
+  matchStatus             String
+  discrepancyDetailsJson  String?
+  /// NOT_REQUIRED | NEEDS_REVIEW | IN_REVIEW | CONFIRMED_RESOLVED | CLOSED
+  reviewStatus            String    @default("NOT_REQUIRED")
+  /// Penanda konfirmasi eksplisit dari sumber kebenaran berwenang sebelum status final diperbarui
+  sourceOfTruthConfirmed  Boolean   @default(false)
+  reviewedByUserId        String?
+  reviewedAt              DateTime?
+  resolutionDecision      String?
+  resolutionNotes         String?
+  /// Timestamp pembaruan riwayat PB-19 & audit PB-25 setelah penyelesaian terkonfirmasi
+  historySyncedAt         DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  batch                 ReconciliationBatch        @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  incident              FailedTransactionIncident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+  reviewedBy            User?                      @relation("ReconciliationItemReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  paymentTransaction    PaymentTransaction?        @relation(fields: [paymentTransactionId], references: [id], onDelete: SetNull)
+  investmentOrder       InvestmentOrder?           @relation(fields: [investmentOrderId], references: [id], onDelete: SetNull)
+  payrollSettlement     PayrollFundSettlement?     @relation(fields: [payrollSettlementId], references: [id], onDelete: SetNull)
+  redemptionOrder       RedemptionOrder?           @relation(fields: [redemptionOrderId], references: [id], onDelete: SetNull)
+  investmentTransaction InvestmentTransaction?     @relation(fields: [investmentTransactionId], references: [id], onDelete: SetNull)
+
+  @@index([batchId, matchStatus])
+  @@index([reviewStatus, createdAt])
+  @@index([internalReference])
+  @@index([externalReference])
+  @@map("reconciliation_items")
 }

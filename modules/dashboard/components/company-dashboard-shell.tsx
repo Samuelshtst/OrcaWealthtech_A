@@ -2,7 +2,19 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Bell, Building2, LayoutDashboard, LogOut, PieChart, Plug, User, Users } from 'lucide-react';
+import {
+  Bell,
+  Building2,
+  CalendarClock,
+  Landmark,
+  LayoutDashboard,
+  LogOut,
+  PieChart,
+  Plug,
+  Scale,
+  User,
+  Users,
+} from 'lucide-react';
 import { LogoutConfirmModal } from '@/modules/auth/components/logout-button';
 import { UserProfileMenu } from '@/modules/auth/components/user-profile-menu';
 import { LOGOUT_COPY } from '@/modules/auth/constants/login';
@@ -23,11 +35,17 @@ export type CompanyShellActiveNav =
   | 'organization'
   | 'participants'
   | 'orca_pod'
-  | 'integrations';
+  | 'integrations'
+  | 'payroll_cycle'
+  | 'payroll_settlement'
+  | 'reconciliation';
 
 const COMPANY_PARTICIPANTS_PATH = '/peserta';
 const COMPANY_ORCA_POD_PATH = '/orca-pod';
 const COMPANY_INTEGRATIONS_PATH = '/integrasi';
+const COMPANY_PAYROLL_CYCLE_PATH = '/payroll/siklus';
+const COMPANY_PAYROLL_SETTLEMENT_PATH = '/payroll/penyelesaian-dana';
+const COMPANY_RECONCILIATION_PATH = '/penanganan-transaksi';
 
 interface CompanyDashboardShellProps {
   user: Pick<AuthSessionUser, 'fullName' | 'email' | 'accountType'>;
@@ -147,6 +165,51 @@ export function CompanyDashboardShell({
                 aria-hidden="true"
               />
               <span>Integrasi</span>
+            </Link>
+            <Link
+              href={COMPANY_PAYROLL_CYCLE_PATH}
+              aria-current={activeNav === 'payroll_cycle' ? 'page' : undefined}
+              className={navLinkClass(activeNav === 'payroll_cycle')}
+            >
+              <CalendarClock
+                className={cn(
+                  'h-5 w-5 shrink-0',
+                  activeNav === 'payroll_cycle' && 'text-orca-accent'
+                )}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Siklus Payroll</span>
+            </Link>
+            <Link
+              href={COMPANY_PAYROLL_SETTLEMENT_PATH}
+              aria-current={activeNav === 'payroll_settlement' ? 'page' : undefined}
+              className={navLinkClass(activeNav === 'payroll_settlement')}
+            >
+              <Landmark
+                className={cn(
+                  'h-5 w-5 shrink-0',
+                  activeNav === 'payroll_settlement' && 'text-orca-accent'
+                )}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Penyelesaian Dana</span>
+            </Link>
+            <Link
+              href={COMPANY_RECONCILIATION_PATH}
+              aria-current={activeNav === 'reconciliation' ? 'page' : undefined}
+              className={navLinkClass(activeNav === 'reconciliation')}
+            >
+              <Scale
+                className={cn(
+                  'h-5 w-5 shrink-0',
+                  activeNav === 'reconciliation' && 'text-orca-accent'
+                )}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Rekonsiliasi</span>
             </Link>
             <Link href="/notifikasi" className={navLinkClass(false)}>
               <Bell className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />

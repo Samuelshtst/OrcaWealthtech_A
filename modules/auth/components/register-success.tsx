@@ -7,6 +7,7 @@ import {
   LOGIN_PATH,
   REGISTER_SUCCESS_COPY,
 } from '../constants/register';
+import { OTP_VERIFY_PATH } from '../constants/otp';
 import type { AccountStatus, AccountType } from '../types/register';
 import { FormAlert } from './form-alert';
 
@@ -60,10 +61,17 @@ export function RegisterSuccess({ accountType, accountStatus, email }: RegisterS
       </dl>
 
       <Link
-        href={LOGIN_PATH}
+        href={OTP_VERIFY_PATH}
         className="mt-6 flex min-h-[48px] w-full items-center justify-center rounded-orca-btn bg-orca-primary px-5 text-base font-semibold text-white hover:bg-orca-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/45"
       >
         Lanjutkan
+      </Link>
+
+      <Link
+        href={LOGIN_PATH}
+        className="mt-2 flex min-h-[48px] w-full items-center justify-center rounded-orca-btn text-sm font-semibold text-orca-secondary underline underline-offset-2 hover:text-orca-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/45"
+      >
+        Masuk ke Akun
       </Link>
     </div>
   );

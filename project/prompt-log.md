@@ -4,6 +4,284 @@ Format pencatatan sesi untuk menjamin transparansi perubahan arsitektur, basis k
 
 ---
 
+## Sesi 19: 2026-12-07 — Implementasi Penanganan Transaksi Gagal dan Rekonsiliasi (PB-35)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan kode eksisting di @modules/payment/ serta @modules/program/.
+> Kemudian baca seluruh dokumen PB35 di @product/payment/ (us35-...md, uf35-...md, wf35-...md, mo35-...html).
+>
+> Tugas:
+> Implementasikan PB35 (Penanganan Transaksi Gagal dan Rekonsiliasi) di modules/payment/:
+> - Helper/Server Action untuk mensimulasikan dan menangkap transaksi gagal atau selisih rekonsiliasi (misal: dana payroll diterima namun order mitra gagal, atau gagal transfer pencairan).
+> - Server Actions untuk tindak lanjut rekonsiliasi: jalankan ulang transaksi (retry), tandai pengembalian dana (refund), atau selesaikan selisih secara manual dengan catatan audit wajib (AuditLog PB25) dan kirim pemberitahuan ke pihak terkait (PB24).
+> - Antarmuka daftar transaksi bermasalah, filter status rekonsiliasi, dan modal penyelesaian sesuai wf35 & mo35 menggunakan komponen shared/.
+> - Hubungkan ke rute tipis di app/ dengan proteksi sesi JWT.
+> - Jalankan npm run build di lokal untuk memastikan seluruh proyek dari PB01 hingga PB35 lolos kompilasi Next.js & TypeScript tanpa error, lalu perbarui project/prompt-log.md
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel atau migrasi Prisma baru karena seluruh tabel PB-35 (`FailedTransactionIncident`, `TransactionCancellationRefundRequest`, `ReconciliationBatch`, `ReconciliationItem`) beserta relasinya ke transaksi PB-19..PB-34, `AuditLog` (PB-25), dan `UserNotification` (PB-24) telah tersedia dan valid pada `db/schema.prisma`.
+- Mengembalikan `datasource db.provider` di `db/schema.prisma` dari `"sqlite"` menjadi `"postgresql"` agar siap untuk deployment produksi Vercel/Supabase (`npx prisma generate && npx prisma db push && npm run build`) tanpa error `P1012`.
+
+**2. Fondasi Domain, Skema Validasi Zod, & Simulator (`modules/payment/`)**
+- `modules/payment/types/reconciliation.ts`: Kontrak tipe domain PB-35 untuk mode akses `user` vs `operator`, insiden transaksi gagal, permintaan pembatalan/refund terpisah dari status investasi, batch & item rekonsiliasi, serta tipe hasil seluruh Server Actions.
+- `modules/payment/constants/reconciliation.ts`: Konstanta rute `/penanganan-transaksi`, nama aksi audit `PAYMENT_AUDIT_ACTIONS`, pemetaan badge status terpisah (insiden, refund, pencocokan, tinjauan), opsi skenario simulasi, dan microcopy Bahasa Indonesia baku (sapaan "Anda") selaras `wf35`.
+- `modules/payment/schemas/reconciliation-schema.ts`: Skema Zod (`reconciliationWorkspaceQuerySchema`, `simulateFailedTransactionSchema`, `runReconciliationBatchSchema`, `resolveReconciliationSchema` dengan catatan audit wajib min 10 karakter & centang konfirmasi sumber berwenang untuk penyelesaian manual, `submitUserRefundSchema`, dan `refreshRefundStatusSchema`).
+- `modules/payment/server/reconciliation-simulator.ts`: Simulator mode sandbox untuk skenario kegagalan (`payroll_received_order_failed`, `redemption_transfer_failed`, `payment_purchase_failed`, `settlement_amount_discrepancy`), pencocokan data Orca vs eksternal (`mixed_discrepancy`, `all_matched`, `external_unmatched`, `provider_timeout`), evaluasi syarat kelayakan refund (`evaluateRefundEligibility`), dan transisi status penyedia refund.
+
+**3. Layanan Server & Server Actions PB-35 (`modules/payment/server/` & `modules/payment/actions/`)**
+- `modules/payment/server/reconciliation-service.ts`:
+  - `captureFailedTransactionIncident()`: Helper lintas modul untuk menangkap insiden transaksi gagal atau selisih rekonsiliasi secara atomik beserta `ReconciliationBatch`/`ReconciliationItem`, `AuditLog` PB-25, dan notifikasi PB-24.
+  - `getReconciliationWorkspaceBySession()`: Memverifikasi sesi JWT dan memisahkan kewenangan (`operator` untuk admin perusahaan aktif & petugas integrasi via `resolveHrisIntegrationAuthorization`, `user` untuk karyawan/individu yang hanya dapat mengakses transaksi miliknya sendiri), menyinkronkan otomatis transaksi bermasalah eksisting dari PB-30..PB-34 yang belum tercatat, serta menolak akses lintas pengguna/lintas organisasi sambil mencatat `AuditLog` `DENIED`.
+  - `simulateFailedTransactionBySession()` & `runReconciliationBatchBySession()`: Mensimulasikan insiden gagal/selisih dan menjalankan batch rekonsiliasi yang membandingkan referensi, nominal, status, dan waktu tanpa menimpa snapshot sumber asli dan tanpa *auto-success* pada mismatch (termasuk `UF35 A` referensi eksternal tak ditemukan dan `UF35 H` timeout penyedia).
+  - `resolveReconciliationBySession()`: Tindak lanjut operasional `retry` (jalankan ulang transaksi), `refund` (tandai pengembalian dana terpisah dari status investasi), dan `manual_resolve` (selesaikan selisih manual setelah konfirmasi sumber berwenang) dengan pencatatan atomik `AuditLog` PB-25, pembaruan riwayat PB-19 (`InvestmentTransaction` & `InvestmentTransactionEvent` bila tertaut), dan pengiriman pemberitahuan PB-24 ke pengguna terdampak & admin perusahaan.
+  - `submitUserRefundRequestBySession()` & `refreshRefundRequestStatusBySession()`: Alur pengajuan & pembaruan status refund terpisah bagi pengguna dengan idempotensi dan perlindungan penurunan status final (`UF35 G`).
+- `modules/payment/actions/reconciliation-action.ts`: Server Actions terproteksi `getCurrentSession()` (`loadReconciliationWorkspaceAction`, `simulateFailedTransactionAction`, `runReconciliationBatchAction`, `resolveReconciliationAction`, `submitUserRefundRequestAction`, `refreshRefundRequestStatusAction`) dengan `revalidatePath` lintas rute terkait.
+
+**4. Integrasi Lintas Modul (PB-24, PB-25, & Navigasi)**
+- **PB-24 (`modules/notifications/`)**: Menambahkan event `TRANSACTION_INCIDENT_RECORDED`, `TRANSACTION_RETRY_PROCESSED`, `TRANSACTION_REFUND_UPDATED`, dan `RECONCILIATION_RESOLVED`, helper `notifyTransactionResolutionEvent()` dengan `externalSafeBody` tersanitasi bebas nominal/rekening, allowlist rute `/penanganan-transaksi`, serta verifikasi entitas `failed_transaction_incident` & `transaction_cancellation_refund_request`.
+- **PB-25 (`modules/auth/constants/security.ts`)**: Menambahkan label ramah pengguna untuk seluruh aksi `payment.incident.*`, `payment.refund.*`, `payment.reconciliation.*` dan entitas PB-35 di `/aktivitas`.
+- **Navigasi Shell**: Menambahkan tautan `/penanganan-transaksi` pada `company-dashboard-shell.tsx` (**Rekonsiliasi**), `employee-dashboard-shell.tsx`, dan `investment-shell.tsx` (**Transaksi Bermasalah**).
+
+**5. Antarmuka UI & Rute Tipis di `app/`**
+- `modules/payment/components/reconciliation-status-screen.tsx`, `reconciliation-detail-panel.tsx`, `reconciliation-resolution-modal.tsx`, `modules/payment/views/reconciliation-view.tsx`, `reconciliation-loading.tsx`, dan `modules/payment/index.ts`: Antarmuka lengkap menggunakan komponen `shared/` (`Card`, `Button`, `Badge`, `Modal`), tinggi sentuh minimum `48px`, `.tabular-nums`, banner Mode Simulasi, ringkasan batch rekonsiliasi, filter status rekonsiliasi (`Semua`, `Cocok`, `Perlu Pemeriksaan`, `Tidak Lengkap`, `Terselesaikan`), tabel desktop & kartu mobile, panel perbandingan Orca vs Eksternal, kartu status refund terpisah, serta modal penyelesaian & modal ajukan refund.
+- Rute tipis terproteksi JWT di `app/penanganan-transaksi/page.tsx`, `app/penanganan-transaksi/loading.tsx`, dan `app/penanganan-transaksi/[incidentId]/page.tsx`.
+
+### 3. Status Verifikasi
+- `npx prisma validate` & `npx prisma generate` (dengan `provider = "postgresql"`): ✅ Lolos (`The schema at db\schema.prisma is valid`, Prisma Client v6.19.3 berhasil digenerasi).
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0; seluruh 51 rute proyek dari PB-01 hingga PB-35 termasuk `ƒ /penanganan-transaksi` dan `ƒ /penanganan-transaksi/[incidentId]` lolos kompilasi produksi Next.js, ESLint, dan pengecekan tipe tanpa error).
+- Uji verifikasi database & relasi PB-35 lokal (`verify-pb35.mjs`): ✅ Lolos (`ALL_PB35_DB_AND_RELATION_CHECKS_PASSED` — memverifikasi pembuatan & relasi `ReconciliationBatch`, `FailedTransactionIncident`, `ReconciliationItem`, `TransactionCancellationRefundRequest`, `AuditLog` PB-25, dan `UserNotification` PB-24 beserta pembersihan otomatis data uji).
+
+---
+
+## Sesi 18: 2026-12-07 — Implementasi Pemrosesan Siklus Investasi Payroll (PB-32) & Penyaluran dan Penyelesaian Dana Payroll (PB-33)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, kode HRIS sandbox di @modules/program/, dan kode instruksi berkala di @modules/investment/.
+> Kemudian baca seluruh dokumen PB32 dan PB33 di @product/program/:
+> us32-...md, uf32-...md, wf32-...md, mo32-...html
+> us33-...md, uf33-...md, wf33-...md, mo33-...html.
+>
+> Tugas:
+> Implementasikan PB32 (Pemrosesan Siklus Investasi Payroll) di modules/program/:
+> - Server Action untuk mengagregasi seluruh instruksi investasi berkala berstatus ACTIVE milik peserta karyawan dalam satu organisasi untuk periode payroll berjalan (menghasilkan Payroll Batch beserta rincian potongan per peserta dalam mode sandbox).
+> - Antarmuka pemantauan siklus payroll, daftar rincian peserta dalam batch, dan tombol eksekusi/validasi siklus sesuai wf32 & mo32.
+> Implementasikan PB33 (Penyaluran dan Penyelesaian Dana Payroll) di modules/program/:
+> - Server Action untuk memproses penyaluran dana batch payroll ke mitra investasi (simulasi settlement), mengubah status masing-masing transaksi peserta menjadi SETTLED, menambahkan unit ke portofolio masing-masing karyawan (PB20), dan mengirim notifikasi (PB24).
+> - Antarmuka bukti penyaluran & status penyelesaian dana batch sesuai wf33 & mo33 menggunakan shared/.
+> Hubungkan ke rute tipis di app/ khusus admin perusahaan/petugas integrasi, uji simulasi 1 siklus payroll penuh di lokal, lalu catat ke project/prompt-log.md
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel atau migrasi Prisma baru karena seluruh tabel yang digunakan PB-32 dan PB-33 (`PayrollCycleBatch`, `PayrollCycleContribution`, `PayrollFundSettlement`, `InvestmentOrder`, `InvestmentTransaction`, `InvestmentTransactionEvent`, `PartnerAccountLink`, `PortfolioSummarySnapshot`, `PortfolioHoldingItem`, `UserNotification`, `AuditLog`) telah tersedia dan valid pada `db/schema.prisma`.
+
+**2. Implementasi PB-32 — Pemrosesan Siklus Investasi Payroll (`modules/program/`)**
+- `types/payroll-cycle.ts`, `constants/payroll-cycle.ts`, `schemas/payroll-cycle-schema.ts`, `server/payroll-sandbox-simulator.ts`:
+  - Kontrak domain batch siklus payroll, kontribusi peserta, skema validasi Zod (`executePayrollCycleSchema`, `revalidatePayrollContributionSchema`, `disbursePayrollBatchSchema`, `checkPayrollSettlementStatusSchema`), microcopy Bahasa Indonesia baku (sapaan "Anda") sesuai `wf32`/`mo32` & `wf33`/`mo33`, serta simulator mode sandbox untuk skenario normal maupun anomali (`amount_mismatch`, `sandbox_failed`, `sandbox_delayed`, `mixed_demo`).
+- `server/payroll-cycle-service.ts` & `actions/payroll-cycle-action.ts`:
+  - `loadPayrollCycleWorkspaceAction`, `executePayrollCycleAction`, dan `revalidatePayrollContributionAction`.
+  - Memverifikasi sesi JWT dan otorisasi khusus admin perusahaan aktif atau petugas integrasi (`company_integration_accesses`) via `resolveHrisIntegrationAuthorization`, lengkap dengan isolasi lintas organisasi dan pencatatan `AuditLog` `DENIED`.
+  - Mengagregasi seluruh instruksi berkala `ACTIVE` milik karyawan aktif (tipe `NOMINAL` maupun `PERSENTASE`), mengabaikan instruksi `PAUSED`/`CANCELED`, memvalidasi 5 kriteria (peserta, perusahaan, periode, instruksi aktif, nominal), membuat `PayrollCycleBatch` + `PayrollCycleContribution` + `HrisPayrollSyncRun` + transaksi awal PB-19 (`PAYROLL_CONFIRMED`, `isPartnerConfirmed: false`), mencegah duplikasi periode via kunci unik `(instructionId, payrollPeriod)`, serta mendukung validasi ulang kontribusi tertunda/perlu periksa.
+- **Antarmuka PB-32**: `components/payroll-status-screen.tsx`, `components/payroll-cycle-detail-panel.tsx`, `views/payroll-cycle-view.tsx`, `views/payroll-cycle-loading.tsx` menggunakan komponen `shared/` (`Card`, `Button`, `Badge`), `min-h-[48px]`, `.tabular-nums`, banner Mode Sandbox, ringkasan status, daftar peserta, panel 5 indikator validasi data, dan tombol eksekusi/validasi siklus sesuai `wf32` & `mo32`.
+
+**3. Implementasi PB-33 — Penyaluran dan Penyelesaian Dana Payroll (`modules/program/`)**
+- `server/payroll-settlement-service.ts` & `actions/payroll-settlement-action.ts`:
+  - `loadPayrollSettlementWorkspaceAction`, `disbursePayrollBatchAction`, dan `checkPayrollSettlementStatusAction`.
+  - Hanya menerima kontribusi PB-32 yang berstatus `CONTRIBUTION_CONFIRMED` & `VALID` (menolak kontribusi belum terkonfirmasi — `UF33 A`), mencegah penyelesaian ganda melalui kunci unik `confirmedContributionId` (`UF33 F`), dan menahan transaksi tidak cocok (`MISMATCH_HELD`) tanpa menambahkan unit portofolio (`UF33 B/C`).
+  - Pada settlement berhasil (`SETTLED` / `RECEIVED`), secara atomik: memperbarui `PayrollFundSettlement` (`COMPLETED` / `MATCHED` / `RECEIVED`), memperbarui `InvestmentTransaction` (`CONFIRMED`, `isPartnerConfirmed: true`, `rawPartnerStatus: 'SETTLED'`, `unitCount`, `navPerUnit`), membuat `InvestmentOrder` (`PAYROLL_SETTLEMENT` -> `ALLOCATED`), menyinkronkan ulang `PortfolioSummarySnapshot` + `PortfolioHoldingItem` (PB-20) sehingga unit langsung bertambah ke portofolio masing-masing karyawan, mencatat `AuditLog` (PB-25), serta mengirim notifikasi PB-24 (`notifyPayrollSettlementEvent`) kepada setiap karyawan dan ringkasan admin.
+- **Antarmuka PB-33**: `components/payroll-settlement-detail-panel.tsx`, `views/payroll-settlement-view.tsx`, `views/payroll-settlement-loading.tsx` menampilkan filter batch/status, tombol penyaluran & pemeriksaan status, kartu **Bukti Penyaluran & Status Penyelesaian Batch**, daftar penyelesaian peserta, serta panel 4 indikator **Validasi Konfirmasi** sesuai `wf33` & `mo33`.
+
+**4. Integrasi Lintas Modul & Rute Tipis di `app/`**
+- **Notifikasi PB-24 (`modules/notifications/`)**: menambahkan event `PAYROLL_CYCLE_*` & `PAYROLL_SETTLEMENT_*`, helper `notifyPayrollCycleEvent` & `notifyPayrollSettlementEvent` (dengan `externalSafeBody` tersanitasi bebas Rupiah/unit), allowlist rute `/payroll/siklus` & `/payroll/penyelesaian-dana`, dan verifikasi kepemilikan entitas `payroll_cycle_contribution` & `payroll_fund_settlement`.
+- **Portofolio PB-20 (`modules/investment/server/portfolio-service.ts`)**: mengenali transaksi hasil settlement payroll sandbox (`pb33-payroll:`).
+- **Audit PB-25 (`modules/auth/constants/security.ts`)**: menambahkan label aksi `payroll.cycle.*` & `payroll.settlement.*` serta label entitas batch/kontribusi/penyelesaian dana.
+- **Navigasi & Barrel Export**: memperbarui `modules/dashboard/components/company-dashboard-shell.tsx` (menu **Siklus Payroll** & **Penyelesaian Dana**) dan `modules/program/index.ts`.
+- **Rute Tipis (`app/`)**: `app/payroll/siklus/page.tsx`, `app/payroll/siklus/loading.tsx`, `app/payroll/siklus/[companyId]/page.tsx`, `app/payroll/penyelesaian-dana/page.tsx`, `app/payroll/penyelesaian-dana/loading.tsx`, dan `app/payroll/penyelesaian-dana/[companyId]/page.tsx`.
+
+### 3. Status Verifikasi
+- `npx prisma validate`: ✅ Lolos (`The schema at db\schema.prisma is valid`).
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0; seluruh 49 rute termasuk `ƒ /payroll/siklus`, `ƒ /payroll/siklus/[companyId]`, `ƒ /payroll/penyelesaian-dana`, dan `ƒ /payroll/penyelesaian-dana/[companyId]` lolos kompilasi produksi, ESLint, dan pengecekan tipe).
+- Uji simulasi 1 siklus payroll penuh & HTTP end-to-end lokal pada `next start` (`verify-pb32-pb33.mjs`): ✅ Lolos (`SERVICE_AND_DB_CHECKS_PASSED`, `HTTP_ROUTES_AND_PORTFOLIO_UI_PASSED`, `ALL_PB32_AND_PB33_FULL_CYCLE_VERIFICATION_PASSED` — memverifikasi agregasi instruksi `ACTIVE` nominal & persentase, pengabaian instruksi `PAUSED`, anti-duplikasi periode PB-32, validasi ulang kontribusi tertunda, penolakan penyaluran kontribusi belum terkonfirmasi, penahanan selisih nominal tanpa penambahan unit, settlement penuh batch ke `SETTLED` + alokasi unit ke portofolio karyawan PB-20 + snapshot portofolio + notifikasi PB-24 tersanitasi + audit log PB-25, idempotensi PB-33, otorisasi admin perusahaan & petugas integrasi, pemblokiran karyawan non-petugas & lintas organisasi pada rute HTTP, serta pembersihan data uji otomatis).
+
+---
+
+## Sesi 17B: 2026-12-07 — Audit, Penyempurnaan Edge Case, & Verifikasi Ulang PB-28 & PB-29
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan kode eksisting di @modules/investment/.
+> Kemudian baca seluruh dokumen PB28 dan PB29 di @product/investment/: us28/uf28/wf28/mo28 dan us29/uf29/wf29/mo29.
+> Implementasikan PB28 (Pembukaan dan Pengaitan Akun Investor) & PB29 (Pemesanan Produk Investasi) di modules/investment/, hubungkan ke rute tipis di app/, uji di lokal, lalu perbarui project/prompt-log.md.
+
+### 2. Perubahan yang Dilakukan
+- **Audit Menyeluruh Kode Eksisting Sesi 17 (`modules/investment/` & `app/`)**:
+  - Memastikan seluruh implementasi PB-28 (`/akun-investor`, `/akun-investor/[id]`) dan PB-29 (`/pesan-investasi`, `/pesan-investasi/[orderId]`), termasuk prasyarat KYC `APPROVED` (PB-27), validasi Zod, Server Actions, simulasi mitra sandbox, refleksi Orca Sonar non-blocking, koneksi kanal pembayaran PB-30, proteksi kepemilikan lintas pengguna (AC-5), audit log PB-25, notifikasi PB-24, serta komponen UI `shared/` (`min-h-[48px]`, `.tabular-nums`, Bahasa Indonesia baku) telah sesuai dengan dokumen `us28/uf28/wf28/mo28` dan `us29/uf29/wf29/mo29`.
+  - Tidak ada perubahan tabel atau migrasi Prisma baru (`db/schema.prisma` tetap kompatibel dan valid).
+- **Penyempurnaan Ketahanan (*Edge Cases*)**:
+  - `modules/investment/server/investor-account-service.ts`: Menambahkan penanganan idempotensi callback `ACTIVE` duplikat (`UF28 H`) pada `processInvestorAccountPartnerCallbackBySession()` agar pemanggilan ulang status `ACTIVE` pada pengajuan yang sudah aktif tidak menimpa referensi akun investor (`externalInvestorIdRef` / `ifuaRef`) yang telah terhubung.
+  - `modules/investment/server/investment-order-service.ts`: Menambahkan fallback query langsung di `buildInvestmentOrderWorkspaceData()` ketika `focusedOrderId` (`/pesan-investasi/[orderId]`) tidak termasuk dalam 10 pesanan terbaru (`recentOrders`), sehingga halaman detail pesanan lama tetap tampil utuh.
+
+### 3. Status Verifikasi
+- `npx prisma validate`: ✅ Lolos (`The schema at db\schema.prisma is valid`).
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0; seluruh 45 rute termasuk `ƒ /akun-investor`, `ƒ /akun-investor/[id]`, `ƒ /pesan-investasi`, dan `ƒ /pesan-investasi/[orderId]` lolos kompilasi produksi, ESLint, dan pengecekan tipe).
+- Uji unit & E2E lokal pada `next start` (`verify-pb28-pb29.mjs`): ✅ Lolos (`UNIT_CHECKS_OK`, `ALL_PB28_AND_PB29_VERIFICATION_PASSED` — memverifikasi redirect unauthenticated ke `/login`, pemblokiran peran `company_admin`, gerbang KYC PB-27 & prasyarat PB-29, status Menunggu vs Profil Investasi Aktif dengan referensi tersamarkan & banner simulasi, kanal pembayaran PB-30, detail pesanan `ORD-2026-...` berstatus `Menunggu Pembayaran` + tautan `/pembayaran-rekening`, proteksi akses lintas pengguna beserta pencatatan `AuditLog` `DENIED`, dan pembersihan data uji otomatis).
+
+---
+
+## Sesi 17: 2026-12-07 — Implementasi Pembukaan & Pengaitan Akun Investor (PB-28) & Pemesanan Produk Investasi (PB-29)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan kode eksisting di @modules/investment/.
+> Kemudian baca seluruh dokumen PB28 dan PB29 di @product/investment/:
+> us28-...md, uf28-...md, wf28-...md, mo28-...html
+> us29-...md, uf29-...md, wf29-...md, mo29-...html.
+>
+> Tugas:
+> Implementasikan PB28 (Pembukaan dan Pengaitan Akun Investor) di modules/investment/:
+> - Validasi prasyarat bahwa user sudah berstatus KYC VERIFIED (PB27).
+> - Server Action untuk pengajuan pembukaan akun investor baru atau pengaitan akun investor/SID yang sudah ada dengan mitra manajer investasi (mode sandbox), lengkap dengan status aktivasi akun investor dan antarmuka sesuai wf28 & mo28.
+> Implementasikan PB29 (Pemesanan Produk Investasi) di modules/investment/:
+> - Validasi Zod untuk pemesanan produk RDPU (cek minimum pembelian produk, status akun investor aktif, dan persetujuan syarat pembelian).
+> - Server Action pembuatan order pembelian (subscription) yang terhubung dengan metode pembayaran (PB30) dan menghasilkan nomor referensi pesanan.
+> - Antarmuka form pemesanan & ringkasan order sesuai wf29 & mo29 menggunakan komponen shared/.
+> Hubungkan ke rute tipis di app/, uji di lokal, lalu perbarui project/prompt-log.md
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel atau migrasi Prisma baru karena seluruh tabel yang digunakan PB-28 (`PartnerAccountLink`, `InvestorAccountRequest`, `KycVerification`, `InvestmentPartner`) dan PB-29 (`InvestmentOrder`, `SonarTransactionReflection`, `InvestmentProduct`, `InvestmentProgramConsent`, `PaymentChannel`) telah tersedia dan dimigrasi pada Sesi 15.
+
+**2. Implementasi PB-28 — Pembukaan dan Pengaitan Akun Investor (`modules/investment/`)**
+- `types/investor-account.ts`, `constants/investor-account.ts`, `schemas/investor-account-schema.ts`:
+  - Status internal terstandar Orca (`NOT_STARTED`, `PENDING`, `ACTIVE`, `NEEDS_ACTION`, `REJECTED`, `ERROR`) terpisah dari `rawPartnerStatus`, mode alur `OPEN_NEW` & `LINK_EXISTING`, helper penyamaran referensi (`maskInvestorAccountRef` → `INV-****4821` / `SID ••••4821`), microcopy Bahasa Indonesia baku (sapaan "Anda") sesuai `wf28` & `mo28`, serta skema Zod `investorAccountRequestSchema` & `investorAccountCallbackSchema`.
+- `server/investor-account-service.ts` & `actions/investor-account-action.ts`:
+  - `submitInvestorAccountRequestAction`: memverifikasi sesi JWT, peran (`employee` / `individual`), prasyarat KYC `APPROVED` (PB-27) serta konsistensi nama profil vs hasil KYC (`UF28 B`), idempotensi via `idempotencyKey`, pencegahan duplikasi & konflik kepemilikan SID lintas pengguna via hash HMAC-SHA256 (`sidNumberHash`, tanpa menyimpan SID mentah), menetapkan status awal `PENDING` (AC-3, bukan aktif sebelum konfirmasi mitra), mendukung simulasi timeout mitra (`UF28 G`), serta terintegrasi dengan `AuditLog` (PB-25) & `UserNotification` (PB-24).
+  - `simulateInvestorAccountPartnerCallbackAction` & `reloadInvestorAccountStatusAction`: simulator respons mitra mode sandbox (`PENDING`, `ACTIVE` → validasi kepemilikan & aktivasi `PartnerAccountLink` lengkap dengan `maskedAccountLabel`, `sidNumberHash`, `ifuaRef`, `isSimulated: true`; `NEEDS_ACTION`; `REJECTED`; `OWNERSHIP_MISMATCH`; `TIMEOUT_ERROR`; `INVALID_RESPONSE`).
+  - Helper lintas modul `checkUserInvestorAccountEligibility(userId, partnerId?)` serta perlindungan kepemilikan lintas pengguna (`AC-5`) pada akses detail akun investor.
+- **Antarmuka PB-28**: `components/investor-account-step-indicator.tsx`, `components/investor-account-flow-form.tsx`, `components/investor-account-status-panel.tsx`, `views/investor-account-view.tsx`, dan `views/investor-account-loading.tsx` memakai komponen `shared/` (`Card`, `Button`, `Input`, `Badge`) dengan tinggi sentuh minimum 48px dan penanda mode simulasi.
+
+**3. Implementasi PB-29 — Pemesanan Produk Investasi (`modules/investment/`)**
+- `types/investment-order.ts`, `constants/investment-order.ts`, `schemas/investment-order-schema.ts`:
+  - Kontrak tipe pesanan pembelian langsung RDPU (`PENDING_PAYMENT`, `UNPAID`, dsb.), 3 pertanyaan refleksi wajib Orca Sonar (`us29` AC-6), batas transaksi (`maxAmountIdr = 500_000_000`, `stepAmountIdr = 10_000`), URL handoff PB-30 (`/pembayaran-rekening?orderRef=...&orderId=...&channel=...`), microcopy `wf29` & `mo29`, serta skema Zod `createInvestmentOrderSchema` & `createProductOrderSchema` (validasi minimum pembelian produk, maksimum, kelipatan, status akun investor `ACTIVE`, persetujuan syarat pembelian wajib, serta 3 refleksi Sonar non-blocking).
+- `server/payment-channel-seed.ts`: auto-seed idempoten 4 kanal metode pembayaran simulasi PB-30 (`VA_BCA_SIM`, `VA_MANDIRI_SIM`, `QRIS_SIM`, `EWALLET_SIM`) pada tabel `payment_channels` bila masih kosong.
+- `server/investment-order-service.ts` & `actions/investment-order-action.ts`:
+  - `createInvestmentOrderAction` & `reloadInvestmentOrderWorkspaceAction`: validasi ulang di server atas prasyarat KYC `APPROVED` (PB-27), akun investor `ACTIVE` pada mitra produk (PB-28), persetujuan investasi (PB-16 bagi karyawan / PB-08 bagi individu), ketersediaan produk RDPU PB-15, aturan nominal produk, serta batas kanal metode pembayaran PB-30.
+  - Menyimpan secara atomik `SonarTransactionReflection` + `InvestmentOrder` dengan nomor referensi unik (`ORD-YYYY-XXXXXX`), status awal `PENDING_PAYMENT` dan `fundingStatus: UNPAID` (AC-3 & AC-9), idempotensi (`A9`), perlindungan kepemilikan pesanan lintas pengguna, audit log PB-25, dan notifikasi PB-24.
+- **Antarmuka PB-29**: `components/investment-order-step-indicator.tsx`, `components/investment-order-prerequisites.tsx` (A1–A3), `components/investment-order-product-step.tsx` (Langkah 1 + modal Risiko & Info Penting + kanal pembayaran PB-30), `components/investment-order-sonar-step.tsx` (Langkah 2 refleksi Sonar non-blocking), `components/investment-order-confirm-step.tsx` (Langkah 3 ringkasan + syarat pembelian), `components/investment-order-receipt-step.tsx` (Langkah 4 status Menunggu Pembayaran + CTA handoff PB-30), `views/investment-order-view.tsx`, dan `views/investment-order-loading.tsx` memakai komponen `shared/` (`Card`, `Button`, `Badge`, `Modal`).
+
+**4. Integrasi Lintas Modul & Rute Tipis di `app/`**
+- **Notifikasi PB-24 (`modules/notifications/`)**: menambahkan event `INVESTOR_ACCOUNT_*` & `INVESTMENT_ORDER_CREATED`, helper `notifyInvestorAccountEvent()` & `notifyInvestmentOrderEvent()`, allowlist rute `/akun-investor`, `/pesan-investasi`, `/pembayaran-rekening`, serta verifikasi kepemilikan entitas `investor_account_request`, `partner_account_link`, dan `investment_order`.
+- **Audit PB-25 (`modules/auth/constants/security.ts`)**: menambahkan label Bahasa Indonesia untuk event audit `investment.investor_account.*` dan `investment.order.*` di `/aktivitas`.
+- **Navigasi & Barrel Export**: memperbarui `modules/investment/index.ts`, `investment-shell.tsx`, `employee-dashboard-shell.tsx`, `user-profile-menu.tsx`, tautan "Lanjut ke Akun Investor" dari status KYC berhasil di `kyc-status-panel.tsx`, serta tombol "Beli Produk Ini" di `rdpu-product-detail-panel.tsx`.
+- **Rute Tipis (`app/`)**: `app/akun-investor/page.tsx`, `app/akun-investor/loading.tsx`, `app/akun-investor/[id]/page.tsx`, `app/pesan-investasi/page.tsx`, `app/pesan-investasi/loading.tsx`, dan `app/pesan-investasi/[orderId]/page.tsx`.
+
+### 3. Status Verifikasi
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0; seluruh 45 rute termasuk `ƒ /akun-investor`, `ƒ /akun-investor/[id]`, `ƒ /pesan-investasi`, dan `ƒ /pesan-investasi/[orderId]` lolos kompilasi produksi, ESLint, dan pengecekan tipe tanpa error).
+- Uji unit skema Zod PB-28 & PB-29 (`verify-pb28-pb29-unit.mjs`): ✅ Lolos seluruh asersi (`ALL_PB28_AND_PB29_UNIT_TESTS_PASSED` — validasi persetujuan, format SID, minimum/kelipatan produk RDPU, status akun investor aktif, syarat pembelian, dan refleksi Orca Sonar non-blocking).
+- Uji database & HTTP end-to-end lokal pada `next start` (`verify-pb28-pb29-e2e.mjs`): ✅ Lolos seluruh skenario (`ALL_PB28_AND_PB29_E2E_VERIFICATION_PASSED` — redirect unauthenticated ke `/login`, blokir peran `company_admin`, gerbang prasyarat KYC PB-27 & prasyarat A1–A3 PB-29, status Menunggu vs Aktif/Terhubung dengan referensi tersamarkan dan banner simulasi, produk RDPU & kanal pembayaran PB-30, pembuatan order `ORD-YYYY-...` berstatus `Menunggu Pembayaran` dengan tautan `/pembayaran-rekening`, proteksi akses lintas pengguna `AC-5` beserta pencatatan `AuditLog` `DENIED`, serta pembersihan data uji otomatis).
+
+---
+
+## Sesi 16: 2026-12-07 — Implementasi Verifikasi OTP Registrasi (PB-26) & Verifikasi KYC melalui Mitra (PB-27)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan struktur kode eksisting di @modules/auth/.
+> Kemudian baca seluruh dokumen PB26 dan PB27 di @product/auth/:
+> us26-...md, uf26-...md, wf26-...md, mo26-...html
+> us27-...md, uf27-...md, wf27-...md, mo27-...html.
+>
+> Tugas:
+> Implementasikan PB26 (Verifikasi OTP Registrasi) di modules/auth/: Server Actions untuk generate OTP (dengan masa berlaku/kedaluwarsa & batas percobaan kirim ulang), tampilan kode OTP simulasi di mode development/sandbox agar mudah diuji, serta verifikasi OTP untuk mengaktifkan status akun; antarmuka input OTP sesuai wf26 dan mo26.
+> Implementasikan PB27 (Verifikasi KYC melalui Mitra) di modules/auth/: Skema validasi Zod untuk data identitas KYC sesuai uf27; Server Actions pengajuan KYC, simulasi callback/perubahan status dari mitra KYC (PENDING, VERIFIED, REJECTED, NEEDS_CORRECTION), serta integrasi dengan notifikasi (modules/notifications/) dan audit log (PB25); antarmuka formulir & status KYC sesuai wf27 dan mo27 memakai komponen shared/.
+> Hubungkan ke rute tipis di app/, uji alur OTP dan KYC di lokal, lalu catat ringkasan sesi ke project/prompt-log.md.
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel atau migrasi Prisma baru karena seluruh tabel PB-26 (`OtpVerification`, `OtpVerificationLog`, kolom `User.phoneVerified`) dan PB-27 (`KycVerification`, `KycDocument`, `KycVerificationEvent`) telah tersedia dan dimigrasi pada Sesi 15.
+
+**2. Implementasi PB-26 — Verifikasi OTP Registrasi (`modules/auth/`)**
+- `types/otp.ts`, `constants/otp.ts`, `schemas/otp-schema.ts`: Kontrak tipe domain, konfigurasi OTP yang dapat dikustomisasi melalui environment (`ORCA_OTP_TTL_SECONDS`, `ORCA_OTP_MAX_ATTEMPTS`, `ORCA_OTP_RESEND_COOLDOWN_SECONDS`, `ORCA_OTP_MAX_RESENDS`, `ORCA_OTP_CHANNELS`, `ORCA_OTP_SANDBOX_MODE`), helper penyamaran kontak (`maskEmailForOtp`, `maskPhoneForOtp`), microcopy Bahasa Indonesia baku (sapaan "Anda") sesuai `wf26` & `mo26`, dan skema Zod (`issueOtpSchema`, `verifyOtpSchema`).
+- `server/otp-context.ts`: Pengelola cookie httpOnly konteks registrasi OTP bertanda tangan JWT HS256 (`orca_otp_ctx`, TTL 30 menit).
+- `server/otp-service.ts` & `actions/otp-action.ts`:
+  - `generateRegistrationOtpAction`, `resendRegistrationOtpAction`, dan `verifyRegistrationOtpAction`.
+  - Penerbitan OTP 6 digit numerik dengan penyimpanan hash HMAC-SHA256 (`timingSafeEqual`, tanpa pernah menyimpan OTP plaintext di database, log, maupun audit), pembatalan atomik OTP sebelumnya (`SUPERSEDED`), batas percobaan (`LOCKED_MAX_ATTEMPTS`), kedaluwarsa (`EXPIRED`), cooldown & batas kirim ulang (`A4`), penanganan gagal provider (`A6`) dan tanpa kanal aktif (`A7`), serta pengembalian kode uji simulasi khusus mode development/sandbox.
+  - Verifikasi berhasil menandai OTP `VERIFIED` secara atomik (sekali pakai), memperbarui `emailVerified` atau `phoneVerified`, mengaktifkan `User.accountStatus = 'active'`, mencatat `OtpVerificationLog` & `AuditLog` (PB-25), serta mengirim notifikasi keamanan (PB-24).
+- **Integrasi Alur Pendaftaran & Sesi**:
+  - `actions/register-action.ts` & `actions/individu-action.ts`: menyetel cookie konteks `orca_otp_ctx` setelah registrasi berhasil tanpa mengubah kontrak/perilaku PB-04/PB-08.
+  - `server/authenticate-user.ts` & `server/session.ts`: mendukung akun aktif yang diverifikasi lewat `emailVerified` maupun `phoneVerified`, serta menyiapkan konteks OTP saat percobaan login akun `ACCOUNT_PENDING` (A9).
+  - `components/register-success.tsx` & `views/login-page.tsx`: menghubungkan tombol lanjutan ke `/verifikasi-otp` (dan tautan `/verifikasi-otp?reason=unverified` pada banner `ACCOUNT_PENDING`).
+- **Antarmuka PB-26**: `components/otp-input-group.tsx` (6 kotak digit numerik `.tabular-nums`, `min-h-[48px]`, auto-advance/Backspace/Arrow/Paste) dan `views/otp-verification-view.tsx` (tata letak Pola A `#0B192C` sesuai `wf26` & `mo26`, pemilih kanal aktif, hitung mundur masa berlaku & cooldown, banner kode uji simulasi dev/sandbox + tombol "Isi Kode Uji", serta seluruh state A1–A9).
+
+**3. Implementasi PB-27 — Verifikasi KYC melalui Mitra (`modules/auth/` & integrasi `modules/notifications/`)**
+- `types/kyc.ts`, `constants/kyc.ts`, `schemas/kyc-schema.ts`: Status internal terstandar Orca (`NOT_STARTED`, `PENDING`, `APPROVED`, `NEEDS_CORRECTION`, `REJECTED`, `ERROR`) terpisah dari `rawPartnerStatus`, penyamaran NIK (`maskNik` → `3174••••••••0001`), formatter waktu WIB, serta skema Zod `kycSubmissionSchema` (persetujuan eksplisit, nama legal, NIK 16 digit, tanggal lahir valid usia ≥ 17 tahun, validasi dokumen JPG/PNG maks 5 MB, idempotensi) dan `kycPartnerCallbackSchema`.
+- `server/kyc-service.ts` & `actions/kyc-action.ts`:
+  - `submitKycApplicationAction`: terproteksi sesi JWT khusus peran `employee` & `individual`, idempoten via `idempotencyKey`, menyimpan NIK hanya dalam bentuk tersamarkan & HMAC-SHA256 hash serta dokumen sebagai referensi vault berretensi 90 hari, mempertahankan riwayat pengajuan sebelumnya (`isLatest: false`), mendukung simulasi timeout mitra (status tetap `PENDING`, bukan `APPROVED`), mencatat `KycVerificationEvent` & `AuditLog` (PB-25), dan mengirim notifikasi PB-24.
+  - `simulateKycPartnerCallbackAction` & `reloadKycStatusAction`: memproses simulasi callback mitra (`PENDING`, `VERIFIED` → `APPROVED`, `NEEDS_CORRECTION`, `REJECTED`, `TIMEOUT_ERROR`, serta karantina `INVALID_CALLBACK` ke `KycVerificationEvent` tanpa mengubah status), terintegrasi penuh dengan `notifyKycEvent` (PB-24) dan `recordAuditEvent` (PB-25).
+  - Helper lintas modul `checkUserKycEligibility(userId)` untuk pemeriksaan prasyarat transaksi (AC-4).
+- **Integrasi Notifikasi PB-24 & Audit PB-25**:
+  - `modules/notifications/`: menambahkan event `KYC_*` & `AUTH_OTP_VERIFIED`, preset `notifyKycEvent()`, allowlist `actionPath` `/verifikasi-kyc` pada `notification-rules.ts`, serta pemeriksaan kepemilikan entitas `kyc_verification` & `otp_verification` pada `notification-service.ts`.
+  - `modules/auth/constants/security.ts`: menambahkan label Bahasa Indonesia untuk event audit `auth.otp.*` dan `auth.kyc.*` agar tampil ramah pengguna di `/aktivitas`.
+- **Antarmuka PB-27 & Navigasi**:
+  - `components/kyc-step-indicator.tsx`, `components/kyc-info-consent-card.tsx`, `components/kyc-submission-form.tsx`, `components/kyc-status-panel.tsx` (termasuk panel simulator callback mitra khusus mode dev/sandbox), `components/kyc-required-gate.tsx` (AC-4), dan `views/kyc-verification-view.tsx` menggunakan komponen `shared/` (`Card`, `Button`, `Input`, `Badge`).
+  - Penambahan menu **Verifikasi KYC** (`/verifikasi-kyc`) pada `profile-shell.tsx`, `user-profile-menu.tsx`, `employee-dashboard-shell.tsx`, dan `investment-shell.tsx`, serta ekspor barrel di `modules/auth/index.ts`.
+
+**4. Rute Tipis di `app/`**
+- `app/verifikasi-otp/page.tsx` & `app/verifikasi-otp/loading.tsx`: Rute tipis `/verifikasi-otp` yang membaca konteks cookie OTP bertanda tangan dan mendelegasikan ke `<OtpVerificationView />`.
+- `app/verifikasi-kyc/page.tsx` & `app/verifikasi-kyc/loading.tsx`: Rute tipis `/verifikasi-kyc` terproteksi `getCurrentSession()` (redirect ke `/login?reason=auth_required` bila tidak autentik) yang mendelegasikan ke `<KycVerificationView />`.
+
+### 3. Status Verifikasi
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0; seluruh 41 rute termasuk `ƒ /verifikasi-otp` dan `ƒ /verifikasi-kyc` lolos kompilasi produksi, ESLint, dan pengecekan tipe tanpa error).
+- Uji unit skema Zod & penyamaran data PB-26/PB-27 (`verify-pb26-pb27-unit.mjs`): ✅ Lolos seluruh asersi (`ALL_PB26_AND_PB27_UNIT_TESTS_PASSED`).
+- Uji database & HTTP end-to-end lokal pada `next start` (`verify-pb26-pb27.mjs`): ✅ Lolos seluruh skenario (`ALL_PB26_AND_PB27_E2E_VERIFICATION_PASSED`) — memverifikasi siklus hidup OTP (hash HMAC tanpa plaintext, pembatalan `SUPERSEDED`, aktivasi akun `active` + `emailVerified`), rute `/verifikasi-otp` tanpa/dengan cookie bertanda tangan, proteksi JWT `/verifikasi-kyc`, pemblokiran & audit peran `company_admin`, status KYC `APPROVED` (`rawPartnerStatus: VERIFIED`) dengan NIK tersamarkan tanpa kebocoran NIK mentah, serta integrasi langsung di `/notifikasi` (PB-24) dan `/aktivitas` (PB-25), disertai pembersihan data uji otomatis.
+
+---
+
+## Sesi 15: 2026-12-07 — Normalisasi & Migrasi Skema Database PB-26 hingga PB-35 (OTP, KYC, Investor/SID, Payment, Order/Redemption, Payroll Settlement, Rekonsiliasi)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @product/general/tech-stack.md, dan @db/schema.prisma.
+> Kemudian baca HANYA file User Story (us) dan User Flow (uf) untuk PB26 sampai PB35 (jangan baca file .html atau wf dulu agar konteks hemat):
+> @product/auth/: us26–us27 dan uf26–uf27
+> @product/investment/: us28–us29 dan uf28–uf29
+> @product/program/: us32–us33 dan uf32–uf33
+> @product/payment/: us30–us31, us34–us35 dan uf30–uf31, uf34–uf35
+>
+> Normalisasikan seluruh kebutuhan data tersebut ke dalam satu db/schema.prisma tanpa merusak tabel dan relasi yang sudah ada ... Tampilkan rencana perubahan db/schema.prisma dan relasinya terlebih dahulu untuk saya tinjau. Setelah saya setujui, jalankan npx prisma migrate dev --name add-kyc-investor-payment-settlement dan npx prisma generate
+>
+> (Persetujuan pengguna: 1. Ya; 2. Ingatkan untuk mengganti provider kembali ke `postgresql` ketika sudah sampai PB-35 / sebelum push ke `main`.)
+
+### 2. Perubahan yang Dilakukan
+- **Penyesuaian Provider Lokal Sementara (`db/schema.prisma`)**: Mengubah `datasource db.provider` dari `"postgresql"` menjadi `"sqlite"` agar selaras dengan `.env` lokal (`file:./dev.db`) dan `db/migrations/migration_lock.toml` (`sqlite`), disertai komentar pengingat eksplisit di baris 13–14 untuk mengembalikannya ke `"postgresql"` setelah PB-35 selesai / sebelum push ke branch `main`. Seluruh model baru tetap ditulis kompatibel lintas PostgreSQL & SQLite (tanpa enum native maupun atribut khusus SQLite).
+- **Perluasan Aditif pada Tabel Eksisting (`db/schema.prisma`)**:
+  - `User` (`users`): menambahkan `phoneVerified Boolean @default(false)` untuk PB-26 dan *virtual relations* ke tabel baru PB-26..PB-35.
+  - `PartnerAccountLink` (`partner_account_links`): menambahkan kolom aditif opsional/ber-default aman (`kycVerificationId`, `linkMode`, `sidNumberHash`, `ifuaRef`, `rawPartnerStatus`, `statusReasonSafe`, `isSimulated`, `consentVersion`, `consentedAt`) serta `@@unique([partnerId, sidNumberHash])` untuk menyatukan akun investor/SID PB-20 & PB-28 tanpa memecah kompatibilitas PB-20.
+  - `Company`, `EmployeeProfile`, `HrisPayrollIntegration`, `HrisPayrollSyncRun`, `InvestmentPartner`, `InvestmentProduct`, `InvestmentProgramConsent`, `InvestmentInstruction`, `InvestmentTransaction`: hanya penambahan *virtual relation fields* (tidak ada perubahan kolom fisik).
+- **Penambahan 19 Tabel Baru Ternormalisasi (`db/schema.prisma`)**:
+  - **PB-26 (OTP Registrasi):** `OtpVerification` (`otp_verifications`), `OtpVerificationLog` (`otp_verification_logs`).
+  - **PB-27 (KYC Mitra):** `KycVerification` (`kyc_verifications`), `KycDocument` (`kyc_documents`), `KycVerificationEvent` (`kyc_verification_events`).
+  - **PB-28 (Akun Investor/SID):** `InvestorAccountRequest` (`investor_account_requests`).
+  - **PB-30 (Rekening Bank Utama & Metode Pembayaran):** `UserBankAccount` (`user_bank_accounts` dengan `activePrimaryUserId @unique`), `PaymentChannel` (`payment_channels`), `PaymentTransaction` (`payment_transactions`).
+  - **PB-29, PB-31, PB-34 (Refleksi Sonar, Order Pembelian & Redemption):** `SonarTransactionReflection` (`sonar_transaction_reflections`), `InvestmentOrder` (`investment_orders`), `RedemptionOrder` (`redemption_orders`).
+  - **PB-32 & PB-33 (Batch & Penyelesaian Dana Payroll):** `PayrollCycleBatch` (`payroll_cycle_batches`), `PayrollCycleContribution` (`payroll_cycle_contributions` dengan `@@unique([instructionId, payrollPeriod])`), `PayrollFundSettlement` (`payroll_fund_settlements` dengan `confirmedContributionId @unique`).
+  - **PB-35 (Transaksi Gagal, Pembatalan/Refund & Rekonsiliasi):** `FailedTransactionIncident` (`failed_transaction_incidents`), `TransactionCancellationRefundRequest` (`transaction_cancellation_refund_requests`), `ReconciliationBatch` (`reconciliation_batches`), `ReconciliationItem` (`reconciliation_items`).
+- **Migrasi Database SQLite Lokal**: Dibuat dan diterapkan migrasi `db/migrations/20261206173235_add_kyc_investor_payment_settlement/migration.sql`.
+- **⚠️ PENGINGAT PB-35**: Saat implementasi **PB-35** selesai (sebelum push ke `main` untuk Vercel/Supabase), **WAJIB** kembalikan `datasource db.provider` di `db/schema.prisma` dari `"sqlite"` menjadi `"postgresql"`.
+
+### 3. Status Verifikasi
+- `npx prisma validate`: ✅ Lolos (`The schema at db\schema.prisma is valid`).
+- `npx prisma migrate dev --name add-kyc-investor-payment-settlement`: ✅ Berhasil diterapkan (`20261206173235_add_kyc_investor_payment_settlement`, database sinkron dengan skema).
+- `npx prisma generate`: ✅ Berhasil menghasilkan Prisma Client v6.19.3.
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript di seluruh proyek PB-01..PB-25).
+
+---
+
 ## Sesi 14: 2026-11-30 — Investigasi & Perbaikan Kegagalan Deployment Vercel (Prisma Datasource Provider)
 
 ### 1. Perintah Pengguna

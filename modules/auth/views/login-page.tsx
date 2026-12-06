@@ -16,6 +16,7 @@ import {
   LOGIN_SHELL_COPY,
   REGISTER_PATH,
 } from '../constants/login';
+import { OTP_VERIFY_PATH } from '../constants/otp';
 import { loginSchema, toLoginFieldErrors } from '../schemas/login-schema';
 import { emailSchema } from '../schemas/register-schema';
 import type {
@@ -173,7 +174,14 @@ export function LoginPageView({ initialNotice = null }: LoginPageViewProps) {
           title={alertCopy.title}
           className="mt-6"
           action={
-            alertCopy.showHelpLink ? (
+            alert === 'ACCOUNT_PENDING' ? (
+              <Link
+                href={`${OTP_VERIFY_PATH}?reason=unverified`}
+                className={`mt-1 inline-flex min-h-[48px] items-center font-semibold text-orca-secondary underline underline-offset-2 ${linkFocusClass}`}
+              >
+                Verifikasi Kontak (OTP)
+              </Link>
+            ) : alertCopy.showHelpLink ? (
               <Link
                 href={HELP_PATH}
                 className={`mt-1 inline-flex min-h-[48px] items-center font-semibold text-orca-secondary underline underline-offset-2 ${linkFocusClass}`}

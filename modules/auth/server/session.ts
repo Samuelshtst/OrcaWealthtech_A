@@ -193,6 +193,7 @@ export async function validateSessionToken(token: string): Promise<Authenticated
           accountType: true,
           accountStatus: true,
           emailVerified: true,
+          phoneVerified: true,
         },
       },
     },
@@ -215,8 +216,11 @@ export async function validateSessionToken(token: string): Promise<Authenticated
     return null;
   }
 
-  // Akun yang dinonaktifkan atau belum aktif tidak boleh mempertahankan akses privat.
-  if (session.user.accountStatus !== 'active' || !session.user.emailVerified) {
+  // Akun yang dinonaktifkan atau belum terverifikasi (email maupun ponsel via PB-26) tidak boleh mempertahankan akses privat.
+  if (
+    session.user.accountStatus !== 'active' ||
+    (!session.user.emailVerified && !session.user.phoneVerified)
+  ) {
     return null;
   }
 

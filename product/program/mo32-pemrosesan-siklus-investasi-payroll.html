@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PB-32 — Siklus Investasi Payroll | Orca Wealthtech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']},colors:{pri:'#0B192C',sec:'#1A5F7A',acc:'#48CFCB',cv:'#F8FAFC',ink:'#0F172A',body:'#334155',mut:'#64748B',mutb:'#F1F5F9',bd:'#CBD5E1',dv:'#E2E8F0',err:'#EF4444',errb:'#FEF2F2',wrn:'#F59E0B',wrnb:'#FFFBEB',ok:'#10B981',okb:'#ECFDF5',inf:'#0284C7',infb:'#F0F9FF'}}}}</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-cv font-sans text-body antialiased">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 48 48"><path fill="currentColor" d="M3 25c5-9 14-15 25-12 5 1 9 4 11 8-3-1-6 0-8 2 1 3 0 6-2 8-3-5-9-8-26-6z"/><path fill="none" stroke="#1A5F7A" stroke-width="2.5" stroke-linecap="round" d="M5 34q4-3 8 0t8 0 8 0 8 0 6 0"/><path fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round" d="M9 39q4-3 8 0t8 0 8 0 6 0"/><path fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round" d="M13 44q4-3 8 0t8 0 6 0"/></symbol></svg>
+
+<aside id="sb" class="fixed inset-y-0 left-0 z-40 w-60 -translate-x-full lg:translate-x-0 transition-transform bg-pri text-white p-4 flex flex-col gap-1"></aside>
+
+<header class="lg:hidden sticky top-0 z-30 bg-white border-b border-dv px-4 min-h-[64px] flex items-center justify-between">
+  <div id="lg2"></div>
+  <button aria-label="Menu" onclick="document.getElementById('sb').classList.toggle('-translate-x-full')" class="min-h-[48px] min-w-[48px] grid place-items-center rounded-xl text-pri outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/40"><i data-lucide="menu" class="w-6 h-6"></i></button>
+</header>
+
+<main class="lg:ml-60 px-4 lg:px-8 py-6 pb-32"><div id="app" class="max-w-4xl mx-auto space-y-4"></div></main>
+<div id="sw"></div>
+
+<script>
+const CARD='bg-white rounded-2xl border border-dv shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)] p-5 sm:p-6';
+const FX='outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/40';
+const PB=`min-h-[48px] px-6 rounded-xl bg-pri text-white font-semibold hover:bg-[#162B47] disabled:bg-bd disabled:text-mut disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 w-full sm:w-auto ${FX}`;
+const SB=`min-h-[48px] px-5 rounded-xl border-[1.5px] border-bd bg-white text-pri font-semibold hover:border-pri disabled:text-mut disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 w-full sm:w-auto ${FX}`;
+const FLD='flex items-center min-h-[48px] rounded-lg border-[1.5px] border-bd bg-white px-4 focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25';
+const IN='w-full min-h-[48px] bg-transparent outline-none text-ink placeholder:text-mut';
+const I=(n,c='',s='w-5 h-5')=>`<i data-lucide="${n}" class="${s} ${c}"></i>`;
+const SP=I('loader-2','animate-spin');
+const logo=d=>{const k=d?'text-white':'text-pri';return `<span class="flex items-center gap-2"><svg class="w-9 h-9 ${k}"><use href="#orca"/></svg><span class="leading-none"><b class="block font-head text-xl lowercase ${k}">orca</b><span class="block text-[9px] tracking-[.25em] ${k}">WEALTHTECH</span></span><span class="ml-1 rounded-full bg-acc text-pri text-[11px] font-semibold px-2 py-0.5">B2B2C</span></span>`};
+
+const BD={proses:['inf','loader-2','Memproses Siklus'],ok:['ok','check-circle-2','Terkonfirmasi'],none:['mut','info','Tidak Ada Instruksi Aktif'],review:['wrn','alert-triangle','Perlu Pemeriksaan'],gagal:['err','alert-circle','Gagal'],nominal:['err','alert-circle','Gagal — Nominal Tidak Sesuai'],belum:['wrn','clock','Menunggu Konfirmasi'],wait:['wrn','clock','Menunggu']};
+const badge=k=>{const[c,i,t]=BD[k];return `<span class="inline-flex items-center gap-1.5 rounded-full border border-${c}/40 bg-${c}b px-3 py-1 text-xs font-semibold text-ink">${I(i,'text-'+c,'w-4 h-4')}${t}</span>`};
+const IC={err:'alert-circle',wrn:'alert-triangle',inf:'info',ok:'check-circle-2'};
+const banner=b=>`<div role="alert" class="flex gap-3 rounded-xl border border-${b.t}/40 bg-${b.t}b p-4 text-sm text-ink">${I(IC[b.t],'shrink-0 text-'+b.t)}<div class="grow"><p>${b.x}</p>${b.a?`<button onclick="${b.a[1]==='chk'?'chk()':`go('${b.a[1]}')`}" class="${SB} mt-3">${b.a[0]}</button>`:''}</div></div>`;
+const empty=(ic,t,x,cta,g)=>`<div class="${CARD} text-center py-10"><div class="mx-auto grid place-items-center w-14 h-14 rounded-full bg-mutb text-sec">${I(ic,'','w-7 h-7')}</div><h2 class="mt-4 font-head font-semibold text-lg text-ink">${t}</h2><p class="mt-1 mx-auto max-w-sm text-sm">${x}</p><button onclick="go('${g}')" class="${PB} mt-6">${cta}</button></div>`;
+
+const K={role:'kar',st:'proses',n:2};
+const STATES={
+ default:{l:'Default',...K,bn:{t:'inf',x:'Kontribusi payroll periode ini sedang diproses. Status diperbarui setelah hasil simulasi diterima.'}},
+ loading:{l:'Loading',...K,load:'Memproses siklus payroll simulasi...'},
+ skel:{l:'Loading Data',role:'kar',skel:1},
+ empty:{l:'Empty',role:'kar',step:'kosong'},
+ A:{l:'A Tanpa Instruksi',...K,st:'none',n:0,nostep:1,bn:{t:'inf',x:'Tidak ada instruksi aktif yang memenuhi syarat untuk periode ini, sehingga tidak ada kontribusi yang diproses.'}},
+ B:{l:'B Peserta Tidak Cocok',...K,st:'review',n:1,bad:'err',bn:{t:'err',x:'Data peserta tidak cocok dengan keanggotaan perusahaan. Kontribusi tidak dianggap berhasil dan perlu diperiksa.'}},
+ C:{l:'C Periode Tidak Cocok',...K,st:'review',n:1,bad:'err',bn:{t:'err',x:'Periode data payroll tidak cocok dengan periode siklus. Kontribusi belum dikonfirmasi.'}},
+ D:{l:'D Nominal Tidak Sesuai',...K,st:'nominal',n:1,bad:'err',per:'Okt 2026',lbl:'Diterima',hasil:'Rp 450.000',diff:'Rp 50.000',bn:{t:'err',x:'Nominal tidak sesuai instruksi (selisih Rp 50.000). Kontribusi ditandai perlu pemeriksaan, bukan berhasil.'}},
+ E:{l:'E Potongan Gagal',...K,st:'gagal',bad:'err',bn:{t:'err',x:'Pemotongan simulasi gagal. Alasan dari sandbox: kode SBX-102. Kontribusi tidak diteruskan.'}},
+ F:{l:'F Sandbox Tertunda',...K,st:'belum',bad:'wrn',bn:{t:'wrn',x:'Menunggu Konfirmasi. Sandbox belum merespons; kontribusi belum dianggap berhasil.',a:['Muat Ulang','chk']}},
+ G:{l:'G Periode Ganda',...K,st:'ok',n:4,bn:{t:'inf',x:'Kontribusi periode ini sudah tercatat dan tidak diproses ulang.'}},
+ H:{l:'H Instruksi Nonaktif',...K,st:'none',n:0,nostep:1,bn:{t:'inf',x:'Instruksi dinonaktifkan atau dibatalkan sebelum pemrosesan, jadi tidak ada kontribusi untuk periode ini.'}},
+ sukses:{l:'Success',...K,st:'ok',n:4,bn:{t:'ok',x:'Terkonfirmasi. Potongan simulasi berhasil; ini belum berarti dana diterima mitra atau investasi berhasil.'}},
+ aksesK:{l:'Hak Akses Karyawan',role:'kar',step:'tolak',x:'Anda hanya dapat melihat kontribusi milik Anda sendiri.'},
+ admList:{l:'Admin: Daftar',role:'adm',step:'list'},
+ admSkel:{l:'Admin: Memuat',role:'adm',skel:1},
+ admDet:{l:'Admin: Detail',role:'adm',step:'det'},
+ aksesA:{l:'Hak Akses Admin',role:'adm',step:'tolak',x:'Anda hanya dapat melihat peserta dalam cakupan perusahaan dan kewenangan Anda.'}
+};
+const PES=[
+ {n:'Budi Santoso',i:'Rp 500.000',h:'Rp 500.000',st:'ok',v:['ok','ok','ok','ok','ok'],ref:'PAY-20261201-0087'},
+ {n:'Dewi Lestari',i:'Rp 750.000',h:'Rp 750.000',st:'ok',v:['ok','ok','ok','ok','ok'],ref:'PAY-20261201-0091'},
+ {n:'Agus Salim',i:'Rp 500.000',h:'Rp 450.000',st:'review',v:['ok','ok','ok','ok','x'],ref:'PAY-20261201-0112',d:'Rp 50.000'},
+ {n:'Maya Putri',i:'Rp 300.000',h:'—',st:'wait',v:['ok','ok','ok','ok','-'],ref:'PAY-20261201-0120'},
+ {n:'Rudi Hartono',i:'Rp 400.000',h:'—',st:'gagal',v:['ok','ok','ok','ok','ok'],ref:'PAY-20261201-0133'}
+];
+const VL=['Peserta cocok','Perusahaan cocok','Periode cocok','Instruksi aktif','Nominal sesuai'];
+const STEPS=['Instruksi aktif','Data payroll dicocokkan','Pemotongan simulasi','Kontribusi terkonfirmasi'];
+const MAP={'Des 2026':'default','Nov 2026':'sukses','Okt 2026':'D','Sep 2026':'sukses'};
+const MON=Object.keys(MAP);
+let cur='default',per='Des 2026',sel=2,swOpen=false;
+
+const NAV={kar:[['layout-dashboard','Dashboard'],['wallet','Kontribusi Payroll',1],['pie-chart','Portofolio'],['bell','Notifikasi'],['settings','Pengaturan Akun']],adm:[['layout-dashboard','Dashboard'],['users','Peserta'],['calendar-clock','Siklus Payroll',1],['bell','Notifikasi'],['settings','Pengaturan Akun']]};
+const side=r=>`<div class="mb-6 px-1 pt-2">${logo(1)}</div>${NAV[r].map(([ic,t,a])=>`<a href="#" ${a?'aria-current="page"':''} class="flex items-center gap-3 min-h-[48px] px-3 rounded-lg text-sm font-semibold ${a?'bg-white/10 border-l-4 border-acc':'hover:bg-white/10'}">${I(ic,a?'text-acc':'')}${t}</a>`).join('')}<a href="#" class="mt-auto flex items-center gap-3 min-h-[48px] px-3 rounded-lg text-sm font-semibold hover:bg-white/10">${I('log-out','text-err')}Keluar Akun</a>`;
+const back=(t,g)=>`<button onclick="go('${g}')" class="inline-flex items-center gap-1 min-h-[48px] text-sm font-semibold text-sec rounded-lg ${FX}">${I('arrow-left','','w-4 h-4')}${t}</button>`;
+const row=(a,b)=>`<div><dt class="text-xs text-mut">${a}</dt><dd class="font-semibold text-ink tabular-nums">${b}</dd></div>`;
+const monSel=()=>`<label class="${FLD} sm:w-56"><span class="sr-only">Periode</span><select onchange="per=this.value;go(MAP[this.value])" class="${IN}">${MON.map(m=>`<option ${m===(STATES[cur].per||per)?'selected':''}>${m}</option>`).join('')}</select></label>`;
+
+const stepCard=s=>`<section class="${CARD}"><h2 class="font-head font-semibold text-lg text-ink">Tahapan Siklus</h2><ol class="mt-4">${STEPS.map((t,i)=>{const done=i<s.n,cur=i===s.n,bad=cur&&s.bad;
+ const ic=done?I('check-circle-2','text-ok'):bad?I(s.bad==='err'?'alert-circle':'alert-triangle','text-'+s.bad):cur?(s.load?SP:I('circle-dot','text-sec')):I('circle','text-bd');
+ return `<li class="flex gap-3"><span class="flex flex-col items-center">${ic}${i<3?`<span class="w-px grow min-h-[16px] ${done?'bg-ok':'bg-dv'}"></span>`:''}</span><p class="${i<3?'pb-4':''} text-sm font-semibold ${done||cur?'text-ink':'text-mut'}">${t}</p></li>`}).join('')}</ol></section>`;
+
+const NOTE={ok:'Terkonfirmasi hanya berarti potongan simulasi berhasil, bukan dana diterima mitra atau investasi berhasil.',review:'Kontribusi ini tidak dianggap berhasil. Admin perusahaan akan memeriksanya.',nominal:'Kontribusi ini tidak dianggap berhasil. Admin perusahaan akan memeriksanya.',gagal:'Kontribusi ini tidak dianggap berhasil dan tidak diteruskan.'};
+const detCard=s=>{const ok=s.st==='ok';return `<section class="${CARD}"><div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-head font-semibold text-lg text-ink">Kontribusi ${s.per||per}</h2>${badge(s.st)}</div><dl class="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-3 text-sm">${row('Instruksi',s.st==='none'?'Tidak aktif':'Rp 500.000')}${row(s.lbl||'Hasil',s.hasil||(ok?'Rp 500.000':'—'))}${s.diff?row('Selisih',s.diff):''}${s.st==='none'?'':row('Referensi','PAY-20261201-0087')}${s.st==='none'?'':row('Diproses','03 Des 2026, 09:12')}</dl>${NOTE[s.st]?`<p class="mt-4 flex gap-2 text-xs text-mut">${I('info','shrink-0','w-4 h-4')}${NOTE[s.st]}</p>`:''}</section>`};
+const hist=()=>`<section class="${CARD} !p-2 sm:!p-3"><h2 class="px-3 pt-3 pb-1 font-head font-semibold text-lg text-ink">Riwayat Periode</h2>${[['Nov 2026','ok'],['Okt 2026','gagal'],['Sep 2026','ok']].map(([m,k])=>`<button onclick="per='${m}';go(MAP['${m}'])" class="flex w-full min-h-[48px] items-center justify-between gap-3 rounded-xl px-3 text-left text-sm font-semibold text-ink hover:bg-cv ${FX}">${m}<span class="flex items-center gap-2">${badge(k)}${I('chevron-right','text-mut','w-4 h-4')}</span></button>`).join('')}</section>`;
+
+const vKar=s=>{
+ if(s.skel)return '<div class="h-28 rounded-2xl bg-dv animate-pulse"></div>'.repeat(3);
+ if(s.step==='kosong')return empty('wallet','Belum ada kontribusi payroll','Kontribusi muncul setelah jadwal payroll tercapai dan instruksi Anda aktif.','Kembali ke Dashboard','default');
+ if(s.step==='tolak')return empty('shield-alert','Akses dibatasi',s.x,'Kembali ke Dashboard','default');
+ const b=s.load?`<div role="status" class="flex items-center gap-3 rounded-xl border border-inf/40 bg-infb p-4 text-sm text-ink">${SP}<p>${s.load}</p></div>`:s.bn?banner(s.bn):'';
+ return b+detCard(s)+(s.nostep?'':stepCard(s))+hist()};
+
+const stB=k=>`<span class="inline-flex items-center gap-1.5 rounded-full border border-${{ok:'ok',review:'wrn',wait:'wrn',gagal:'err'}[k]}/40 bg-${{ok:'ok',review:'wrn',wait:'wrn',gagal:'err'}[k]}b px-3 py-1 text-xs font-semibold text-ink">${I({ok:'check-circle-2',review:'alert-triangle',wait:'clock',gagal:'alert-circle'}[k],'text-'+{ok:'ok',review:'wrn',wait:'wrn',gagal:'err'}[k],'w-4 h-4')}${{ok:'Terkonfirmasi',review:'Perlu Periksa',wait:'Menunggu',gagal:'Gagal'}[k]}</span>`;
+const chip=(c,t)=>`<span class="rounded-full border border-${c}/40 bg-${c}b px-4 py-2 text-sm font-semibold text-ink">${t}</span>`;
+const vAdm=s=>{
+ if(s.skel)return '<div class="h-14 rounded-2xl bg-dv animate-pulse"></div>'.repeat(1)+'<div class="h-64 rounded-2xl bg-dv animate-pulse"></div>';
+ if(s.step==='tolak')return empty('shield-alert','Akses dibatasi',s.x,'Kembali ke Daftar','admList');
+ if(s.step==='det'){const p=PES[sel];const ok=p.st==='ok';return `<div class="grid gap-4 lg:grid-cols-2 items-start"><section class="${CARD}"><h2 class="font-head font-semibold text-lg text-ink">Validasi Data</h2><ul class="mt-4 space-y-3 text-sm">${VL.map((t,i)=>{const v=p.v[i];return `<li class="flex items-center gap-3 ${v==='-'?'text-mut':'text-ink'} font-semibold">${v==='ok'?I('check-circle-2','text-ok'):v==='x'?I('x-circle','text-err'):I('circle','text-bd')}${t}</li>`}).join('')}</ul></section><section class="${CARD}"><div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-head font-semibold text-lg text-ink">Detail Kontribusi</h2>${stB(p.st)}</div><dl class="mt-4 grid gap-3 sm:grid-cols-2 text-sm">${row('Periode','Des 2026')}${row('Instruksi',p.i)}${row('Diterima',p.h)}${p.d?row('Selisih',p.d):''}${row('Referensi',p.ref)}</dl><button onclick="go('admList')" class="${SB} mt-5">Kembali ke Daftar</button></section></div>${banner(ok?{t:'ok',x:'Kontribusi terkonfirmasi dan dapat diteruskan ke penyelesaian dana.'}:p.st==='wait'?{t:'wrn',x:'Menunggu hasil simulasi. Kontribusi belum dianggap berhasil.'}:{t:'err',x:'Kontribusi tidak dianggap berhasil dan tidak diteruskan ke penyelesaian dana.'})}`}
+ return `<div class="flex flex-col sm:flex-row gap-3">${monSel()}<label class="${FLD} grow"><span class="sr-only">Cari peserta</span>${I('search','text-mut shrink-0')}<input type="search" placeholder="Cari peserta..." class="${IN} ml-3"></label></div><div class="flex flex-wrap gap-2">${chip('ok','Terkonfirmasi 238')}${chip('wrn','Menunggu 5')}${chip('err','Gagal / Perlu Periksa 7')}</div>
+ <section class="${CARD} !p-0 overflow-hidden"><div class="hidden sm:grid grid-cols-[1.4fr_1fr_1fr_1.2fr] gap-x-4 bg-mutb px-4 min-h-[48px] items-center text-xs font-semibold text-mut"><span>Peserta</span><span>Instruksi</span><span>Hasil</span><span>Status</span></div>${PES.map((p,i)=>`<button onclick="sel=${i};go('admDet')" class="grid w-full min-h-[48px] grid-cols-[1fr_auto] sm:grid-cols-[1.4fr_1fr_1fr_1.2fr] items-center gap-x-4 border-t border-dv px-4 py-2 text-left text-sm hover:bg-cv ${FX}"><span><b class="block text-ink">${p.n}</b><span class="sm:hidden text-xs text-mut tabular-nums">${p.i} · ${p.h}</span></span><span class="hidden sm:block tabular-nums">${p.i}</span><span class="hidden sm:block tabular-nums">${p.h}</span><span>${stB(p.st)}</span></button>`).join('')}<div class="flex items-center justify-between gap-3 border-t border-dv px-4 py-2 text-xs text-mut"><span>Menampilkan 5 dari 250 peserta</span><span class="flex gap-2"><button aria-label="Sebelumnya" disabled class="${SB} !px-3">${I('chevron-left')}</button><button aria-label="Berikutnya" class="${SB} !px-3">${I('chevron-right')}</button></span></div></section>
+ <p class="flex gap-2 text-xs text-mut">${I('info','shrink-0','w-4 h-4')}Terkonfirmasi hanya berarti potongan simulasi berhasil. Anda hanya melihat peserta dalam cakupan perusahaan Anda.</p>`};
+
+function render(){
+ const s=STATES[cur],a=s.role==='adm';
+ document.getElementById('sb').innerHTML=side(s.role);
+ const det=a&&s.step==='det';
+ const head=a?(det?`${back('Siklus Payroll','admList')}<h1 class="font-head font-bold text-2xl lg:text-[28px] tracking-tight text-ink">${PES[sel].n}</h1>`:`<h1 class="font-head font-bold text-2xl lg:text-[28px] tracking-tight text-ink">Siklus Payroll Simulasi</h1><p class="mt-1 text-sm">Status kontribusi peserta per periode payroll.</p>`):`${back('Dashboard','default')}<h1 class="font-head font-bold text-2xl lg:text-[28px] tracking-tight text-ink">Kontribusi Payroll Saya</h1>`;
+ document.getElementById('app').innerHTML=`<div class="flex items-start justify-between gap-4"><div>${head}</div><button class="hidden lg:inline-flex min-h-[48px] items-center gap-2 px-4 rounded-xl border-[1.5px] border-bd bg-white font-semibold text-pri ${FX}">${I('user-check')}Profil${I('chevron-down','','w-4 h-4')}</button></div>
+ <div role="status" class="flex gap-3 rounded-xl border border-inf/40 bg-infb p-4 text-sm text-ink">${I('info','shrink-0 text-inf')}<p>Mode sandbox: data payroll simulasi, bukan pemotongan gaji nyata.</p></div>${!a&&!s.skel&&!s.step?`<div>${monSel()}</div>`:''}<div class="space-y-4">${a?vAdm(s):vKar(s)}</div>`;
+ const pn=document.getElementById('swp'),sc=pn?pn.scrollTop:0;
+ document.getElementById('sw').innerHTML=`<div class="fixed bottom-4 right-4 z-[60] flex flex-col items-end gap-2">${swOpen?`<div id="swp" class="w-[min(20rem,calc(100vw-2rem))] max-h-[60vh] overflow-auto rounded-2xl border border-dv bg-white p-3 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)]"><p class="px-1 pb-2 text-xs font-semibold text-mut">Pratinjau state PB-32</p><div class="grid grid-cols-2 gap-2">${Object.entries(STATES).map(([k,x])=>`<button onclick="go('${k}')" class="min-h-[48px] rounded-lg border px-2 text-left text-xs font-semibold ${k===cur?'border-pri bg-pri text-white':'border-bd bg-white text-body'} ${FX}">${x.l}</button>`).join('')}</div></div>`:''}<button onclick="swOpen=!swOpen;render()" class="min-h-[48px] inline-flex items-center gap-2 rounded-full bg-pri px-5 font-semibold text-white shadow-lg ${FX}">${I('sliders-horizontal')}State</button></div>`;
+ const np=document.getElementById('swp');if(np)np.scrollTop=sc;
+ lucide.createIcons();
+}
+const go=k=>{cur=k;render()};
+let prev='default';
+const chk=()=>{prev=cur;go('loading');setTimeout(()=>{if(cur==='loading')go(prev)},1200)};
+document.getElementById('lg2').innerHTML=logo(0);
+render();
+</script>
+</body>
+</html>

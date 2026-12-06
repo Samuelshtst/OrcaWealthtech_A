@@ -2,16 +2,17 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Bell, Building2, CalendarClock, FileCheck, LayoutDashboard, Lock, PieChart, Plug, Radar, ShieldCheck, Target, TrendingUp, User, Users } from 'lucide-react';
+import { Bell, Building2, CalendarClock, FileCheck, IdCard, LayoutDashboard, Lock, PieChart, Plug, Radar, ShieldCheck, Target, TrendingUp, User, Users } from 'lucide-react';
 import { OrcaLogo } from '@/shared/components/brand/orca-logo';
 import { HeaderNotificationBell } from '@/shared/components/notifications/header-notification-bell';
+import { KYC_VERIFY_PATH } from '../constants/kyc';
 import { DASHBOARD_ROUTES } from '../constants/login';
 import { ACCOUNT_TYPE_DISPLAY_LABELS, PROFILE_PATH } from '../constants/profile';
 import { ACTIVITY_PATH, SECURITY_PATH } from '../constants/security';
 import type { AuthSessionUser } from '../types/login';
 import { UserProfileMenu } from './user-profile-menu';
 
-export type ProfileShellNav = 'profile' | 'security' | 'activity';
+export type ProfileShellNav = 'profile' | 'security' | 'activity' | 'kyc';
 
 const NAV_IDLE_CLASS =
   'flex min-h-[48px] items-center gap-3 rounded-orca-btn px-4 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25';
@@ -157,6 +158,20 @@ export function ProfileShell({ user, children, activeNav = 'profile' }: ProfileS
               />
               <span>Profil Saya</span>
             </Link>
+            {user.accountType !== 'company_admin' && (
+              <Link
+                href={KYC_VERIFY_PATH}
+                aria-current={activeNav === 'kyc' ? 'page' : undefined}
+                className={activeNav === 'kyc' ? NAV_ACTIVE_CLASS : NAV_IDLE_CLASS}
+              >
+                <IdCard
+                  className={`h-5 w-5 shrink-0 ${activeNav === 'kyc' ? 'text-orca-accent' : ''}`}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                <span>Verifikasi KYC</span>
+              </Link>
+            )}
             <Link
               href={SECURITY_PATH}
               aria-current={activeNav === 'security' ? 'page' : undefined}

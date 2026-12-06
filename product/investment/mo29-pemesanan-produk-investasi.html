@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-29 — Pemesanan Produk Investasi | Orca Wealthtech</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+</head>
+<body class="bg-[#F8FAFC] text-[#334155] font-sans min-h-screen">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 48 48"><path fill="currentColor" d="M4 25C9 9 26 4 36 14c2 2 4 3 8 3-2 3-5 4-8 3 0 6-5 10-11 9 2-4 1-8-3-10-5-2-10 0-14 5z"/><path d="M4 34q5-4 10 0t10 0t10 0t10 0" stroke="#1A5F7A" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M4 39q5-4 10 0t10 0t10 0t10 0" stroke="#48CFCB" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M4 44q5-4 10 0t10 0t10 0t10 0" stroke="#48CFCB" fill="none" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-md z-50 shadow-lg"></div>
+
+<div class="lg:flex min-h-screen">
+  <aside class="hidden lg:flex flex-col w-60 shrink-0 bg-[#0B192C] p-4 sticky top-0 h-screen">
+    <div data-logo="1" class="flex items-center gap-2 px-2 py-4"></div>
+    <nav class="flex flex-col gap-1 mt-4">
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="waves" class="w-5 h-5"></i>Orca Stream</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="pie-chart" class="w-5 h-5"></i>Portofolio</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg bg-white/10 text-white border-l-2 border-[#48CFCB] font-semibold text-sm"><i data-lucide="trending-up" class="w-5 h-5"></i>Investasi</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-[#EF4444] hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="log-out" class="w-5 h-5"></i>Keluar Akun</a>
+    </nav>
+  </aside>
+
+  <div class="flex-1 min-w-0">
+    <header class="lg:hidden bg-white border-b border-[#E2E8F0] px-4 h-14 flex items-center gap-2"><div data-logo="0" class="flex items-center gap-2"></div></header>
+    <header class="hidden lg:flex items-center justify-between bg-white border-b border-[#E2E8F0] px-8 h-16 text-sm">
+      <p class="text-[#64748B]">Orca Stream <span class="mx-1">/</span> <span class="text-[#0F172A] font-semibold">Investasi</span></p>
+      <button class="min-h-[48px] flex items-center gap-2 px-3 rounded-lg hover:bg-[#F1F5F9] font-semibold text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="circle-user" class="w-5 h-5"></i>Budi Santoso<i data-lucide="chevron-down" class="w-4 h-4"></i></button>
+    </header>
+
+    <main class="max-w-[720px] mx-auto p-4 pb-32 lg:p-8 lg:pb-12">
+      <h1 class="font-head font-bold text-2xl lg:text-[28px] leading-8 lg:leading-9 tracking-tight text-[#0F172A]">Beli Reksa Dana</h1>
+      <p class="flex items-center gap-2 text-xs text-[#0284C7] font-semibold mt-2"><i data-lucide="flask-conical" class="w-4 h-4 shrink-0"></i>Mode simulasi: pesanan ini bukan transaksi sungguhan.</p>
+      <ol id="steps" class="mt-5 flex items-center gap-2 text-xs font-semibold" aria-label="Langkah pemesanan"></ol>
+      <div id="banner" class="mt-4"></div>
+      <section id="view" class="mt-4 bg-white border border-[#E2E8F0] rounded-2xl p-5 lg:p-8 shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)]"></section>
+    </main>
+  </div>
+</div>
+
+<div id="modal" class="hidden fixed inset-0 z-40 flex items-end lg:items-center justify-center bg-[#0B192C]/55 lg:p-4" role="dialog" aria-modal="true">
+  <div class="bg-white w-full lg:max-w-[480px] rounded-t-2xl lg:rounded-2xl p-6 space-y-4 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)]">
+    <div class="flex items-center gap-3"><i data-lucide="alert-triangle" class="w-6 h-6 shrink-0 text-[#F59E0B]"></i><h3 class="font-head font-semibold text-lg text-[#0F172A]">Batalkan pesanan?</h3></div>
+    <p class="text-sm">Belum ada pesanan yang dibuat.</p>
+    <div class="grid gap-3"><button data-b="d" onclick="set('default')">Ya, Batalkan</button><button data-b="s" onclick="closeModal()">Lanjutkan Memesan</button></div>
+  </div>
+</div>
+
+<div class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="sw" class="hidden w-72 max-h-[60vh] overflow-auto bg-white border border-[#E2E8F0] rounded-2xl p-2 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)] focus-within:border-[#48CFCB]"></div>
+  <button id="swb" class="min-h-[48px] flex items-center gap-2 px-4 rounded-full bg-[#0B192C] text-white font-semibold text-sm shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layers" class="w-5 h-5"></i>State: <span id="swl">Default</span></button>
+</div>
+
+<script>
+const OK=['y','y','y'];
+const STATES={
+default:{l:'Default (Produk & nominal)',step:1},
+loading:{l:'Loading data',step:1,load:1},
+empty:{l:'Empty: tidak ada produk tersedia',step:1,empty:1},
+a4:{l:'A4 Produk tidak tersedia',step:1,unav:1,bn:['warning','Produk ini sedang tidak dapat dipesan. Silakan pilih produk lain.']},
+a10:{l:'A10 Sumber produk tidak merespons',step:1,nolist:1,bn:['error','Informasi produk belum dapat dimuat. Silakan coba lagi.',"set('default')"]},
+n0:{l:'A5 Nominal kosong',step:1,nom:'',showErr:1},
+n1:{l:'A5 Nominal di bawah minimum',step:1,nom:'50000',showErr:1},
+n2:{l:'A5 Nominal melebihi maksimum',step:1,nom:'600000000',showErr:1},
+n3:{l:'A5 Nominal bukan kelipatan',step:1,nom:'125000',showErr:1},
+a1:{l:'A1 KYC belum memenuhi syarat',step:'req',req:[0,1,1],msg:'Verifikasi KYC Anda belum memenuhi syarat. Selesaikan KYC untuk melanjutkan.'},
+a2:{l:'A2 Akun investor belum aktif',step:'req',req:[1,0,1],msg:'Akun investor Anda belum aktif. Selesaikan pembukaan atau pengaitan akun investor.'},
+a3:{l:'A3 Persetujuan belum/kedaluwarsa',step:'req',req:[1,1,0],msg:'Persetujuan investasi belum diberikan atau sudah kedaluwarsa. Perbarui persetujuan Anda.'},
+sonar:{l:'Refleksi Sonar (3 pertanyaan)',step:2},
+a6:{l:'A6 Sonar belum lengkap',step:2,ans:['y',null,null]},
+a7:{l:'A7 Ada jawaban Tidak (pengingat)',step:2,ans:['y','n','n']},
+confirm:{l:'Ringkasan & konfirmasi',step:3},
+cancel:{l:'A8 Batal sebelum konfirmasi',step:3,modal:1},
+submitting:{l:'Loading: Memproses pesanan',step:3,sending:1},
+a11:{l:'A11 Gagal menyimpan pesanan',step:3,bn:['error','Pesanan belum berhasil dibuat. Silakan coba lagi.',"set('confirm')"]},
+ok:{l:'Success: Pesanan dibuat',step:4,toast:['success','Pesanan dibuat dengan ID ORD-SIM-000123. Status: Menunggu Pembayaran. Belum ada dana yang dipindahkan.']},
+a9:{l:'A9 Permintaan ganda (idempotensi)',step:4,toast:['info','Pesanan Anda sudah tercatat. Menampilkan pesanan yang sama.']},
+a12:{l:'A12 Sesi berakhir',full:['lock','Sesi berakhir','Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.','Masuk ke Akun','#1A5F7A']},
+forbidden:{l:'Akses pesanan pengguna lain',full:['shield-alert','Akses ditolak','Anda tidak memiliki akses ke pesanan ini.','Kembali ke Investasi','#EF4444']}
+};
+const MIN=100000,MAX=500000000,KL=10000;
+const P=[{n:'Orca Pasar Uang Prima',r:'Risiko rendah'},{n:'Orca Pasar Uang Syariah',r:'Risiko rendah'}];
+const Q=['Apakah pembelian ini sesuai dengan tujuan investasi Anda?','Apakah Anda sudah memahami risiko produk investasi yang akan dibeli?','Apakah keputusan ini sudah dipertimbangkan, bukan sekadar karena takut tertinggal tren (FOMO)?'];
+const $=i=>document.getElementById(i);
+const fmt=n=>'Rp '+(+n).toLocaleString('id-ID');
+const C={info:['#0284C7','#F0F9FF','info'],warning:['#F59E0B','#FFFBEB','alert-triangle'],error:['#EF4444','#FEF2F2','alert-circle'],success:['#10B981','#ECFDF5','check-circle-2']};
+const BASE='min-h-[48px] w-full rounded-xl px-4 font-semibold text-base inline-flex items-center justify-center gap-2 transition disabled:bg-[#CBD5E1] disabled:text-[#64748B] disabled:border-transparent disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25';
+const B={p:'bg-[#0B192C] hover:bg-[#162B47] text-white',s:'bg-white border-[1.5px] border-[#CBD5E1] text-[#0B192C] hover:bg-[#F1F5F9]',d:'bg-[#EF4444] text-white hover:opacity-90'};
+const WR='flex items-center gap-2 min-h-[48px] bg-white border-[1.5px] border-[#CBD5E1] rounded-lg px-4 focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25';
+const OPT='flex items-start gap-3 min-h-[48px] p-4 border-[1.5px] rounded-xl cursor-pointer focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25 has-[:disabled]:cursor-not-allowed has-[:disabled]:bg-[#F1F5F9] has-[:disabled]:text-[#64748B]';
+const SEG='min-h-[48px] flex-1 rounded-md px-3 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25';
+const SPIN='<i data-lucide="loader-2" class="animate-spin w-5 h-5"></i>';
+const XB='lg:!w-auto lg:min-w-[200px]';
+const logo=r=>{const k=r?'text-white':'text-[#0B192C]';return `<svg class="w-9 h-9 ${k}"><use href="#orca"/></svg><div class="leading-none"><div class="font-head font-bold text-xl ${k}">orca</div><div class="text-[8px] tracking-[0.25em] font-semibold ${k}">WEALTHTECH</div></div><span class="ml-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#48CFCB] text-[#0B192C]">B2B2C</span>`};
+const bn=(t,x,r)=>{const[c,g,i]=C[t];return `<div role="alert" class="flex gap-3 rounded-xl border p-4 text-sm" style="border-color:${c};background:${g}"><i data-lucide="${i}" class="w-5 h-5 shrink-0" style="color:${c}"></i><div class="flex-1"><p>${x}</p>${r?`<button data-b="s" data-x="mt-3 !w-auto" onclick="${r}">Coba Lagi</button>`:''}</div></div>`};
+const H=t=>`<h2 class="font-head font-semibold text-lg text-[#0F172A]">${t}</h2>`;
+const kv=(a,b)=>`<div class="flex justify-between gap-4 py-3 text-sm"><dt class="text-[#64748B]">${a}</dt><dd class="text-right text-[#0F172A] font-semibold tabular-nums">${b}</dd></div>`;
+const bdg=(t,k)=>{const c=C[k];return `<span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-[#0F172A] whitespace-nowrap" style="background:${c[1]}"><i data-lucide="${k=='success'?'check-circle-2':'clock'}" class="w-4 h-4" style="color:${c[0]}"></i>${t}</span>`};
+let key='default',step=1,prod=0,nom='1000000',ans=[null,null,null],read=false,touched=false,tm;
+
+const nomErr=()=>{const n=+nom;if(!nom)return'Masukkan nominal pembelian.';if(n<MIN)return`Nominal di bawah batas minimum ${fmt(MIN)}.`;if(n>MAX)return`Nominal melebihi batas maksimum ${fmt(MAX)}.`;if(n%KL)return`Nominal harus kelipatan ${fmt(KL)}.`;return''};
+const S=()=>STATES[key];
+
+function v1(s){
+ if(s.load)return `<div class="animate-pulse space-y-3"><div class="bg-[#E2E8F0] rounded-lg h-7 w-1/2"></div><div class="bg-[#E2E8F0] rounded-xl h-20"></div><div class="bg-[#E2E8F0] rounded-xl h-20"></div><div class="bg-[#E2E8F0] rounded-lg h-12"></div></div><p class="text-sm text-[#64748B] mt-3">Memuat produk investasi...</p>`;
+ if(s.empty)return `<div class="flex flex-col items-center text-center gap-3 py-4"><i data-lucide="package-open" class="w-12 h-12 text-[#1A5F7A]"></i><h2 class="font-head font-bold text-2xl text-[#0F172A]">Belum ada produk yang dapat dipesan</h2><p class="max-w-sm">Belum ada produk yang dapat dipesan. Silakan cek kembali nanti.</p><button data-b="p" data-x="${XB}" onclick="void 0">Kembali ke Dashboard</button></div>`;
+ if(s.nolist)return H('Pilih Produk')+`<p class="text-sm text-[#64748B] mt-2">Daftar produk belum tersedia.</p>`;
+ const e=(touched||s.showErr)?nomErr():'';
+ const opt=i=>{const p=P[i],dis=s.unav&&i==1;return `<label class="${OPT} ${prod==i&&!dis?'!border-[#48CFCB] bg-[#F0FDFA]':'border-[#CBD5E1]'}"><input type="radio" name="prod" ${prod==i?'checked':''} ${dis?'disabled':''} onchange="setProd(${i})" class="mt-1 w-5 h-5 accent-[#0B192C] shrink-0"><span class="flex-1"><b class="block text-[#0F172A]">${p.n}</b><span class="text-sm">Reksa Dana Pasar Uang · ${p.r}</span><span class="block text-xs mt-1">Min. pembelian ${fmt(MIN)}${dis?' · <b class="text-[#EF4444]">Tidak tersedia</b>':''}</span></span></label>`};
+ return H('Pilih Produk dan Nominal')+`<p class="text-sm mt-2">Pilih produk RDPU yang tersedia, lalu masukkan nominal pembelian.</p>
+ <fieldset class="mt-4 grid gap-3"><legend class="text-sm font-semibold text-[#0F172A] mb-2">Pilih produk *</legend>${opt(0)}${opt(1)}</fieldset>
+ <button data-b="s" data-x="mt-3 lg:!w-auto" onclick="void 0"><i data-lucide="file-text" class="w-5 h-5"></i>Risiko &amp; Info Penting</button>
+ <div class="mt-4"><label for="nom" class="block text-sm font-semibold text-[#0F172A] mb-1">Nominal pembelian *</label>
+  <div id="w-nom" class="${WR} ${e?'!border-[#EF4444]':''}"><span class="font-semibold text-[#64748B]">Rp</span><input id="nom" inputmode="numeric" placeholder="1.000.000" value="${nom?(+nom).toLocaleString('id-ID'):''}" oninput="onNom(this)" class="flex-1 min-w-0 min-h-[48px] bg-transparent outline-none tabular-nums text-[#0F172A] placeholder:text-[#64748B]"></div>
+  <p id="e-nom" class="${e?'':'hidden'} text-xs text-[#EF4444] mt-1" role="alert">${e}</p>
+  <p class="text-xs text-[#64748B] mt-1">Min ${fmt(MIN)} · kelipatan ${fmt(KL)}</p></div>
+ <div class="grid lg:flex gap-3 mt-6"><button data-b="p" data-x="${XB}" onclick="next1()">Lanjutkan</button><button data-b="s" data-x="lg:!w-auto" onclick="openModal()">Batalkan</button></div>`}
+
+function vReq(s){
+ const rows=[['KYC','shield-check','Selesaikan KYC'],['Akun investor','landmark','Selesaikan Akun Investor'],['Persetujuan investasi','file-check','Perbarui Persetujuan']];
+ return H('Persyaratan Belum Terpenuhi')+`<p class="text-sm mt-2">Lengkapi persyaratan berikut sebelum membuat pesanan.</p>
+ <ul class="mt-4 grid gap-3">${rows.map((r,i)=>{const ok=s.req[i];return `<li class="flex flex-wrap items-center gap-3 p-4 border rounded-xl ${ok?'border-[#E2E8F0]':'border-[#F59E0B] bg-[#FFFBEB]'}"><i data-lucide="${r[1]}" class="w-6 h-6 shrink-0 text-[#1A5F7A]"></i><span class="flex-1 font-semibold text-[#0F172A]">${r[0]}</span>${ok?bdg('Terpenuhi','success'):`<button data-b="p" data-x="!w-auto" onclick="void 0">${r[2]}</button>`}</li>`}).join('')}</ul>`}
+
+function v2(){
+ const done=ans.every(a=>a),no=ans.filter(a=>a=='n').length,blockBtn=!done||(no>0&&!read);
+ return H('Refleksi Singkat sebelum Membeli')+`<p class="text-sm mt-2">Jawab semua pertanyaan berikut. Jawaban Anda tidak otomatis menghalangi pesanan.</p>
+ <div id="qs" class="mt-4 space-y-5">${Q.map((q,i)=>`<div><p class="text-sm font-semibold text-[#0F172A] mb-2">${i+1}. ${q}</p><div class="flex gap-1 p-1 bg-[#F1F5F9] rounded-lg" role="group" aria-label="Jawaban pertanyaan ${i+1}">${[['y','Iya'],['n','Tidak']].map(([v,t])=>`<button onclick="setAns(${i},'${v}')" aria-pressed="${ans[i]==v}" class="${SEG} ${ans[i]==v?'bg-white border border-[#48CFCB] text-[#0B192C] shadow-sm':'text-[#64748B]'}">${t}</button>`).join('')}</div></div>`).join('')}</div>
+ ${!done?'<p class="text-xs text-[#64748B] mt-4">Jawab ketiga pertanyaan untuk melanjutkan.</p>':''}
+ ${done&&no?`<div class="mt-5 rounded-xl border p-4 text-sm" style="border-color:#0284C7;background:#F0F9FF"><div class="flex gap-3"><i data-lucide="lightbulb" class="w-5 h-5 shrink-0 text-[#0284C7]"></i><div><p class="font-semibold text-[#0F172A]">Pengingat</p><p>Anda menjawab Tidak pada ${no} pertanyaan. Tinjau kembali tujuan dan risiko sebelum memutuskan. Anda tetap dapat melanjutkan.</p><p class="text-xs text-[#64748B] mt-1">Ini bukan rekomendasi investasi.</p></div></div><button data-b="s" data-x="mt-3 lg:!w-auto" onclick="$('qs').scrollIntoView({behavior:'smooth'})">Ubah Jawaban</button></div>
+ <label class="${OPT} mt-3 border-[#CBD5E1]"><input type="checkbox" ${read?'checked':''} onchange="read=this.checked;render()" class="mt-0.5 w-6 h-6 accent-[#0B192C] shrink-0"><span class="text-sm">Saya sudah membaca pengingat ini dan ingin melanjutkan.</span></label>`:''}
+ <div class="grid lg:flex gap-3 mt-6"><button data-b="p" data-x="${XB}" ${blockBtn?'disabled':''} onclick="step=3;render()">Lanjutkan</button><button data-b="s" data-x="lg:!w-auto" onclick="step=1;render()">Kembali</button></div>`}
+
+function v3(s){
+ const sd=!!s.sending;
+ return H('Ringkasan Pesanan')+`<dl class="divide-y divide-[#E2E8F0] mt-2">${kv('Produk',P[prod].n)}${kv('Nominal',fmt(nom))}${kv('Akun investor','INV-****4821')}${kv('Mitra','Mitra Investasi Simulasi')}</dl>
+ <div class="mt-4">${bn('info','Pesanan belum berarti investasi berhasil. Pembayaran dilakukan di langkah berikutnya.')}</div>
+ <div class="grid lg:flex gap-3 mt-6"><button data-b="p" data-x="${XB}" ${sd?'disabled':''} onclick="submit()">${sd?SPIN+'Memproses Pesanan...':'Konfirmasi Pesanan'}</button><button data-b="s" data-x="lg:!w-auto" ${sd?'disabled':''} onclick="step=2;render()">Ubah</button><button data-b="s" data-x="lg:!w-auto" ${sd?'disabled':''} onclick="openModal()">Batalkan</button></div>`}
+
+function v4(){
+ return `<div class="flex flex-wrap items-center justify-between gap-2">${H('Pesanan Dibuat')}${bdg('Menunggu Pembayaran','warning')}</div>
+ <dl class="divide-y divide-[#E2E8F0] mt-2">${kv('ID pesanan','ORD-SIM-000123')}${kv('Produk',P[prod].n)}${kv('Nominal',fmt(nom))}${kv('Dibuat','25 Nov 2026, 10.05')}</dl>
+ <p class="text-sm mt-3">Pesanan belum menjadi investasi. Belum ada dana yang dipindahkan.</p>
+ <div class="grid lg:flex gap-3 mt-6"><a href="#pb-30" data-b="p" data-x="${XB}">Lanjutkan ke Pembayaran<i data-lucide="arrow-right" class="w-5 h-5"></i></a></div>`}
+
+function render(){
+ const s=S();
+ $('swl').textContent=s.l;$('sw').classList.add('hidden');
+ document.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('bg-[#48CFCB]/25',b.dataset.k==key));
+ const F=s.full,sn=F?0:step=='req'?1:step;
+ $('steps').classList.toggle('hidden',!!F);
+ $('steps').innerHTML=['Produk','Refleksi','Konfirmasi','Pesanan'].map((t,n)=>{const on=n+1==sn,done=n+1<sn;
+  return `<li class="flex items-center gap-2 ${n?'flex-1':''}">${n?'<span class="flex-1 h-px bg-[#CBD5E1]"></span>':''}<span class="inline-flex items-center gap-2 ${on?'text-[#0F172A]':'text-[#64748B]'}"><span class="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0 ${on?'bg-[#0B192C] text-white':done?'bg-[#48CFCB] text-[#0B192C]':'bg-[#E2E8F0]'}">${n+1}</span><span class="${on?'':'hidden sm:inline'}">${t}</span></span></li>`}).join('');
+ $('banner').innerHTML=s.bn?bn(s.bn[0],s.bn[1],s.bn[2]):s.msg?bn('warning',s.msg):'';
+ $('view').innerHTML=F?`<div class="flex flex-col items-center text-center gap-3"><i data-lucide="${F[0]}" class="w-12 h-12" style="color:${F[4]}"></i><h2 class="font-head font-bold text-2xl text-[#0F172A]">${F[1]}</h2><p class="max-w-md">${F[2]}</p><button data-b="p" data-x="${XB}" onclick="set('default')">${F[3]}</button></div>`
+  :step=='req'?vReq(s):step==1?v1(s):step==2?v2():step==3?v3(s):v4();
+ $('modal').classList.toggle('hidden',!s.modal);
+ const T=$('toast');T.classList.toggle('hidden',!s.toast);clearTimeout(tm);
+ if(s.toast){T.innerHTML=bn(s.toast[0],s.toast[1]);tm=setTimeout(()=>T.classList.add('hidden'),6000)}
+ document.querySelectorAll('[data-b]').forEach(e=>e.className=BASE+' '+B[e.dataset.b]+' '+(e.dataset.x||''));
+ window.lucide&&lucide.createIcons()}
+
+function set(k){key=k;const s=S();step=s.step??1;prod=0;nom=s.nom!==undefined?s.nom:'1000000';ans=s.ans?[...s.ans]:(step>=3&&step!='req'?[...OK]:[null,null,null]);read=step>=3&&step!='req'||(s.ans&&s.ans.includes('n')&&false);touched=false;render();window.scrollTo({top:0})}
+function setProd(i){prod=i;render()}
+function onNom(el){nom=el.value.replace(/\D/g,'').slice(0,12);el.value=nom?(+nom).toLocaleString('id-ID'):'';updNom()}
+function updNom(){const e=touched?nomErr():'';const p=$('e-nom');p.textContent=e;p.classList.toggle('hidden',!e);$('w-nom').classList.toggle('!border-[#EF4444]',!!e)}
+function next1(){touched=true;if(nomErr()){updNom();return}key='sonar';step=2;render();window.scrollTo({top:0})}
+function setAns(i,v){ans[i]=v;if(v=='y')read=read&&ans.includes('n');render()}
+function openModal(){key='cancel';render()}
+function closeModal(){key='confirm';step=3;render()}
+function submit(){key='submitting';step=3;render();setTimeout(()=>set('ok'),1000)}
+
+document.querySelectorAll('[data-logo]').forEach(e=>e.innerHTML=logo(e.dataset.logo=='1'));
+$('sw').innerHTML=Object.entries(STATES).map(([k,s])=>`<button data-k="${k}" onclick="set('${k}')" class="w-full text-left min-h-[48px] px-3 rounded-lg text-sm font-semibold hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25">${s.l}</button>`).join('');
+$('swb').onclick=()=>$('sw').classList.toggle('hidden');
+set('default');
+</script>
+</body>
+</html>

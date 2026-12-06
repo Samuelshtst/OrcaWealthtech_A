@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PB-34 — Penjualan Kembali | Orca Wealthtech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']},colors:{pri:'#0B192C',sec:'#1A5F7A',acc:'#48CFCB',cv:'#F8FAFC',ink:'#0F172A',body:'#334155',mut:'#64748B',mutb:'#F1F5F9',bd:'#CBD5E1',dv:'#E2E8F0',err:'#EF4444',errb:'#FEF2F2',wrn:'#F59E0B',wrnb:'#FFFBEB',ok:'#10B981',okb:'#ECFDF5',inf:'#0284C7',infb:'#F0F9FF'}}}}</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-cv font-sans text-body antialiased">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 48 48"><path fill="currentColor" d="M3 25c5-9 14-15 25-12 5 1 9 4 11 8-3-1-6 0-8 2 1 3 0 6-2 8-3-5-9-8-26-6z"/><path fill="none" stroke="#1A5F7A" stroke-width="2.5" stroke-linecap="round" d="M5 34q4-3 8 0t8 0 8 0 8 0 6 0"/><path fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round" d="M9 39q4-3 8 0t8 0 8 0 6 0"/><path fill="none" stroke="#48CFCB" stroke-width="2.5" stroke-linecap="round" d="M13 44q4-3 8 0t8 0 6 0"/></symbol></svg>
+
+<aside id="sb" class="fixed inset-y-0 left-0 z-40 w-60 -translate-x-full lg:translate-x-0 transition-transform bg-pri text-white p-4 flex flex-col gap-1"></aside>
+
+<header class="lg:hidden sticky top-0 z-30 bg-white border-b border-dv px-4 min-h-[64px] flex items-center justify-between">
+  <div id="lg2"></div>
+  <button aria-label="Menu" onclick="document.getElementById('sb').classList.toggle('-translate-x-full')" class="min-h-[48px] min-w-[48px] grid place-items-center rounded-xl text-pri outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/40"><i data-lucide="menu" class="w-6 h-6"></i></button>
+</header>
+
+<main class="lg:ml-60 px-4 lg:px-8 py-6 pb-32"><div id="app" class="max-w-4xl mx-auto space-y-4"></div></main>
+<div id="sw"></div>
+
+<script>
+const CARD='bg-white rounded-2xl border border-dv shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)] p-5 sm:p-6';
+const FX='outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/40';
+const PB=`min-h-[48px] px-6 rounded-xl bg-pri text-white font-semibold hover:bg-[#162B47] disabled:bg-bd disabled:text-mut disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 w-full sm:w-auto ${FX}`;
+const SB=`min-h-[48px] px-5 rounded-xl border-[1.5px] border-bd bg-white text-pri font-semibold hover:border-pri disabled:text-mut disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 w-full sm:w-auto ${FX}`;
+const I=(n,c='',s='w-5 h-5')=>`<i data-lucide="${n}" class="${s} ${c}"></i>`;
+const SP=I('loader-2','animate-spin');
+const logo=d=>{const k=d?'text-white':'text-pri';return `<span class="flex items-center gap-2"><svg class="w-9 h-9 ${k}"><use href="#orca"/></svg><span class="leading-none"><b class="block font-head text-xl lowercase ${k}">orca</b><span class="block text-[9px] tracking-[.25em] ${k}">WEALTHTECH</span></span><span class="ml-1 rounded-full bg-acc text-pri text-[11px] font-semibold px-2 py-0.5">B2B2C</span></span>`};
+const BD={diajukan:['inf','send','Diajukan ke Mitra'],proses:['inf','loader-2','Diproses Mitra'],ok:['ok','check-circle-2','Pencairan Terkonfirmasi'],tolak:['err','alert-circle','Ditolak Mitra'],review:['wrn','alert-triangle','Perlu Pemeriksaan'],belum:['wrn','clock','Menunggu Pemeriksaan']};
+const badge=k=>{const[c,i,t]=BD[k];return `<span class="inline-flex items-center gap-1.5 rounded-full border border-${c}/40 bg-${c}b px-3 py-1 text-xs font-semibold text-ink">${I(i,'text-'+c,'w-4 h-4')}${t}</span>`};
+const IC={err:'alert-circle',wrn:'alert-triangle',inf:'info',ok:'check-circle-2'};
+const banner=b=>`<div role="alert" class="flex gap-3 rounded-xl border border-${b.t}/40 bg-${b.t}b p-4 text-sm text-ink">${I(IC[b.t],'shrink-0 text-'+b.t)}<div class="grow"><p>${b.x}</p>${b.a?(b.a[1]==='link'?`<a href="#" class="${SB} mt-3">${b.a[0]}</a>`:`<button ${busy?'disabled':''} onclick="chk()" class="${SB} mt-3">${busy?SP+'Memeriksa...':b.a[0]}</button>`):''}</div></div>`;
+const empty=(ic,t,x,cta)=>`<div class="${CARD} text-center py-10"><div class="mx-auto grid place-items-center w-14 h-14 rounded-full bg-mutb text-sec">${I(ic,'','w-7 h-7')}</div><h2 class="mt-4 font-head font-semibold text-lg text-ink">${t}</h2><p class="mt-1 mx-auto max-w-sm text-sm">${x}</p><a href="#" class="${PB} mt-6">${cta}</a></div>`;
+
+const OK={t:'ok'};
+const STATES={
+ default:{l:'Default',view:'ajukan',acc:'ok'},
+ skel:{l:'Loading Data',skel:1},
+ A:{l:'A Tanpa Unit',view:'kosong'},
+ B:{l:'B Input Tidak Valid',view:'ajukan',acc:'ok',amt:'5',mode:'unit',ferr:'Jumlah melebihi unit tersedia atau di bawah batas minimum 10 unit. Perbaiki jumlah Anda.'},
+ unitKurang:{l:'Unit Tidak Cukup',view:'ajukan',acc:'ok',amt:'2.000',mode:'unit',bn:{t:'err',x:'Unit tidak mencukupi atau tidak memenuhi ketentuan, jadi permintaan ditolak.'}},
+ C:{l:'C Rekening Belum Ada',view:'ajukan',acc:'none',bn:{t:'wrn',x:'Anda belum memiliki rekening bank utama terverifikasi. Daftarkan dan verifikasi rekening terlebih dahulu.',a:['Daftarkan Rekening','link']}},
+ D:{l:'D Rekening Tidak Sesuai',view:'ajukan',acc:'bad',bn:{t:'err',x:'Nama pemilik rekening tidak sesuai identitas Anda, jadi tidak dapat dipakai untuk pencairan. Selesaikan verifikasi rekening.',a:['Selesaikan Verifikasi','link']}},
+ sonar:{l:'Sonar',view:'sonar',ans:[null,null,null]},
+ E:{l:'E Sonar Belum Lengkap',view:'sonar',ans:['y',null,null],err:1},
+ F:{l:'F Jawaban Tidak',view:'sonar',ans:['y','y','n']},
+ konfirm:{l:'Konfirmasi Akhir',view:'konfirm'},
+ loadKirim:{l:'Loading Kirim',view:'konfirm',load:'Mengirim Permintaan...'},
+ sukses:{l:'Success Diajukan',view:'status',st:'diajukan',n:1,bn:{t:'ok',x:'Permintaan penjualan kembali diajukan dan diteruskan ke mitra. Status diperbarui sesuai respons mitra.'}},
+ H:{l:'H Diproses',view:'status',st:'proses',n:2,bn:{t:'inf',x:'Diproses Mitra. Dana belum dianggap diterima. Pembaruan terakhir 05 Des 2026, 14:35.'}},
+ G:{l:'G Ditolak / Gagal',view:'status',st:'tolak',n:2,bad:'err',bn:{t:'err',x:'Permintaan ditolak mitra. Alasan: data tidak memenuhi ketentuan mitra. Pencairan belum terjadi dan unit Anda tidak berubah.'}},
+ I:{l:'I Konfirmasi Tidak Cocok',view:'status',st:'review',n:3,bad:'err',bn:{t:'err',x:'Konfirmasi mitra tidak cocok dengan permintaan Anda. Transaksi ditahan untuk pemeriksaan dan belum dianggap selesai.'}},
+ J:{l:'J Rekening Diganti',view:'status',st:'proses',n:2,bn:{t:'inf',x:'Rekening utama Anda berubah, tetapi permintaan ini tetap memakai rekening tujuan yang terikat sebelumnya.'}},
+ K:{l:'K Timeout / Duplikat',view:'status',st:'belum',n:2,bad:'wrn',bn:{t:'wrn',x:'Belum terkonfirmasi. Mitra belum merespons; permintaan tidak dikirim ulang dan tidak diproses ganda.',a:['Periksa Status','chk']}},
+ selesai:{l:'Success Selesai',view:'status',st:'ok',n:4,bn:{t:'ok',x:'Pencairan terkonfirmasi mitra. Nilai pencairan Rp 101.195 ke rekening tujuan Anda.'}}
+};
+const QS=['Apakah keputusan menjual ini sudah sesuai dengan tujuan investasi Anda?','Apakah Anda sudah mempertimbangkan kondisi investasi sebelum memutuskan untuk menjual?','Apakah keputusan menjual ini sudah dipertimbangkan dan bukan semata-mata karena panik atau takut mengalami kerugian?'];
+const STEPS=['Diajukan','Diteruskan ke mitra','Diproses mitra','Pencairan dikonfirmasi'];
+const NAV=[['layout-dashboard','Dashboard'],['pie-chart','Portofolio'],['hand-coins','Penjualan Kembali',1],['history','Riwayat'],['bell','Notifikasi'],['settings','Pengaturan Akun']];
+let busy=false,cur='default',amt='',mode='unit',ferr='',ans=[null,null,null],showErr=false,fin={l:'100,0000 unit',v:'Rp 101.195'},prev='default',swOpen=false;
+
+const num=v=>parseFloat(String(v).replace(/\./g,'').replace(',','.'));
+const rp=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
+const side=()=>`<div class="mb-6 px-1 pt-2">${logo(1)}</div>${NAV.map(([ic,t,a])=>`<a href="#" ${a?'aria-current="page"':''} class="flex items-center gap-3 min-h-[48px] px-3 rounded-lg text-sm font-semibold ${a?'bg-white/10 border-l-4 border-acc':'hover:bg-white/10'}">${I(ic,a?'text-acc':'')}${t}</a>`).join('')}<a href="#" class="mt-auto flex items-center gap-3 min-h-[48px] px-3 rounded-lg text-sm font-semibold hover:bg-white/10">${I('log-out','text-err')}Keluar Akun</a>`;
+const back=(t,g)=>`<button onclick="go('${g}')" class="inline-flex items-center gap-1 min-h-[48px] text-sm font-semibold text-sec rounded-lg ${FX}">${I('arrow-left','','w-4 h-4')}${t}</button>`;
+const row=(a,b)=>`<div><dt class="text-xs text-mut">${a}</dt><dd class="font-semibold text-ink tabular-nums">${b}</dd></div>`;
+const flow=n=>`<ol class="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">${['Ajukan','Refleksi','Konfirmasi'].map((t,i)=>`<li class="inline-flex items-center gap-1.5 ${i<=n?'text-ink':'text-mut'}">${i<n?I('check-circle-2','text-ok','w-4 h-4'):i===n?I('circle-dot','text-sec','w-4 h-4'):I('circle','text-bd','w-4 h-4')}${t}</li>`).join('')}</ol>`;
+const note=`<p class="flex gap-2 text-xs text-mut">${I('shield-check','shrink-0 text-sec','w-4 h-4')}Pencairan mengikuti mitra. Orca tidak menampung dana atau menjamin nilai/waktu.</p>`;
+const accCard=(t)=>`<section class="${CARD}"><h2 class="font-head font-semibold text-lg text-ink">${t}</h2><div class="mt-4 flex items-center gap-3">${I('landmark','text-sec shrink-0','w-6 h-6')}<div><p class="font-semibold text-ink">Bank Syariah Indonesia</p><p class="text-sm tabular-nums">•••• •••• 7890 · a.n. Budi Santoso</p></div></div></section>`;
+
+const vAjukan=s=>{const ok=s.acc==='ok';
+ const form=`<section class="${CARD}"><h2 class="font-head font-semibold text-lg text-ink">Jumlah Penjualan</h2><div role="tablist" class="mt-4 grid grid-cols-2 gap-1 rounded-lg bg-mutb p-1">${[['unit','Jumlah Unit'],['nom','Nominal']].map(([k,t])=>`<button role="tab" aria-selected="${mode===k}" onclick="mode='${k}';ferr='';render()" class="min-h-[48px] rounded-lg border-b-[3px] text-sm font-semibold ${mode===k?'bg-white text-ink border-[#48CFCB]':'border-transparent text-mut'} ${FX}">${t}</button>`).join('')}</div>
+ <span class="mt-4 mb-1.5 block text-sm font-semibold text-ink">${mode==='unit'?'Jumlah Unit':'Nominal (Rp)'} <span class="text-err">*</span></span><label class="flex items-center min-h-[48px] rounded-lg border-[1.5px] ${ferr?'border-err':'border-bd'} bg-white px-4 focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25"><input inputmode="decimal" value="${amt}" oninput="amt=this.value" placeholder="${mode==='unit'?'Contoh: 100,0000':'Contoh: 100.000'}" class="w-full min-h-[48px] bg-transparent text-ink outline-none placeholder:text-mut tabular-nums"><span class="text-sm text-mut">${mode==='unit'?'unit':'Rp'}</span></label>
+ ${ferr?`<p class="mt-1 flex gap-1 text-xs text-err">${I('alert-circle','shrink-0','w-4 h-4')}${ferr}</p>`:`<p class="mt-1 text-xs text-mut">Tersedia 1.482,2800 unit. Min. 10 unit.</p>`}</section>`;
+ const pos=`<section class="${CARD}"><h2 class="font-head font-semibold text-lg text-ink">Posisi Unit RDPU</h2><dl class="mt-4 grid gap-3 sm:grid-cols-2 text-sm">${row('Unit tersedia','1.482,2800')}${row('Nilai indikatif','Rp 1.500.000')}${row('Ketentuan','Min. 10 unit · cut-off 13.00')}${row('Diperbarui','03 Des 2026, 14:20')}</dl></section>`;
+ const acc=ok?`<section class="${CARD}"><div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-head font-semibold text-lg text-ink">Rekening Tujuan Pencairan</h2><span class="inline-flex items-center gap-1.5 rounded-full border border-ok/40 bg-okb px-3 py-1 text-xs font-semibold text-ink">${I('check-circle-2','text-ok','w-4 h-4')}Aktif · Terverifikasi</span></div><div class="mt-4 flex items-center gap-3">${I('landmark','text-sec shrink-0','w-6 h-6')}<div><p class="font-semibold text-ink">Bank Syariah Indonesia</p><p class="text-sm tabular-nums">•••• •••• 7890 · a.n. Budi Santoso</p></div></div></section>`:`<section class="${CARD}"><div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-head font-semibold text-lg text-ink">Rekening Tujuan Pencairan</h2><span class="inline-flex items-center gap-1.5 rounded-full border border-${s.acc==='bad'?'err':'mut'}/40 bg-${s.acc==='bad'?'err':'mut'}b px-3 py-1 text-xs font-semibold text-ink">${I(s.acc==='bad'?'alert-circle':'circle','text-'+(s.acc==='bad'?'err':'mut'),'w-4 h-4')}${s.acc==='bad'?'Tidak Sesuai':'Belum Tersedia'}</span></div><p class="mt-3 text-sm">${s.acc==='bad'?'Rekening ini tidak dapat dipakai sebagai tujuan pencairan.':'Belum ada rekening utama terverifikasi.'}</p></section>`;
+ return `${flow(0)}${s.bn?banner(s.bn):''}<div class="grid gap-4 lg:grid-cols-2 items-start"><div class="space-y-4">${pos}${form}</div><div class="space-y-4">${acc}${note}<button ${ok?'':'disabled'} onclick="sub()" class="${PB}">Lanjutkan</button></div></div>`};
+
+const vSonar=s=>{const all=!ans.includes(null),anyN=ans.includes('n');
+ return `${flow(1)}<h2 class="font-head font-semibold text-lg text-ink">Orca Sonar — Refleksi Sebelum Menjual</h2><div class="space-y-3">${QS.map((q,i)=>`<section class="${CARD}"><p class="text-sm font-semibold text-ink">${i+1}. ${q}</p><div role="group" aria-label="Jawaban ${i+1}" class="mt-3 grid grid-cols-2 gap-3">${[['y','Iya'],['n','Tidak']].map(([k,t])=>`<button aria-pressed="${ans[i]===k}" onclick="ans[${i}]='${k}';showErr=false;render()" class="min-h-[48px] rounded-xl border-[1.5px] text-sm font-semibold inline-flex items-center justify-center gap-2 ${ans[i]===k?'border-[#48CFCB] bg-cv text-ink ring-4 ring-[#48CFCB]/25':'border-bd bg-white text-body hover:border-pri'} ${FX}">${ans[i]===k?I('check','text-sec','w-4 h-4'):''}${t}</button>`).join('')}</div></section>`).join('')}</div>
+ ${all&&anyN?banner({t:'inf',x:'Pertimbangkan kembali keputusan Anda. Anda tetap dapat melanjutkan penjualan setelah membaca pengingat ini.'}):''}${showErr&&!all?`<p role="alert" class="flex gap-1 text-sm text-err">${I('alert-circle','shrink-0','w-4 h-4')}Jawab ketiga pertanyaan refleksi terlebih dahulu untuk melanjutkan.</p>`:''}
+ <div class="flex flex-col-reverse sm:flex-row gap-3"><button onclick="go('default')" class="${SB}">Kembali</button><button onclick="nextS()" class="${PB}">Lanjutkan</button></div>`};
+
+const vKonfirm=s=>`${flow(2)}<div class="grid gap-4 lg:grid-cols-2 items-start"><section class="${CARD}"><h2 class="font-head font-semibold text-lg text-ink">Ringkasan Final</h2><dl class="mt-4 grid gap-3 sm:grid-cols-2 text-sm">${row('Produk','RDPU Pasar Uang')}${row('Jumlah',fin.l)}${row('Nilai indikatif',fin.v)}${row('Biaya','Sesuai ketentuan mitra')}</dl></section><div class="space-y-4">${accCard('Rekening Tujuan (terikat)')}<p class="text-xs text-mut">Tidak berubah otomatis jika rekening utama diganti.</p></div></div>${note}<div class="flex flex-col-reverse sm:flex-row gap-3"><button onclick="go('sonar')" ${s.load?'disabled':''} class="${SB}">Kembali</button>${s.load?`<button disabled class="${PB}">${SP}${s.load}</button>`:`<button onclick="send()" class="${PB}">Konfirmasi Penjualan</button>`}</div>`;
+
+const CHK=['diajukan','proses','belum'];
+const vStatus=s=>{const ok=s.st==='ok';return `${s.bn?banner(s.bn):''}<section class="${CARD}"><div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-head font-semibold text-lg text-ink">Permintaan Penjualan Kembali</h2>${badge(s.st)}</div><dl class="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2 text-sm">${row('ID Permintaan','RDM-20261205-0031')}${row('Jumlah','100,0000 unit')}${row('Ref. Mitra',ok?'EXT-55102':'—')}${row('Diperbarui',ok?'05 Des 2026, 15:10':'05 Des 2026, 14:35')}${ok?row('Nilai Pencairan','Rp 101.195'):''}</dl>${CHK.includes(s.st)&&!(s.bn&&s.bn.a)?`<div class="mt-5"><button ${busy?'disabled':''} onclick="chk()" class="${SB}">${busy?SP+'Memeriksa...':I('refresh-cw')+'Periksa Status'}</button></div>`:''}</section>
+ <div class="grid gap-4 lg:grid-cols-2 items-start"><section class="${CARD}"><h2 class="font-head font-semibold text-lg text-ink">Tahapan Penjualan Kembali</h2><ol class="mt-4">${STEPS.map((t,i)=>{const done=i<s.n,c=i===s.n,bad=c&&s.bad;const ic=done?I('check-circle-2','text-ok'):bad?I(s.bad==='err'?'alert-circle':'alert-triangle','text-'+s.bad):c?I('circle-dot','text-sec'):I('circle','text-bd');return `<li class="flex gap-3"><span class="flex flex-col items-center">${ic}${i<3?`<span class="w-px grow min-h-[16px] ${done?'bg-ok':'bg-dv'}"></span>`:''}</span><p class="${i<3?'pb-4':''} text-sm font-semibold ${done||c?'text-ink':'text-mut'}">${t}</p></li>`}).join('')}</ol></section><div class="space-y-4">${accCard('Rekening Tujuan (terikat)')}<p class="flex gap-2 text-xs text-mut">${I('info','shrink-0','w-4 h-4')}Dana belum dianggap diterima sampai mitra mengonfirmasi pencairan. Rekening tujuan tidak berubah otomatis.</p></div></div>`};
+
+function render(){
+ const s=STATES[cur],st=s.view==='status';
+ document.getElementById('sb').innerHTML=side();
+ const head=st?`${back('Portofolio','default')}<h1 class="font-head font-bold text-2xl lg:text-[28px] tracking-tight text-ink">Status Penjualan Kembali</h1>`:`${back('Portofolio','default')}<h1 class="font-head font-bold text-2xl lg:text-[28px] tracking-tight text-ink">Penjualan Kembali</h1>${s.view==='ajukan'?'<p class="mt-1 text-sm">Pilih jumlah unit atau nominal yang ingin dijual kembali. Nilai indikatif mengikuti data mitra.</p>':''}`;
+ let body=s.skel?'<div class="h-28 rounded-2xl bg-dv animate-pulse"></div>'.repeat(3):s.view==='kosong'?empty('wallet','Belum ada unit yang dapat dijual kembali','Keterangan dari mitra: unit tersedia 0.','Lihat Portofolio'):s.view==='ajukan'?vAjukan(s):s.view==='sonar'?vSonar(s):s.view==='konfirm'?vKonfirm(s):vStatus(s);
+ document.getElementById('app').innerHTML=`<div class="flex items-start justify-between gap-4"><div>${head}</div><button class="hidden lg:inline-flex min-h-[48px] items-center gap-2 px-4 rounded-xl border-[1.5px] border-bd bg-white font-semibold text-pri ${FX}">${I('user-check')}Profil${I('chevron-down','','w-4 h-4')}</button></div><div role="status" class="flex gap-3 rounded-xl border border-inf/40 bg-infb p-4 text-sm text-ink">${I('info','shrink-0 text-inf')}<p>Mode simulasi: respons mitra bukan transaksi penjualan riil.</p></div><div class="space-y-4">${body}</div>`;
+ const pn=document.getElementById('swp'),sc=pn?pn.scrollTop:0;
+ document.getElementById('sw').innerHTML=`<div class="fixed bottom-4 right-4 z-[60] flex flex-col items-end gap-2">${swOpen?`<div id="swp" class="w-[min(20rem,calc(100vw-2rem))] max-h-[60vh] overflow-auto rounded-2xl border border-dv bg-white p-3 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)]"><p class="px-1 pb-2 text-xs font-semibold text-mut">Pratinjau state PB-34</p><div class="grid grid-cols-2 gap-2">${Object.entries(STATES).map(([k,x])=>`<button onclick="go('${k}')" class="min-h-[48px] rounded-lg border px-2 text-left text-xs font-semibold ${k===cur?'border-pri bg-pri text-white':'border-bd bg-white text-body'} ${FX}">${x.l}</button>`).join('')}</div></div>`:''}<button onclick="swOpen=!swOpen;render()" class="min-h-[48px] inline-flex items-center gap-2 rounded-full bg-pri px-5 font-semibold text-white shadow-lg ${FX}">${I('sliders-horizontal')}State</button></div>`;
+ const np=document.getElementById('swp');if(np)np.scrollTop=sc;
+ lucide.createIcons();
+}
+const go=k=>{cur=k;const s=STATES[k];if(s.amt!==undefined)amt=s.amt;if(s.mode)mode=s.mode;if(s.ans)ans=[...s.ans];ferr=s.ferr||'';showErr=!!s.err;render()};
+const sub=()=>{const v=num(amt);ferr=mode==='unit'?(isNaN(v)||v<10||v>1482.28?'Jumlah melebihi unit tersedia atau di bawah batas minimum 10 unit. Perbaiki jumlah Anda.':''):(isNaN(v)||v<=0||v>1500000?'Nominal melebihi nilai indikatif atau tidak valid. Perbaiki nominal Anda.':'');
+ if(ferr){render();return}
+ fin=mode==='unit'?{l:amt+' unit',v:rp(v*1011.95)}:{l:rp(v),v:'Sesuai data mitra'};go('sonar')};
+const nextS=()=>{if(ans.includes(null)){showErr=true;render()}else go('konfirm')};
+const send=()=>{go('loadKirim');setTimeout(()=>{if(cur==='loadKirim')go('sukses')},1500)};
+const chk=()=>{busy=true;render();setTimeout(()=>{busy=false;render()},1200)};
+document.getElementById('lg2').innerHTML=logo(0);
+render();
+</script>
+</body>
+</html>

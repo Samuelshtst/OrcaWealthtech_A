@@ -538,7 +538,10 @@ export async function getPortfolioSummaryBySession(
         sourceUpdatedAt: tx.sourceUpdatedAt,
         lastReceivedAt: tx.lastReceivedAt,
         createdAt: tx.createdAt,
-        isSandboxSimulated: Boolean(tx.idempotencyKey?.startsWith('pb19-sandbox:')),
+        isSandboxSimulated: Boolean(
+          tx.idempotencyKey?.startsWith('pb19-sandbox:') ||
+            tx.idempotencyKey?.startsWith('pb33-payroll:')
+        ),
       }));
 
     // Bila ada snapshot partner yang masih segar, pakai NAB-nya sebagai acuan valuasi

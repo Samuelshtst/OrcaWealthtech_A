@@ -11,6 +11,7 @@ import {
   evaluateCustomerServiceAccess,
   registerCustomerIndividu,
 } from '../server/register-customer';
+import { setOtpContextCookie } from '../server/otp-context';
 import { getCurrentSession } from '../server/session';
 import type {
   IndividuRegistrationResult,
@@ -42,7 +43,15 @@ export async function registerCustomerAction(
     forwarded?.split(',')[0]?.trim() ?? hdrs.get('x-real-ip') ?? null;
   const userAgent = hdrs.get('user-agent')?.slice(0, 512) ?? null;
 
-  return registerCustomerIndividu(parsed.data, { ipAddress, userAgent });
+  const result = await registerCustomerIndividu(parsed.data, { ipAddress, userAgent });
+  if (result.ok && result.userId) {
+    try {
+      await setOtpContextCookie(result.userId, 'REGISTRATION_CONTACT');
+    } catch {
+      // Jangan menggagalkan pendaftaran bila cookie OTP belum dapat diset.
+    }
+  }
+  return result;
 }
 
 /**

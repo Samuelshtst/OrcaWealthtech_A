@@ -235,6 +235,107 @@ async function verifySourceEntityAvailability(record: {
       });
       return Boolean(invitation);
     }
+    case 'kyc_verification': {
+      const kyc = await prisma.kycVerification.findFirst({
+        where: { id: record.sourceEntityId, userId: record.userId },
+        select: { id: true },
+      });
+      return Boolean(kyc);
+    }
+    case 'otp_verification': {
+      const otp = await prisma.otpVerification.findFirst({
+        where: { id: record.sourceEntityId, userId: record.userId },
+        select: { id: true },
+      });
+      return Boolean(otp);
+    }
+    case 'investor_account_request': {
+      const req = await prisma.investorAccountRequest.findFirst({
+        where: { id: record.sourceEntityId, userId: record.userId },
+        select: { id: true },
+      });
+      return Boolean(req);
+    }
+    case 'partner_account_link': {
+      const link = await prisma.partnerAccountLink.findFirst({
+        where: { id: record.sourceEntityId, userId: record.userId },
+        select: { id: true },
+      });
+      return Boolean(link);
+    }
+    case 'investment_order': {
+      const order = await prisma.investmentOrder.findFirst({
+        where: { id: record.sourceEntityId, userId: record.userId },
+        select: { id: true },
+      });
+      return Boolean(order);
+    }
+    case 'payroll_cycle_contribution': {
+      const contrib = await prisma.payrollCycleContribution.findFirst({
+        where: {
+          id: record.sourceEntityId,
+          OR: [
+            { userId: record.userId },
+            { company: { admins: { some: { userId: record.userId, status: 'active' } } } },
+          ],
+        },
+        select: { id: true },
+      });
+      return Boolean(contrib);
+    }
+    case 'payroll_fund_settlement': {
+      const settlement = await prisma.payrollFundSettlement.findFirst({
+        where: {
+          id: record.sourceEntityId,
+          OR: [
+            { userId: record.userId },
+            { company: { admins: { some: { userId: record.userId, status: 'active' } } } },
+          ],
+        },
+        select: { id: true },
+      });
+      return Boolean(settlement);
+    }
+    case 'failed_transaction_incident': {
+      const incident = await prisma.failedTransactionIncident.findFirst({
+        where: {
+          id: record.sourceEntityId,
+          OR: [
+            { userId: record.userId },
+            { company: { admins: { some: { userId: record.userId, status: 'active' } } } },
+            {
+              company: {
+                integrationAccesses: {
+                  some: { userId: record.userId, status: 'active' },
+                },
+              },
+            },
+          ],
+        },
+        select: { id: true },
+      });
+      return Boolean(incident);
+    }
+    case 'transaction_cancellation_refund_request': {
+      const refundReq = await prisma.transactionCancellationRefundRequest.findFirst({
+        where: {
+          id: record.sourceEntityId,
+          OR: [
+            { userId: record.userId },
+            { requestedByUserId: record.userId },
+            {
+              incident: {
+                company: {
+                  admins: { some: { userId: record.userId, status: 'active' } },
+                },
+              },
+            },
+          ],
+        },
+        select: { id: true },
+      });
+      return Boolean(refundReq);
+    }
     default:
       return true;
   }

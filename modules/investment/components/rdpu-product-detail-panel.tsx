@@ -11,10 +11,12 @@ import {
   Landmark,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
 } from 'lucide-react';
 import { Badge } from '@/shared/components/ui/badge';
 import { Card } from '@/shared/components/ui/card';
 import { formatRupiah } from '@/shared/lib/format';
+import { INVESTMENT_ORDER_PATH } from '../constants/investment-order';
 import { PROGRAM_CONSENT_PATH } from '../constants/program-consent';
 import {
   formatBpsToPercent,
@@ -360,6 +362,35 @@ export function RdpuProductDetailPanel({
           </dl>
         </Card>
       </div>
+
+      {/* Kartu Aksi Pembelian Langsung RDPU (PB-29) */}
+      {mode === 'page' && (
+        <Card className="border-orca-border bg-white">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-orca-surface-muted text-orca-secondary">
+                <ShoppingBag className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+              </span>
+              <div>
+                <h3 className="font-heading text-base font-semibold text-orca-ink-heading">
+                  Pesan Pembelian Langsung Produk RDPU
+                </h3>
+                <p className="mt-1 text-xs leading-5 text-orca-ink-body">
+                  Buat pesanan pembelian langsung untuk <strong>{product.name}</strong> (memerlukan
+                  KYC berhasil, akun investor aktif, dan persetujuan investasi).
+                </p>
+              </div>
+            </div>
+            <Link
+              href={`${INVESTMENT_ORDER_PATH}?produk=${encodeURIComponent(product.slug)}`}
+              className="inline-flex min-h-[48px] w-full shrink-0 items-center justify-center gap-2 rounded-orca-btn bg-orca-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-orca-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 sm:w-auto"
+            >
+              <span>Beli Produk Ini</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            </Link>
+          </div>
+        </Card>
+      )}
 
       {/* Kartu Aksi Lanjutan ke Persetujuan Eksplisit PB-16 (khusus karyawan peserta program) */}
       {canStartProgramConsent && mode === 'page' && (

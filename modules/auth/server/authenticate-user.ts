@@ -10,6 +10,7 @@ import type { LoginInput } from '../schemas/login-schema';
 import type { LoginResult } from '../types/login';
 import type { AccountType } from '../types/register';
 import { ACCOUNT_TYPES } from '../types/register';
+import { setOtpContextCookie } from './otp-context';
 import { verifyPassword } from './password';
 import { createUserSession, setSessionCookie } from './session';
 
@@ -51,6 +52,7 @@ export async function verifyAndCreateSession(
     accountType: string;
     accountStatus: string;
     emailVerified: boolean;
+    phoneVerified: boolean;
   } | null = null;
 
   try {
@@ -62,6 +64,7 @@ export async function verifyAndCreateSession(
         accountType: true,
         accountStatus: true,
         emailVerified: true,
+        phoneVerified: true,
       },
     });
   } catch (error) {
@@ -98,7 +101,7 @@ export async function verifyAndCreateSession(
     return { ok: false, code: 'ACCOUNT_DISABLED' };
   }
 
-  if (user.accountStatus !== 'active' || !user.emailVerified) {
+  if (user.accountStatus !== 'active' || (!user.emailVerified && !user.phoneVerified)) {
     return { ok: false, code: 'ACCOUNT_PENDING' };
   }
 
@@ -132,6 +135,21 @@ export async function verifyAndCreateSession(
 export async function authenticateUser(input: LoginInput): Promise<LoginResult> {
   const outcome = await verifyAndCreateSession(input);
   if (!outcome.ok) {
+    // PB-26 (A9): bila kata sandi benar namun akun masih menunggu verifikasi kontak,
+    // siapkan cookie konteks OTP agar pengguna dapat langsung melanjutkan verifikasi.
+    if (outcome.code === 'ACCOUNT_PENDING') {
+      try {
+        const pendingUser = await prisma.user.findUnique({
+          where: { email: input.email },
+          select: { id: true, accountStatus: true },
+        });
+        if (pendingUser && pendingUser.accountStatus === 'pending_verification') {
+          await setOtpContextCookie(pendingUser.id, 'REGISTRATION_CONTACT');
+        }
+      } catch {
+        // Abaikan bila cookie tidak dapat diset di luar konteks request.
+      }
+    }
     return outcome;
   }
 

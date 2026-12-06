@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Bell, CalendarClock, FileCheck, LayoutDashboard, LogOut, PieChart, Radar, Receipt, Target, TrendingUp, User } from 'lucide-react';
+import { Bell, CalendarClock, FileCheck, IdCard, Landmark, LayoutDashboard, LogOut, PieChart, Radar, Receipt, Scale, ShoppingBag, Target, TrendingUp, User } from 'lucide-react';
 import { LogoutConfirmModal } from '@/modules/auth/components/logout-button';
 import { UserProfileMenu } from '@/modules/auth/components/user-profile-menu';
 import { DASHBOARD_ROUTES, LOGOUT_COPY } from '@/modules/auth/constants/login';
@@ -10,6 +10,8 @@ import { ACCOUNT_TYPE_DISPLAY_LABELS, PROFILE_PATH } from '@/modules/auth/consta
 import type { AuthSessionUser } from '@/modules/auth/types/login';
 import { OrcaLogo } from '@/shared/components/brand/orca-logo';
 import { HeaderNotificationBell } from '@/shared/components/notifications/header-notification-bell';
+import { INVESTMENT_ORDER_PATH } from '../constants/investment-order';
+import { INVESTOR_ACCOUNT_PATH } from '../constants/investor-account';
 import { ORCA_GOALS_PATH } from '../constants/orca-goals';
 import { ORCA_STREAM_PATH } from '../constants/orca-stream';
 import { PORTFOLIO_PATH } from '../constants/portfolio';
@@ -19,7 +21,16 @@ import { TRANSACTION_HISTORY_PATH } from '../constants/transaction-history';
 
 interface InvestmentShellProps {
   user: Pick<AuthSessionUser, 'fullName' | 'email' | 'accountType'>;
-  activeNav?: 'produk' | 'program' | 'orca-stream' | 'portofolio' | 'orca-goals' | 'riwayat';
+  activeNav?:
+    | 'produk'
+    | 'program'
+    | 'orca-stream'
+    | 'portofolio'
+    | 'orca-goals'
+    | 'riwayat'
+    | 'akun-investor'
+    | 'pesan-investasi'
+    | 'penanganan-transaksi';
   children: React.ReactNode;
 }
 
@@ -52,6 +63,9 @@ export function InvestmentShell({
   const isPortofolioActive = activeNav === 'portofolio';
   const isOrcaGoalsActive = activeNav === 'orca-goals';
   const isRiwayatActive = activeNav === 'riwayat';
+  const isAkunInvestorActive = activeNav === 'akun-investor';
+  const isPesanInvestasiActive = activeNav === 'pesan-investasi';
+  const isPenangananTransaksiActive = activeNav === 'penanganan-transaksi';
   const canViewHistory = user.accountType === 'employee' || user.accountType === 'individual';
 
   return (
@@ -186,6 +200,65 @@ export function InvestmentShell({
               <Bell className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
               <span>Notifikasi</span>
             </Link>
+            {canViewHistory && (
+              <>
+                <Link
+                  href="/verifikasi-kyc"
+                  className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+                >
+                  <IdCard className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Verifikasi KYC</span>
+                </Link>
+                <Link
+                  href={INVESTOR_ACCOUNT_PATH}
+                  aria-current={isAkunInvestorActive ? 'page' : undefined}
+                  className={`flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
+                    isAkunInvestorActive
+                      ? 'border-orca-accent bg-white/10 text-white'
+                      : 'border-transparent text-orca-border hover:bg-white/10 hover:text-white focus-visible:border-orca-accent'
+                  }`}
+                >
+                  <Landmark
+                    className={`h-5 w-5 shrink-0 ${isAkunInvestorActive ? 'text-orca-accent' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span>Akun Investor</span>
+                </Link>
+                <Link
+                  href={INVESTMENT_ORDER_PATH}
+                  aria-current={isPesanInvestasiActive ? 'page' : undefined}
+                  className={`flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
+                    isPesanInvestasiActive
+                      ? 'border-orca-accent bg-white/10 text-white'
+                      : 'border-transparent text-orca-border hover:bg-white/10 hover:text-white focus-visible:border-orca-accent'
+                  }`}
+                >
+                  <ShoppingBag
+                    className={`h-5 w-5 shrink-0 ${isPesanInvestasiActive ? 'text-orca-accent' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span>Beli Reksa Dana</span>
+                </Link>
+                <Link
+                  href="/penanganan-transaksi"
+                  aria-current={isPenangananTransaksiActive ? 'page' : undefined}
+                  className={`flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
+                    isPenangananTransaksiActive
+                      ? 'border-orca-accent bg-white/10 text-white'
+                      : 'border-transparent text-orca-border hover:bg-white/10 hover:text-white focus-visible:border-orca-accent'
+                  }`}
+                >
+                  <Scale
+                    className={`h-5 w-5 shrink-0 ${isPenangananTransaksiActive ? 'text-orca-accent' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span>Transaksi Bermasalah</span>
+                </Link>
+              </>
+            )}
             <Link
               href={PROFILE_PATH}
               className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"

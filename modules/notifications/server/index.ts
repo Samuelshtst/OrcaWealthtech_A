@@ -4,6 +4,12 @@ export {
   notifyInstructionEvent,
   notifyTransactionEvent,
   notifySecurityEvent,
+  notifyKycEvent,
+  notifyInvestorAccountEvent,
+  notifyInvestmentOrderEvent,
+  notifyPayrollCycleEvent,
+  notifyPayrollSettlementEvent,
+  notifyTransactionResolutionEvent,
   type CreateNotificationOptions,
   type ExternalChannelDispatchOutcome,
   type ExternalChannelDispatcher,
@@ -11,6 +17,12 @@ export {
   type InstructionNotificationPayload,
   type TransactionNotificationPayload,
   type SecurityNotificationPayload,
+  type KycNotificationPayload,
+  type InvestorAccountNotificationPayload,
+  type InvestmentOrderNotificationPayload,
+  type PayrollCycleNotificationPayload,
+  type PayrollSettlementNotificationPayload,
+  type TransactionResolutionNotificationPayload,
 } from './create-notification';
 
 export {

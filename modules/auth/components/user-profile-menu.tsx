@@ -2,8 +2,9 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ChevronDown, Lock, LogOut, ShieldCheck, User } from 'lucide-react';
+import { ChevronDown, IdCard, Landmark, Lock, LogOut, ShieldCheck, User } from 'lucide-react';
 import { getAccountTypeOption } from '../constants/account-types';
+import { KYC_VERIFY_PATH } from '../constants/kyc';
 import { LOGOUT_COPY } from '../constants/login';
 import { PROFILE_PATH } from '../constants/profile';
 import { ACTIVITY_PATH, SECURITY_PATH } from '../constants/security';
@@ -111,6 +112,29 @@ export function UserProfileMenu({ user }: UserProfileMenuProps) {
             <User className="h-5 w-5 shrink-0 text-orca-secondary" strokeWidth={2} aria-hidden="true" />
             <span>Profil Saya</span>
           </Link>
+
+          {user.accountType !== 'company_admin' && (
+            <>
+              <Link
+                href={KYC_VERIFY_PATH}
+                role="menuitem"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex min-h-[48px] w-full items-center gap-2.5 rounded-orca-input px-3 text-left text-sm font-semibold text-orca-ink-heading transition-colors hover:bg-orca-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent"
+              >
+                <IdCard className="h-5 w-5 shrink-0 text-orca-secondary" strokeWidth={2} aria-hidden="true" />
+                <span>Verifikasi KYC</span>
+              </Link>
+              <Link
+                href="/akun-investor"
+                role="menuitem"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex min-h-[48px] w-full items-center gap-2.5 rounded-orca-input px-3 text-left text-sm font-semibold text-orca-ink-heading transition-colors hover:bg-orca-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent"
+              >
+                <Landmark className="h-5 w-5 shrink-0 text-orca-secondary" strokeWidth={2} aria-hidden="true" />
+                <span>Akun Investor</span>
+              </Link>
+            </>
+          )}
 
           <Link
             href={SECURITY_PATH}

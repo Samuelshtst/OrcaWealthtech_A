@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PB-27 — Verifikasi KYC melalui Mitra | Orca Wealthtech</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{head:['"Plus Jakarta Sans"','sans-serif'],sans:['Inter','sans-serif']}}}}</script>
+</head>
+<body class="bg-[#F8FAFC] text-[#334155] font-sans min-h-screen">
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="orca" viewBox="0 0 48 48"><path fill="currentColor" d="M4 25C9 9 26 4 36 14c2 2 4 3 8 3-2 3-5 4-8 3 0 6-5 10-11 9 2-4 1-8-3-10-5-2-10 0-14 5z"/><path d="M4 34q5-4 10 0t10 0t10 0t10 0" stroke="#1A5F7A" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M4 39q5-4 10 0t10 0t10 0t10 0" stroke="#48CFCB" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M4 44q5-4 10 0t10 0t10 0t10 0" stroke="#48CFCB" fill="none" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>
+
+<div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-md z-50 shadow-lg"></div>
+
+<div class="lg:flex min-h-screen">
+  <aside class="hidden lg:flex flex-col w-60 shrink-0 bg-[#0B192C] p-4 sticky top-0 h-screen">
+    <div data-logo="1" class="flex items-center gap-2 px-2 py-4"></div>
+    <nav class="flex flex-col gap-1 mt-4">
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layout-dashboard" class="w-5 h-5"></i>Dashboard</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="waves" class="w-5 h-5"></i>Orca Stream</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-white/80 hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="pie-chart" class="w-5 h-5"></i>Portofolio</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg bg-white/10 text-white border-l-2 border-[#48CFCB] font-semibold text-sm"><i data-lucide="shield-check" class="w-5 h-5"></i>Verifikasi KYC</a>
+      <a href="#" class="min-h-[48px] flex items-center gap-3 px-3 rounded-lg text-[#EF4444] hover:bg-white/10 font-semibold text-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="log-out" class="w-5 h-5"></i>Keluar Akun</a>
+    </nav>
+  </aside>
+
+  <div class="flex-1 min-w-0">
+    <header class="lg:hidden bg-white border-b border-[#E2E8F0] px-4 h-14 flex items-center gap-2"><div data-logo="0" class="flex items-center gap-2"></div></header>
+    <header class="hidden lg:flex items-center justify-between bg-white border-b border-[#E2E8F0] px-8 h-16 text-sm">
+      <p class="text-[#64748B]">Orca Stream <span class="mx-1">/</span> <span class="text-[#0F172A] font-semibold">Verifikasi KYC</span></p>
+      <button class="min-h-[48px] flex items-center gap-2 px-3 rounded-lg hover:bg-[#F1F5F9] font-semibold text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="circle-user" class="w-5 h-5"></i>Budi Santoso<i data-lucide="chevron-down" class="w-4 h-4"></i></button>
+    </header>
+
+    <main class="max-w-[720px] mx-auto p-4 pb-32 lg:p-8 lg:pb-12">
+      <h1 class="font-head font-bold text-2xl lg:text-[28px] leading-8 lg:leading-9 tracking-tight text-[#0F172A]">Verifikasi Identitas (KYC)</h1>
+      <p class="flex items-center gap-2 text-xs text-[#0284C7] font-semibold mt-2"><i data-lucide="flask-conical" class="w-4 h-4 shrink-0"></i>Mode simulasi: hasil ini bukan verifikasi KYC resmi.</p>
+      <ol id="steps" class="mt-5 flex items-center gap-2 text-xs font-semibold" aria-label="Langkah verifikasi"></ol>
+      <div id="banner" class="mt-4"></div>
+      <div id="view" class="mt-4"></div>
+    </main>
+  </div>
+</div>
+
+<div class="fixed bottom-[96px] lg:bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+  <div id="sw" class="hidden w-72 max-h-[60vh] overflow-auto bg-white border border-[#E2E8F0] rounded-2xl p-2 shadow-[0_20px_25px_-5px_rgba(11,25,44,0.15)] focus-within:border-[#48CFCB]"></div>
+  <button id="swb" class="min-h-[48px] flex items-center gap-2 px-4 rounded-full bg-[#0B192C] text-white font-semibold text-sm shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25"><i data-lucide="layers" class="w-5 h-5"></i>State: <span id="swl">Default</span></button>
+</div>
+
+<script>
+const V={nama:'Budi Santoso',nik:'3174012503950001',tgl:'1995-03-25',doc:'ktp-budi.jpg'};
+const STATES={
+default:{l:'Default (Informasi & persetujuan)',view:'info'},
+loading:{l:'Loading data',view:'status',load:1},
+empty:{l:'Empty: belum ada pengajuan',view:'status'},
+noconsent:{l:'A Tidak menyetujui',view:'info',hint:1},
+form:{l:'Formulir data & dokumen',view:'form'},
+bnama:{l:'B Nama kosong',view:'form',val:{...V,nama:''},err:{nama:'Nama sesuai identitas wajib diisi.'}},
+bnik:{l:'B Nomor identitas tidak valid',view:'form',val:{...V,nik:'31740125'},err:{nik:'Nomor identitas harus 16 digit angka.'}},
+btgl:{l:'B Tanggal lahir tidak valid',view:'form',val:{...V,tgl:''},err:{tgl:'Masukkan tanggal lahir yang valid.'}},
+bdoc:{l:'B Dokumen belum diunggah',view:'form',val:{...V,doc:''},err:{doc:'Unggah foto dokumen identitas (JPG/PNG, maks 5 MB).'}},
+bfmt:{l:'B Format file tidak sesuai',view:'form',val:{...V,doc:'ktp-budi.pdf'},err:{doc:'Format file tidak didukung. Gunakan JPG atau PNG.'}},
+sending:{l:'Loading: Mengirim pengajuan',view:'form',val:V,sending:1},
+dup:{l:'Pengajuan berulang (idempotensi)',view:'form',val:V,dup:1},
+pending:{l:'Menunggu Verifikasi',view:'status',st:'pending'},
+refresh:{l:'Loading: Muat ulang status',view:'status',st:'pending',ref:1},
+ok:{l:'Success: Berhasil',view:'status',st:'approved',toast:'Verifikasi identitas Anda dinyatakan berhasil oleh Mitra KYC Simulasi.'},
+needs:{l:'Perlu Perbaikan',view:'status',st:'needs'},
+rej:{l:'Ditolak',view:'status',st:'rejected'},
+rejno:{l:'Ditolak: ajukan ulang tidak diizinkan',view:'status',st:'rejected',noretry:1},
+timeout:{l:'Timeout / layanan mitra tidak tersedia',view:'status',st:'pending',bn:['error','Layanan verifikasi belum dapat dihubungi. Status Anda belum berhasil. Silakan coba lagi nanti.',1]},
+invalid:{l:'Respons mitra tidak valid',view:'status',st:'pending',bn:['warning','Pembaruan status tidak dapat diverifikasi dan belum kami gunakan. Status Anda belum berhasil.']},
+tx:{l:'AC-4 Transaksi tertahan',view:'tx',bn:['warning','Transaksi belum dapat dilanjutkan. Selesaikan verifikasi KYC terlebih dahulu.']}
+};
+const ST={
+pending:{b:'Menunggu Verifikasi',k:'warning',i:'clock',t:'Pengajuan Anda sedang diperiksa oleh mitra. Hasil pemeriksaan ditentukan oleh mitra KYC.'},
+approved:{b:'Berhasil',k:'success',i:'check-circle-2',t:'Verifikasi identitas Anda dinyatakan berhasil oleh Mitra KYC Simulasi.'},
+needs:{b:'Perlu Perbaikan',k:'error',i:'alert-circle',t:'Verifikasi memerlukan perbaikan. Lengkapi data berikut:',ex:['Foto dokumen identitas terlihat buram atau terpotong.','Pastikan seluruh sisi dokumen terlihat jelas.']},
+rejected:{b:'Ditolak',k:'error',i:'x-circle',t:'Verifikasi identitas tidak dapat dilanjutkan. Anda belum dapat melanjutkan transaksi yang mensyaratkan KYC.'}
+};
+const HIS={
+pending:[['25 Nov 2026, 10.05','Diajukan','pending']],
+approved:[['25 Nov 2026, 10.20','Disetujui mitra','approved'],['25 Nov 2026, 10.05','Diajukan','pending']],
+needs:[['25 Nov 2026, 10.40','Mitra meminta perbaikan','needs'],['25 Nov 2026, 10.05','Diajukan','pending']],
+rejected:[['25 Nov 2026, 10.40','Ditolak mitra','rejected'],['25 Nov 2026, 10.05','Diajukan','pending']]
+};
+const $=i=>document.getElementById(i);
+const C={info:['#0284C7','#F0F9FF','info'],warning:['#F59E0B','#FFFBEB','alert-triangle'],error:['#EF4444','#FEF2F2','alert-circle'],success:['#10B981','#ECFDF5','check-circle-2']};
+const BASE='min-h-[48px] w-full rounded-xl px-4 font-semibold text-base inline-flex items-center justify-center gap-2 transition disabled:bg-[#CBD5E1] disabled:text-[#64748B] disabled:border-transparent disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25';
+const B={p:'bg-[#0B192C] hover:bg-[#162B47] text-white',s:'bg-white border-[1.5px] border-[#CBD5E1] text-[#0B192C] hover:bg-[#F1F5F9]'};
+const WR='flex items-center gap-2 min-h-[48px] bg-white border-[1.5px] border-[#CBD5E1] rounded-lg px-4 focus-within:border-[#48CFCB] focus-within:ring-4 focus-within:ring-[#48CFCB]/25';
+const CARD='bg-white border border-[#E2E8F0] rounded-2xl p-5 lg:p-8 shadow-[0_4px_20px_-2px_rgba(11,25,44,0.06)]';
+const INP='flex-1 min-w-0 min-h-[48px] bg-transparent outline-none text-[#0F172A] placeholder:text-[#64748B] disabled:text-[#64748B]';
+const SPIN='<i data-lucide="loader-2" class="animate-spin w-5 h-5"></i>';
+const X='!w-auto flex-1 lg:flex-none lg:min-w-[160px]';
+const logo=r=>{const k=r?'text-white':'text-[#0B192C]';return `<svg class="w-9 h-9 ${k}"><use href="#orca"/></svg><div class="leading-none"><div class="font-head font-bold text-xl ${k}">orca</div><div class="text-[8px] tracking-[0.25em] font-semibold ${k}">WEALTHTECH</div></div><span class="ml-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[#48CFCB] text-[#0B192C]">B2B2C</span>`};
+const bn=(t,x,r)=>{const[c,g,i]=C[t];return `<div role="alert" class="flex gap-3 rounded-xl border p-4 text-sm" style="border-color:${c};background:${g}"><i data-lucide="${i}" class="w-5 h-5 shrink-0" style="color:${c}"></i><div class="flex-1"><p>${x}</p>${r?`<button data-b="s" data-x="mt-3 !w-auto" onclick="retry()">Coba Lagi</button>`:''}</div></div>`};
+
+let key='default',consent=false,formVal={...V},tm;
+const S=()=>STATES[key];
+
+function renderSteps(){
+ const s=S();
+ const activeStep=s.view=='info'?1:(s.view=='form'?2:3);
+ const st=['Informasi','Data & Dokumen','Status'];
+ $('steps').innerHTML=st.map((t,i)=>{
+  const n=i+1;
+  const isCur=n===activeStep;
+  const isDone=n<activeStep;
+  const cls=isCur?'bg-[#0B192C] text-white':(isDone?'bg-[#48CFCB] text-[#0B192C]':'bg-[#E2E8F0] text-[#64748B]');
+  return `<li class="flex items-center gap-1.5"><span class="w-6 h-6 rounded-full inline-flex items-center justify-center font-bold text-xs ${cls}">${n}</span><span class="${isCur?'text-[#0F172A] font-bold':'text-[#64748B]'}">${t}</span>${n<3?'<span class="text-[#CBD5E1] mx-1">—</span>':''}</li>`;
+ }).join('');
+}
+
+function render(){
+ const s=S();
+ $('swl').textContent=s.l;$('sw').classList.add('hidden');
+ document.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('bg-[#48CFCB]/25',b.dataset.k==key));
+
+ const T=$('toast');T.classList.toggle('hidden',!s.toast);clearTimeout(tm);
+ if(s.toast){T.innerHTML=bn('success',s.toast);tm=setTimeout(()=>T.classList.add('hidden'),6000)}
+
+ $('banner').innerHTML=s.bn?bn(s.bn[0],s.bn[1],s.bn[2]):'';
+ renderSteps();
+
+ let h='';
+ if(s.view==='tx'){
+  h=`<div class="${CARD}">
+   <h2 class="font-head font-bold text-xl text-[#0F172A] mb-4">Mulai Investasi — Pembelian Reksa Dana</h2>
+   <div class="p-4 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] mb-6">
+    <p class="text-sm font-semibold text-[#0F172A]">Reksa Dana Pasar Uang Equity Fund</p>
+    <p class="text-xs text-[#64748B]">Nominal: Rp 1.000.000</p>
+   </div>
+   <div class="flex flex-col sm:flex-row gap-3">
+    <button data-b="p" data-x="${X}" onclick="set('default')">Mulai Verifikasi KYC</button>
+    <button data-b="s" data-x="${X}" onclick="set('default')">Kembali</button>
+   </div>
+  </div>`;
+ }else if(s.view==='info'){
+  const hintErr=s.hint&&!consent;
+  h=`<div class="${CARD}">
+   <h2 class="font-head font-bold text-xl text-[#0F172A] mb-3">Informasi dan Persetujuan Data Identitas</h2>
+   <p class="text-sm text-[#334155] leading-relaxed mb-4">Tujuan: memastikan identitas Anda diverifikasi secara resmi oleh <b class="text-[#0F172A]">Mitra KYC Simulasi</b> sesuai regulasi yang berlaku.</p>
+   
+   <div class="p-4 bg-[#F1F5F9] rounded-xl mb-6 text-sm text-[#334155] space-y-2">
+    <p class="font-semibold text-[#0F172A]">Data yang akan digunakan:</p>
+    <ul class="list-disc list-inside space-y-1 text-[#64748B]">
+     <li>Nama lengkap & Nomor Induk Kependudukan (NIK)</li>
+     <li>Tanggal lahir sesuai dokumen resmi</li>
+     <li>Foto/Scan dokumen identitas asli (KTP)</li>
+    </ul>
+   </div>
+
+   <label class="flex items-start gap-3 p-4 border rounded-xl cursor-pointer ${hintErr?'border-[#EF4444] bg-[#FEF2F2]':'border-[#E2E8F0] bg-white'} mb-6">
+    <input type="checkbox" id="cbox" ${consent?'checked':''} onchange="consent=this.checked;render()" class="mt-1 w-5 h-5 accent-[#0B192C] rounded">
+    <span class="text-sm text-[#0F172A]">Saya menyetujui pemrosesan data identitas saya untuk keperluan verifikasi KYC oleh mitra terpilih.</span>
+   </label>
+   ${hintErr?'<p class="text-xs text-[#EF4444] -mt-4 mb-6" role="alert">Centang persetujuan untuk melanjutkan. Data Anda belum dikirim ke mitra.</p>':''}
+
+   <p class="text-xs text-[#64748B] mb-6 flex items-center gap-1.5"><i data-lucide="shield-check" class="w-4 h-4 text-[#0284C7] shrink-0"></i>Data identitas Anda dilindungi dan hanya digunakan untuk verifikasi KYC.</p>
+
+   <div class="flex flex-col sm:flex-row gap-3">
+    <button data-b="p" data-x="${X}" ${!consent?'disabled':''} onclick="set('form')">Lanjutkan</button>
+    <button data-b="s" data-x="${X}" onclick="set('default')">Kembali</button>
+   </div>
+  </div>`;
+ }else if(s.view==='form'){
+  const val=s.val||formVal;
+  const err=s.err||{};
+  h=`<div class="${CARD}">
+   <button onclick="set('default')" class="text-xs font-semibold text-[#0284C7] hover:underline flex items-center gap-1 mb-4"><i data-lucide="arrow-left" class="w-4 h-4"></i>Kembali ke Informasi</button>
+   <h2 class="font-head font-bold text-xl text-[#0F172A] mb-6">Formulir Data & Dokumen Identitas</h2>
+
+   ${s.dup?`<div class="mb-6">${bn('warning','Pengajuan Anda sudah tercatat. Mohon tunggu, jangan kirim ulang.')}</div>`:''}
+
+   <div class="space-y-4">
+    <div>
+     <label class="block text-sm font-semibold text-[#0F172A] mb-1">Nama sesuai identitas *</label>
+     <div class="${WR} ${err.nama?'!border-[#EF4444]':''}"><input type="text" value="${val.nama||''}" placeholder="Contoh: Budi Santoso" class="${INP}"></div>
+     ${err.nama?`<p class="text-xs text-[#EF4444] mt-1">${err.nama}</p>`:''}
+    </div>
+
+    <div>
+     <label class="block text-sm font-semibold text-[#0F172A] mb-1">Nomor identitas (NIK) *</label>
+     <div class="${WR} ${err.nik?'!border-[#EF4444]':''}"><input type="text" maxlength="16" value="${val.nik||''}" placeholder="16 digit NIK KTP" class="${INP}"></div>
+     ${err.nik?`<p class="text-xs text-[#EF4444] mt-1">${err.nik}</p>`:''}
+    </div>
+
+    <div>
+     <label class="block text-sm font-semibold text-[#0F172A] mb-1">Tanggal lahir *</label>
+     <div class="${WR} ${err.tgl?'!border-[#EF4444]':''}"><input type="date" value="${val.tgl||''}" class="${INP}"></div>
+     ${err.tgl?`<p class="text-xs text-[#EF4444] mt-1">${err.tgl}</p>`:''}
+    </div>
+
+    <div>
+     <label class="block text-sm font-semibold text-[#0F172A] mb-1">Dokumen identitas (KTP) *</label>
+     <div class="border-2 border-dashed ${err.doc?'border-[#EF4444] bg-[#FEF2F2]':'border-[#CBD5E1] bg-[#F8FAFC]'} rounded-xl p-6 text-center">
+      <i data-lucide="upload-cloud" class="w-8 h-8 text-[#64748B] mx-auto mb-2"></i>
+      <p class="text-sm font-semibold text-[#0F172A]">${val.doc||'Unggah Foto KTP'}</p>
+      <p class="text-xs text-[#64748B] mt-1">Format JPG atau PNG, maksimal 5 MB</p>
+     </div>
+     ${err.doc?`<p class="text-xs text-[#EF4444] mt-1">${err.doc}</p>`:''}
+    </div>
+   </div>
+
+   <div class="flex flex-col sm:flex-row gap-3 mt-8">
+    <button data-b="p" data-x="${X}" ${s.sending?'disabled':''} onclick="submitForm()">${s.sending?SPIN+'Mengirim Pengajuan...':'Ajukan Verifikasi'}</button>
+    <button data-b="s" data-x="${X}" ${s.sending?'disabled':''} onclick="set('default')">Batalkan</button>
+   </div>
+  </div>`;
+ }else if(s.view==='status'){
+  if(s.load){
+   h=`<div class="${CARD} animate-pulse space-y-4">
+    <div class="h-6 bg-[#E2E8F0] rounded w-1/3"></div>
+    <div class="h-20 bg-[#E2E8F0] rounded-xl"></div>
+    <div class="h-32 bg-[#E2E8F0] rounded-xl"></div>
+    <p class="text-sm text-[#64748B]">Memuat status verifikasi...</p>
+   </div>`;
+  }else if(!s.st){
+   h=`<div class="${CARD} text-center py-12">
+    <i data-lucide="file-question" class="w-12 h-12 text-[#64748B] mx-auto mb-3"></i>
+    <h2 class="font-head font-bold text-xl text-[#0F172A]">Belum Ada Pengajuan KYC</h2>
+    <p class="text-sm text-[#64748B] mt-1 mb-6">Anda belum pernah mengajukan verifikasi identitas.</p>
+    <button data-b="p" data-x="${X} mx-auto" onclick="set('default')">Mulai Verifikasi</button>
+   </div>`;
+  }else{
+   const stInfo=ST[s.st];
+   const[col,bg,icon]=C[stInfo.k];
+   const history=HIS[s.st]||HIS.pending;
+
+   h=`<div class="${CARD}">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] pb-6 mb-6">
+     <div>
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold" style="color:${col};background:${bg}">
+       <i data-lucide="${icon}" class="w-4 h-4"></i>${stInfo.b}
+      </span>
+      <h2 class="font-head font-bold text-xl text-[#0F172A] mt-2">Status Pengajuan Identitas</h2>
+      <p class="text-xs text-[#64748B] mt-0.5">ID Referensi: <b class="text-[#0F172A] font-mono">KYC-2026-88491</b></p>
+     </div>
+     <div class="text-xs text-[#64748B] text-left sm:text-right">
+      <p>Diajukan: <b>25 Nov 2026, 10:05 WIB</b></p>
+      <p>Mitra: <b>PT Verifikasi Mitra Sejahtera</b></p>
+     </div>
+    </div>
+
+    <div role="alert" class="flex gap-3 rounded-xl border p-4 text-sm mb-6" style="border-color:${col};background:${bg}">
+     <i data-lucide="${icon}" class="w-5 h-5 shrink-0" style="color:${col}"></i>
+     <div class="flex-1">
+      <p class="font-semibold" style="color:${col}">${stInfo.t}</p>
+      ${stInfo.ex?`<ul class="list-disc list-inside mt-2 text-xs space-y-1 text-[#334155]">${stInfo.ex.map(e=>`<li>${e}</li>`).join('')}</ul>`:''}
+     </div>
+    </div>
+
+    <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 mb-6">
+     <h3 class="text-xs font-bold text-[#64748B] uppercase tracking-wider mb-2">Ringkasan Data Terverifikasi</h3>
+     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+      <div><span class="text-[#64748B]">Nama:</span> <b class="text-[#0F172A]">Budi Santoso</b></div>
+      <div><span class="text-[#64748B]">NIK:</span> <b class="text-[#0F172A] font-mono">3174********0001</b></div>
+     </div>
+    </div>
+
+    <div class="mb-6">
+     <h3 class="text-sm font-semibold text-[#0F172A] mb-3">Riwayat Pengajuan</h3>
+     <div class="border border-[#E2E8F0] rounded-xl overflow-hidden text-xs">
+      ${history.map(([t,a,sKey])=>{
+       const st=ST[sKey];
+       const[c,g]=C[st.k];
+       return `<div class="flex items-center justify-between p-3 border-b border-[#E2E8F0] last:border-b-0 bg-white">
+        <div><p class="font-semibold text-[#0F172A]">${a}</p><p class="text-[#64748B] text-[11px]">${t}</p></div>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold" style="color:${c};background:${g}">${st.b}</span>
+       </div>`;
+      }).join('')}
+     </div>
+    </div>
+
+    <div class="flex flex-col sm:flex-row gap-3 pt-2 border-t border-[#E2E8F0]">
+     ${s.st==='approved'?`<button data-b="p" data-x="${X}" onclick="set('tx')">Ke Dashboard / Investasi</button>`:''}
+     ${s.st==='needs'?`<button data-b="p" data-x="${X}" onclick="set('form')">Perbarui Data</button>`:''}
+     ${s.st==='rejected'&&!s.noretry?`<button data-b="p" data-x="${X}" onclick="set('form')">Ajukan Ulang</button>`:''}
+     ${s.st==='pending'?`<button data-b="p" data-x="${X}" ${s.ref?'disabled':''} onclick="refreshStatus()">${s.ref?SPIN+'Memperbarui...':'Muat Ulang Status'}</button>`:''}
+     <button data-b="s" data-x="${X}" onclick="void 0"><i data-lucide="life-buoy" class="w-4 h-4"></i>Hubungi Bantuan</button>
+    </div>
+   </div>`;
+  }
+ }
+
+ $('view').innerHTML=h;
+ document.querySelectorAll('[data-b]').forEach(e=>e.className=BASE+' '+B[e.dataset.b]+' '+(e.dataset.x||''));
+ window.lucide&&lucide.createIcons();
+}
+
+function set(k){key=k;render()}
+function retry(){set('pending')}
+function submitForm(){set('sending');setTimeout(()=>set('pending'),1200)}
+function refreshStatus(){set('refresh');setTimeout(()=>set('ok'),1200)}
+
+$('sw').innerHTML=Object.entries(STATES).map(([k,s])=>`<button data-k="${k}" onclick="set('${k}')" class="w-full text-left min-h-[48px] px-3 rounded-lg text-sm font-semibold hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#48CFCB]/25">${s.l}</button>`).join('');
+$('swb').onclick=()=>$('sw').classList.toggle('hidden');
+document.querySelectorAll('[data-logo]').forEach(e=>e.innerHTML=logo(e.dataset.logo=='1'));
+
+set('default');
+</script>
+</body>
+</html>

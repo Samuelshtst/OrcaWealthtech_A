@@ -43,3 +43,15 @@ export * from './utils/orca-goals-calculator';
 export * from './schemas/orca-goals-schema';
 export { OrcaGoalsView } from './views/orca-goals-view';
 export { OrcaGoalsLoading } from './views/orca-goals-loading';
+
+export * from './types/investor-account';
+export * from './constants/investor-account';
+export * from './schemas/investor-account-schema';
+export { InvestorAccountView } from './views/investor-account-view';
+export { InvestorAccountLoading } from './views/investor-account-loading';
+
+export * from './types/investment-order';
+export * from './constants/investment-order';
+export * from './schemas/investment-order-schema';
+export { InvestmentOrderView } from './views/investment-order-view';
+export { InvestmentOrderLoading } from './views/investment-order-loading';

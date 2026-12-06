@@ -738,3 +738,464 @@ export async function notifySecurityEvent(
     options
   );
 }
+
+export interface KycNotificationPayload {
+  recipientUserId: string;
+  recipientRole: 'employee' | 'individual';
+  kycVerificationId: string;
+  referenceCode: string;
+  outcome: 'submitted' | 'pending' | 'approved' | 'needs_correction' | 'rejected';
+  partnerName?: string | null;
+  safeReason?: string | null;
+  idempotencyKey?: string;
+  externalChannels?: NotificationExternalChannel[];
+}
+
+/**
+ * Helper lintas modul untuk event pengajuan & perubahan status verifikasi KYC (PB-27).
+ * Konten tidak pernah menyertakan NIK mentah atau detail dokumen identitas sensitif.
+ */
+export async function notifyKycEvent(
+  payload: KycNotificationPayload,
+  options?: CreateNotificationOptions
+): Promise<CreateNotificationResult> {
+  const partnerLabel = payload.partnerName?.trim() || 'mitra KYC';
+  const reasonSuffix = payload.safeReason?.trim() ? ` ${payload.safeReason.trim()}` : '';
+
+  const templates: Record<
+    KycNotificationPayload['outcome'],
+    { eventType: string; title: string; body: string }
+  > = {
+    submitted: {
+      eventType: NOTIFICATION_EVENT_TYPES.KYC_SUBMITTED,
+      title: 'Pengajuan verifikasi KYC diterima',
+      body: `Pengajuan verifikasi identitas (${payload.referenceCode}) sedang diteruskan ke ${partnerLabel}. Buka halaman KYC untuk memantau statusnya.`,
+    },
+    pending: {
+      eventType: NOTIFICATION_EVENT_TYPES.KYC_PENDING,
+      title: 'Verifikasi KYC sedang diperiksa mitra',
+      body: `Pengajuan KYC (${payload.referenceCode}) berstatus Menunggu Verifikasi oleh ${partnerLabel}.`,
+    },
+    approved: {
+      eventType: NOTIFICATION_EVENT_TYPES.KYC_APPROVED,
+      title: 'Verifikasi identitas (KYC) berhasil',
+      body: `Verifikasi identitas (${payload.referenceCode}) dinyatakan berhasil oleh ${partnerLabel}. Anda dapat melanjutkan ke tahap investasi berikutnya.`,
+    },
+    needs_correction: {
+      eventType: NOTIFICATION_EVENT_TYPES.KYC_NEEDS_CORRECTION,
+      title: 'Verifikasi KYC memerlukan perbaikan data',
+      body: `Pengajuan KYC (${payload.referenceCode}) memerlukan perbaikan.${reasonSuffix} Buka halaman KYC untuk memperbarui data Anda.`,
+    },
+    rejected: {
+      eventType: NOTIFICATION_EVENT_TYPES.KYC_REJECTED,
+      title: 'Verifikasi identitas (KYC) ditolak',
+      body: `Pengajuan KYC (${payload.referenceCode}) tidak dapat dilanjutkan oleh ${partnerLabel}.${reasonSuffix} Buka halaman KYC untuk melihat informasi selanjutnya.`,
+    },
+  };
+
+  const tpl = templates[payload.outcome];
+
+  return createNotification(
+    {
+      userId: payload.recipientUserId,
+      targetRole: payload.recipientRole,
+      sourceFeature: 'AUTH_SECURITY',
+      eventType: tpl.eventType,
+      sourceEntityType: 'kyc_verification',
+      sourceEntityId: payload.kycVerificationId,
+      classification: 'ESSENTIAL',
+      title: tpl.title,
+      body: tpl.body,
+      externalSafeBody:
+        'Ada pembaruan status verifikasi identitas (KYC) di akun Orca Anda. Masuk ke aplikasi untuk melihat detailnya.',
+      actionPath: '/verifikasi-kyc',
+      idempotencyKey:
+        payload.idempotencyKey ??
+        `kyc:${payload.outcome}:${payload.kycVerificationId}:${payload.recipientUserId}`,
+      externalChannels: payload.externalChannels,
+    },
+    options
+  );
+}
+
+export interface InvestorAccountNotificationPayload {
+  recipientUserId: string;
+  recipientRole: 'employee' | 'individual';
+  requestId: string;
+  referenceCode: string;
+  outcome: 'requested' | 'active' | 'needs_action' | 'rejected';
+  partnerName?: string | null;
+  maskedAccountLabel?: string | null;
+  safeReason?: string | null;
+  idempotencyKey?: string;
+  externalChannels?: NotificationExternalChannel[];
+}
+
+/**
+ * Helper lintas modul untuk event pengajuan & aktivasi akun investor/SID (PB-28).
+ * Konten eksternal bebas dari nomor SID atau informasi finansial sensitif.
+ */
+export async function notifyInvestorAccountEvent(
+  payload: InvestorAccountNotificationPayload,
+  options?: CreateNotificationOptions
+): Promise<CreateNotificationResult> {
+  const partnerLabel = payload.partnerName?.trim() || 'mitra investasi';
+  const reasonSuffix = payload.safeReason?.trim() ? ` ${payload.safeReason.trim()}` : '';
+  const maskedLabel = payload.maskedAccountLabel?.trim();
+
+  const templates: Record<
+    InvestorAccountNotificationPayload['outcome'],
+    { eventType: string; title: string; body: string }
+  > = {
+    requested: {
+      eventType: NOTIFICATION_EVENT_TYPES.INVESTOR_ACCOUNT_REQUESTED,
+      title: 'Pengajuan akun investor diterima',
+      body: `Permintaan akun investor (${payload.referenceCode}) sedang diteruskan ke ${partnerLabel}. Status saat ini: Menunggu.`,
+    },
+    active: {
+      eventType: NOTIFICATION_EVENT_TYPES.INVESTOR_ACCOUNT_ACTIVE,
+      title: 'Akun investor telah terhubung',
+      body: `Akun investor Anda${maskedLabel ? ` (${maskedLabel})` : ''} telah aktif dan terhubung dengan ${partnerLabel}. Anda dapat melanjutkan pemesanan produk RDPU.`,
+    },
+    needs_action: {
+      eventType: NOTIFICATION_EVENT_TYPES.INVESTOR_ACCOUNT_NEEDS_ACTION,
+      title: 'Akun investor memerlukan tindak lanjut',
+      body: `Pengajuan akun investor (${payload.referenceCode}) memerlukan tindak lanjut dari ${partnerLabel}.${reasonSuffix}`,
+    },
+    rejected: {
+      eventType: NOTIFICATION_EVENT_TYPES.INVESTOR_ACCOUNT_REJECTED,
+      title: 'Pengajuan akun investor ditolak',
+      body: `Pengajuan akun investor (${payload.referenceCode}) tidak dapat dilanjutkan oleh ${partnerLabel}.${reasonSuffix}`,
+    },
+  };
+
+  const tpl = templates[payload.outcome];
+
+  return createNotification(
+    {
+      userId: payload.recipientUserId,
+      targetRole: payload.recipientRole,
+      sourceFeature: 'INVESTMENT_CONSENT',
+      eventType: tpl.eventType,
+      sourceEntityType: 'investor_account_request',
+      sourceEntityId: payload.requestId,
+      classification: 'ESSENTIAL',
+      title: tpl.title,
+      body: tpl.body,
+      externalSafeBody:
+        'Ada pembaruan status akun investor di akun Orca Anda. Masuk ke aplikasi untuk melihat detailnya.',
+      actionPath: '/akun-investor',
+      idempotencyKey:
+        payload.idempotencyKey ??
+        `investor-account:${payload.outcome}:${payload.requestId}:${payload.recipientUserId}`,
+      externalChannels: payload.externalChannels,
+    },
+    options
+  );
+}
+
+export interface InvestmentOrderNotificationPayload {
+  recipientUserId: string;
+  recipientRole: 'employee' | 'individual';
+  orderId: string;
+  referenceCode: string;
+  productName: string;
+  idempotencyKey?: string;
+  externalChannels?: NotificationExternalChannel[];
+}
+
+/**
+ * Helper lintas modul untuk event pembuatan pesanan pembelian produk investasi (PB-29).
+ * Tidak pernah menyatakan transaksi telah berhasil sebelum pembayaran & konfirmasi mitra.
+ */
+export async function notifyInvestmentOrderEvent(
+  payload: InvestmentOrderNotificationPayload,
+  options?: CreateNotificationOptions
+): Promise<CreateNotificationResult> {
+  return createNotification(
+    {
+      userId: payload.recipientUserId,
+      targetRole: payload.recipientRole,
+      sourceFeature: 'TRANSACTION_STATUS',
+      eventType: NOTIFICATION_EVENT_TYPES.INVESTMENT_ORDER_CREATED,
+      sourceEntityType: 'investment_order',
+      sourceEntityId: payload.orderId,
+      classification: 'ESSENTIAL',
+      title: 'Pesanan pembelian menunggu pembayaran',
+      body: `Pesanan ${payload.referenceCode} untuk produk ${payload.productName} telah dibuat dengan status Menunggu Pembayaran. Lanjutkan pembayaran pada langkah berikutnya.`,
+      externalSafeBody:
+        'Pesanan investasi baru tercatat di akun Orca Anda dan menunggu pembayaran. Masuk ke aplikasi untuk melihat detailnya.',
+      actionPath: `/pesan-investasi/${encodeURIComponent(payload.orderId)}`,
+      idempotencyKey:
+        payload.idempotencyKey ??
+        `investment-order:created:${payload.orderId}:${payload.recipientUserId}`,
+      externalChannels: payload.externalChannels,
+    },
+    options
+  );
+}
+
+export interface PayrollCycleNotificationPayload {
+  recipientUserId: string;
+  recipientRole: 'employee' | 'company_admin';
+  companyId: string;
+  contributionId: string;
+  referenceCode: string;
+  payrollPeriodLabel: string;
+  outcome: 'confirmed' | 'failed' | 'needs_review';
+  safeReason?: string | null;
+  idempotencyKey?: string;
+  externalChannels?: NotificationExternalChannel[];
+}
+
+/**
+ * Helper lintas modul untuk event pemrosesan siklus investasi payroll (PB-32).
+ * Tidak mengklaim dana telah diterima mitra atau investasi telah berhasil.
+ */
+export async function notifyPayrollCycleEvent(
+  payload: PayrollCycleNotificationPayload,
+  options?: CreateNotificationOptions
+): Promise<CreateNotificationResult> {
+  const reasonSuffix = payload.safeReason?.trim() ? ` ${payload.safeReason.trim()}` : '';
+
+  const templates: Record<
+    PayrollCycleNotificationPayload['outcome'],
+    { eventType: string; title: string; body: string }
+  > = {
+    confirmed: {
+      eventType: NOTIFICATION_EVENT_TYPES.PAYROLL_CYCLE_CONFIRMED,
+      title: `Kontribusi payroll ${payload.payrollPeriodLabel} terkonfirmasi`,
+      body: `Pemotongan payroll simulasi (${payload.referenceCode}) untuk periode ${payload.payrollPeriodLabel} telah terkonfirmasi dan siap diteruskan ke tahap penyelesaian dana.`,
+    },
+    needs_review: {
+      eventType: NOTIFICATION_EVENT_TYPES.PAYROLL_CYCLE_FAILED,
+      title: `Kontribusi payroll ${payload.payrollPeriodLabel} perlu pemeriksaan`,
+      body: `Kontribusi payroll (${payload.referenceCode}) periode ${payload.payrollPeriodLabel} memerlukan pemeriksaan lebih lanjut.${reasonSuffix}`,
+    },
+    failed: {
+      eventType: NOTIFICATION_EVENT_TYPES.PAYROLL_CYCLE_FAILED,
+      title: `Pemotongan payroll ${payload.payrollPeriodLabel} tidak berhasil`,
+      body: `Pemotongan simulasi (${payload.referenceCode}) periode ${payload.payrollPeriodLabel} gagal diproses dan tidak diteruskan ke penyelesaian dana.${reasonSuffix}`,
+    },
+  };
+
+  const tpl = templates[payload.outcome];
+  const actionPath =
+    payload.recipientRole === 'company_admin'
+      ? '/payroll/siklus'
+      : '/orca-stream/riwayat';
+
+  return createNotification(
+    {
+      userId: payload.recipientUserId,
+      companyId: payload.companyId,
+      targetRole: payload.recipientRole,
+      sourceFeature: 'HRIS_SANDBOX',
+      eventType: tpl.eventType,
+      sourceEntityType: 'payroll_cycle_contribution',
+      sourceEntityId: payload.contributionId,
+      classification: 'ESSENTIAL',
+      title: tpl.title,
+      body: tpl.body,
+      externalSafeBody:
+        'Ada pembaruan status siklus payroll di akun Orca Anda. Masuk ke aplikasi untuk melihat detailnya.',
+      actionPath,
+      idempotencyKey:
+        payload.idempotencyKey ??
+        `payroll-cycle:${payload.outcome}:${payload.contributionId}:${payload.recipientUserId}`,
+      externalChannels: payload.externalChannels,
+    },
+    options
+  );
+}
+
+export interface PayrollSettlementNotificationPayload {
+  recipientUserId: string;
+  recipientRole: 'employee' | 'company_admin';
+  companyId: string;
+  settlementId: string;
+  referenceCode: string;
+  payrollPeriodLabel: string;
+  productName?: string | null;
+  partnerName?: string | null;
+  outcome: 'settled' | 'needs_review' | 'failed';
+  safeReason?: string | null;
+  idempotencyKey?: string;
+  externalChannels?: NotificationExternalChannel[];
+}
+
+/**
+ * Helper lintas modul untuk event penyaluran dan penyelesaian dana payroll (PB-33).
+ * Konten kanal eksternal dibatasi bebas nominal Rupiah, saldo, unit, atau NAB (PB-24 AC-4).
+ */
+export async function notifyPayrollSettlementEvent(
+  payload: PayrollSettlementNotificationPayload,
+  options?: CreateNotificationOptions
+): Promise<CreateNotificationResult> {
+  const partnerLabel = payload.partnerName?.trim() || 'mitra investasi';
+  const productSuffix = payload.productName?.trim() ? ` pada ${payload.productName.trim()}` : '';
+  const reasonSuffix = payload.safeReason?.trim() ? ` ${payload.safeReason.trim()}` : '';
+
+  const templates: Record<
+    PayrollSettlementNotificationPayload['outcome'],
+    { eventType: string; title: string; body: string }
+  > = {
+    settled: {
+      eventType: NOTIFICATION_EVENT_TYPES.PAYROLL_SETTLEMENT_SETTLED,
+      title:
+        payload.recipientRole === 'company_admin'
+          ? `Penyelesaian dana payroll ${payload.payrollPeriodLabel} selesai`
+          : `Dana payroll ${payload.payrollPeriodLabel} selesai & unit ditambahkan`,
+      body:
+        payload.recipientRole === 'company_admin'
+          ? `Penyaluran dana payroll (${payload.referenceCode}) periode ${payload.payrollPeriodLabel} telah dikonfirmasi diterima oleh ${partnerLabel} dalam mode sandbox.`
+          : `Dana kontribusi payroll (${payload.referenceCode}) periode ${payload.payrollPeriodLabel} telah diselesaikan oleh ${partnerLabel}${productSuffix} (mode sandbox). Unit telah ditambahkan ke portofolio Anda.`,
+    },
+    needs_review: {
+      eventType: NOTIFICATION_EVENT_TYPES.PAYROLL_SETTLEMENT_NEEDS_REVIEW,
+      title: `Penyelesaian dana payroll ${payload.payrollPeriodLabel} perlu pemeriksaan`,
+      body: `Konfirmasi penyelesaian dana (${payload.referenceCode}) periode ${payload.payrollPeriodLabel} ditahan untuk pemeriksaan.${reasonSuffix}`,
+    },
+    failed: {
+      eventType: NOTIFICATION_EVENT_TYPES.PAYROLL_SETTLEMENT_FAILED,
+      title: `Penyaluran dana payroll ${payload.payrollPeriodLabel} gagal`,
+      body: `Penyaluran dana payroll (${payload.referenceCode}) periode ${payload.payrollPeriodLabel} gagal diproses oleh ${partnerLabel} dan tidak diteruskan ke investasi.${reasonSuffix}`,
+    },
+  };
+
+  const tpl = templates[payload.outcome];
+  const actionPath =
+    payload.recipientRole === 'company_admin'
+      ? '/payroll/penyelesaian-dana'
+      : payload.outcome === 'settled'
+        ? '/orca-stream/portofolio'
+        : '/orca-stream/riwayat';
+
+  return createNotification(
+    {
+      userId: payload.recipientUserId,
+      companyId: payload.companyId,
+      targetRole: payload.recipientRole,
+      sourceFeature: 'TRANSACTION_STATUS',
+      eventType: tpl.eventType,
+      sourceEntityType: 'payroll_fund_settlement',
+      sourceEntityId: payload.settlementId,
+      classification: 'ESSENTIAL',
+      title: tpl.title,
+      body: tpl.body,
+      externalSafeBody:
+        'Ada pembaruan penyelesaian dana payroll di akun Orca Anda. Masuk ke aplikasi untuk melihat detailnya.',
+      actionPath,
+      idempotencyKey:
+        payload.idempotencyKey ??
+        `payroll-settlement:${payload.outcome}:${payload.settlementId}:${payload.recipientUserId}`,
+      externalChannels: payload.externalChannels,
+    },
+    options
+  );
+}
+
+export interface TransactionResolutionNotificationPayload {
+  recipientUserId: string;
+  recipientRole: AccountType;
+  companyId?: string | null;
+  incidentId: string;
+  ticketCode: string;
+  internalReference?: string | null;
+  providerOrPartnerName?: string | null;
+  eventKind:
+    | 'incident_recorded'
+    | 'retry_processed'
+    | 'refund_requested'
+    | 'refund_processing'
+    | 'refund_completed'
+    | 'refund_rejected'
+    | 'manual_resolved';
+  safeReason?: string | null;
+  refundReferenceCode?: string | null;
+  idempotencyKey?: string;
+  externalChannels?: NotificationExternalChannel[];
+}
+
+/**
+ * Helper lintas modul untuk pemberitahuan PB-35 (transaksi gagal, refund, retry, dan rekonsiliasi).
+ * Konten kanal eksternal dijaga bebas nominal Rupiah, saldo, unit, rekening, atau data sensitif (PB-24 AC-4).
+ */
+export async function notifyTransactionResolutionEvent(
+  payload: TransactionResolutionNotificationPayload,
+  options?: CreateNotificationOptions
+): Promise<CreateNotificationResult> {
+  const refLabel = payload.internalReference?.trim() || payload.ticketCode;
+  const providerLabel = payload.providerOrPartnerName?.trim() || 'penyedia/mitra terkait';
+  const reasonSuffix = payload.safeReason?.trim() ? ` ${payload.safeReason.trim()}` : '';
+  const refundSuffix = payload.refundReferenceCode?.trim()
+    ? ` (ID Permintaan: ${payload.refundReferenceCode.trim()})`
+    : '';
+
+  const templates: Record<
+    TransactionResolutionNotificationPayload['eventKind'],
+    { eventType: string; title: string; body: string }
+  > = {
+    incident_recorded: {
+      eventType: NOTIFICATION_EVENT_TYPES.TRANSACTION_INCIDENT_RECORDED,
+      title: 'Transaksi memerlukan tindak lanjut',
+      body: `Transaksi ${refLabel} (${payload.ticketCode}) tercatat bermasalah pada ${providerLabel}.${reasonSuffix} Buka halaman Penanganan Transaksi untuk melihat langkah tindak lanjut.`,
+    },
+    retry_processed: {
+      eventType: NOTIFICATION_EVENT_TYPES.TRANSACTION_RETRY_PROCESSED,
+      title: 'Tindak lanjut kirim ulang transaksi diproses',
+      body: `Transaksi ${refLabel} (${payload.ticketCode}) telah dijadwalkan/dijalankan ulang ke ${providerLabel} dalam mode simulasi.${reasonSuffix}`,
+    },
+    refund_requested: {
+      eventType: NOTIFICATION_EVENT_TYPES.TRANSACTION_REFUND_UPDATED,
+      title: 'Permintaan pengembalian dana diajukan',
+      body: `Permintaan refund${refundSuffix} untuk transaksi ${refLabel} telah diteruskan ke ${providerLabel}. Status refund dicatat terpisah dari status investasi.`,
+    },
+    refund_processing: {
+      eventType: NOTIFICATION_EVENT_TYPES.TRANSACTION_REFUND_UPDATED,
+      title: 'Permintaan refund sedang diproses penyedia',
+      body: `Permintaan refund${refundSuffix} untuk transaksi ${refLabel} sedang diproses oleh ${providerLabel}. Dana belum dikembalikan sampai ada konfirmasi resmi.`,
+    },
+    refund_completed: {
+      eventType: NOTIFICATION_EVENT_TYPES.TRANSACTION_REFUND_UPDATED,
+      title: 'Pengembalian dana dikonfirmasi penyedia',
+      body: `Permintaan refund${refundSuffix} untuk transaksi ${refLabel} telah dikonfirmasi selesai oleh ${providerLabel} (mode simulasi).`,
+    },
+    refund_rejected: {
+      eventType: NOTIFICATION_EVENT_TYPES.TRANSACTION_REFUND_UPDATED,
+      title: 'Permintaan pengembalian dana ditolak penyedia',
+      body: `Permintaan refund${refundSuffix} untuk transaksi ${refLabel} ditolak oleh ${providerLabel}.${reasonSuffix} Status transaksi tetap mengikuti sumber.`,
+    },
+    manual_resolved: {
+      eventType: NOTIFICATION_EVENT_TYPES.RECONCILIATION_RESOLVED,
+      title: 'Hasil rekonsiliasi transaksi dikonfirmasi',
+      body: `Pemeriksaan dan rekonsiliasi transaksi ${refLabel} (${payload.ticketCode}) telah diselesaikan berdasarkan konfirmasi sumber berwenang. Riwayat transaksi Anda telah diperbarui.`,
+    },
+  };
+
+  const tpl = templates[payload.eventKind];
+  const actionPath = `/penanganan-transaksi/${encodeURIComponent(payload.incidentId)}`;
+
+  return createNotification(
+    {
+      userId: payload.recipientUserId,
+      companyId: payload.companyId ?? null,
+      targetRole: payload.recipientRole,
+      sourceFeature: 'TRANSACTION_STATUS',
+      eventType: tpl.eventType,
+      sourceEntityType: 'failed_transaction_incident',
+      sourceEntityId: payload.incidentId,
+      classification: 'ESSENTIAL',
+      title: tpl.title,
+      body: tpl.body,
+      externalSafeBody:
+        'Ada pembaruan penanganan transaksi atau rekonsiliasi di akun Orca Anda. Masuk ke aplikasi untuk melihat detailnya.',
+      actionPath,
+      idempotencyKey:
+        payload.idempotencyKey ??
+        `pb35:${payload.eventKind}:${payload.incidentId}:${payload.recipientUserId}`,
+      externalChannels: payload.externalChannels,
+    },
+    options
+  );
+}
