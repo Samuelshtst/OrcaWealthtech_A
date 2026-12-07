@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Briefcase, Building2, Mail, Phone, User } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
+import { DummyDataDisclaimer } from '@/shared/components/ui/dummy-data-disclaimer';
 import { Input } from '@/shared/components/ui/input';
 import { getAccountTypeOption } from '../constants/account-types';
 import { CONSENT_DOCUMENTS } from '../constants/register';
@@ -78,6 +79,8 @@ export function RegisterForm({
         if (!isSubmitting) onSubmit();
       }}
     >
+      <DummyDataDisclaimer context="auth" />
+
       {isCompany && <GroupHeading>1. Data Perwakilan</GroupHeading>}
 
       <Input

@@ -3,6 +3,11 @@ import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from '
 import { createNotification } from '@/modules/notifications/server';
 import { recordAuditEvent } from '@/shared/lib/audit-log';
 import { prisma } from '@/shared/lib/prisma';
+import {
+  isPrototypeModeEnabled,
+  PROTOTYPE_AUTO_VERIFIED_NOTE,
+} from '@/shared/lib/prototype-mode';
+import { isMatchingSandboxStaticOtp } from '@/shared/lib/prototype-mode-server';
 import { LOGIN_PATH } from '../constants/register';
 import {
   maskEmailForOtp,
@@ -48,6 +53,8 @@ function parsePositiveIntEnv(name: string, fallback: number, min: number, max: n
  * DILARANG aktif di produksi tanpa flag eksplisit ORCA_OTP_SANDBOX_MODE=true.
  */
 export function isOtpSimulationDisplayAllowed(): boolean {
+  // Pada Mode Bypass Prototipe, angka OTP statis DILARANG dikirim atau ditampilkan di frontend UI.
+  if (isPrototypeModeEnabled()) return false;
   if (process.env.ORCA_OTP_SANDBOX_MODE === 'false') return false;
   if (process.env.ORCA_OTP_SANDBOX_MODE === 'true') return true;
   return process.env.NODE_ENV !== 'production';
@@ -709,9 +716,13 @@ export async function verifyRegistrationOtpForUser(
     };
   }
 
+  const isPrototypeActive = isPrototypeModeEnabled();
+  const isStaticPrototypeMatch = isPrototypeActive && isMatchingSandboxStaticOtp(input.code);
+
   if (
-    latestOtp.status === 'LOCKED_MAX_ATTEMPTS' ||
-    latestOtp.attemptCount >= latestOtp.maxAttempts
+    !isStaticPrototypeMatch &&
+    (latestOtp.status === 'LOCKED_MAX_ATTEMPTS' ||
+      latestOtp.attemptCount >= latestOtp.maxAttempts)
   ) {
     return {
       ok: false,
@@ -722,7 +733,7 @@ export async function verifyRegistrationOtpForUser(
     };
   }
 
-  if (latestOtp.status === 'EXPIRED' || latestOtp.expiresAt <= now) {
+  if (!isStaticPrototypeMatch && (latestOtp.status === 'EXPIRED' || latestOtp.expiresAt <= now)) {
     if (latestOtp.status === 'PENDING') {
       await prisma
         .$transaction(async (tx) => {
@@ -753,7 +764,8 @@ export async function verifyRegistrationOtpForUser(
   }
 
   const candidateHash = hashOtpCode(latestOtp.id, user.id, purpose, input.code);
-  const isMatch = verifyOtpHashConstantTime(latestOtp.otpHash, candidateHash);
+  const isMatch =
+    verifyOtpHashConstantTime(latestOtp.otpHash, candidateHash) || isStaticPrototypeMatch;
 
   if (!isMatch) {
     const nextAttemptCount = latestOtp.attemptCount + 1;
@@ -837,7 +849,9 @@ export async function verifyRegistrationOtpForUser(
       const updatedOtp = await tx.otpVerification.updateMany({
         where: {
           id: latestOtp.id,
-          status: 'PENDING',
+          status: isStaticPrototypeMatch
+            ? { in: ['PENDING', 'EXPIRED', 'LOCKED_MAX_ATTEMPTS'] }
+            : 'PENDING',
         },
         data: {
           status: 'VERIFIED',
@@ -876,7 +890,9 @@ export async function verifyRegistrationOtpForUser(
           userId: user.id,
           eventType: 'VERIFY_SUCCESS',
           channel: latestOtp.channel,
-          safeMessage: 'Kontak berhasil diverifikasi melalui OTP.',
+          safeMessage: isStaticPrototypeMatch
+            ? `Kontak berhasil diverifikasi melalui OTP ${PROTOTYPE_AUTO_VERIFIED_NOTE}.`
+            : 'Kontak berhasil diverifikasi melalui OTP.',
           ipAddress: meta.ipAddress?.slice(0, 128) ?? null,
           userAgent: meta.userAgent?.slice(0, 512) ?? null,
         },
@@ -899,6 +915,12 @@ export async function verifyRegistrationOtpForUser(
             contactType: latestOtp.contactType,
             destinationMasked: latestOtp.destinationMasked,
             accountActivated: user.accountStatus === 'pending_verification',
+            ...(isStaticPrototypeMatch
+              ? {
+                  note: PROTOTYPE_AUTO_VERIFIED_NOTE,
+                  prototypeStaticOtpUsed: true,
+                }
+              : {}),
           },
           ipAddress: meta.ipAddress ?? null,
           userAgent: meta.userAgent ?? null,

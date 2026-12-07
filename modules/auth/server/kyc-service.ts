@@ -4,6 +4,10 @@ import { notifyKycEvent } from '@/modules/notifications/server';
 import { recordAuditEvent } from '@/shared/lib/audit-log';
 import { prisma } from '@/shared/lib/prisma';
 import {
+  isPrototypeModeEnabled,
+  PROTOTYPE_AUTO_VERIFIED_NOTE,
+} from '@/shared/lib/prototype-mode';
+import {
   formatKycWibDateTime,
   KYC_AUDIT_ACTIONS,
   KYC_CONSENT_VERSION,
@@ -495,6 +499,7 @@ export async function submitKycApplicationBySession(
       .digest('hex');
   const retentionExpiresAt = new Date(now.getTime() + RETENTION_DAYS * 24 * 60 * 60 * 1000);
   const shouldSimulateTimeout = Boolean(input.simulateTimeout) && isKycSandboxSimulatorEnabled();
+  const autoVerifyPrototype = isPrototypeModeEnabled() && !shouldSimulateTimeout;
 
   try {
     const created = await prisma.$transaction(async (tx) => {
@@ -517,15 +522,23 @@ export async function submitKycApplicationBySession(
           consentAccepted: true,
           consentVersion: KYC_CONSENT_VERSION,
           consentedAt: now,
-          status: 'PENDING',
-          rawPartnerStatus: shouldSimulateTimeout ? 'TIMEOUT_UNCONFIRMED' : 'PENDING',
+          status: autoVerifyPrototype ? 'APPROVED' : 'PENDING',
+          rawPartnerStatus: shouldSimulateTimeout
+            ? 'TIMEOUT_UNCONFIRMED'
+            : autoVerifyPrototype
+              ? 'VERIFIED'
+              : 'PENDING',
           technicalErrorCode: shouldSimulateTimeout ? 'PARTNER_TIMEOUT' : null,
           technicalErrorSummary: shouldSimulateTimeout ? M.timeoutBanner : null,
+          reasonSafe: autoVerifyPrototype
+            ? 'Verifikasi identitas disetujui secara otomatis pada mode prototipe.'
+            : null,
           verifiedLegalName: input.fullName.trim(),
           maskedIdentityNumber,
           identityNumberHash,
           isSimulated: KYC_DEFAULT_PARTNER.isSimulated,
           submittedAt: now,
+          verifiedAt: autoVerifyPrototype ? now : null,
           sourceUpdatedAt: now,
           lastReceivedAt: now,
         },
@@ -546,7 +559,11 @@ export async function submitKycApplicationBySession(
           fileSizeBytes: input.documentFileSizeBytes,
           checksumSha256,
           maskedDocumentNumber: maskedIdentityNumber,
-          verificationStatus: shouldSimulateTimeout ? 'UPLOADED' : 'SUBMITTED',
+          verificationStatus: shouldSimulateTimeout
+            ? 'UPLOADED'
+            : autoVerifyPrototype
+              ? 'VERIFIED'
+              : 'SUBMITTED',
           retentionExpiresAt,
         },
       });
@@ -554,23 +571,38 @@ export async function submitKycApplicationBySession(
       await tx.kycVerificationEvent.create({
         data: {
           kycVerificationId: kyc.id,
-          eventSource: shouldSimulateTimeout ? 'PARTNER_API' : 'INTERNAL_ORCA',
+          eventSource: shouldSimulateTimeout
+            ? 'PARTNER_API'
+            : autoVerifyPrototype
+              ? 'SIMULATOR'
+              : 'INTERNAL_ORCA',
           externalEventId: `sub-${kyc.id}-${submissionNumber}`,
           externalRequestRef,
           previousStatus: latestExisting ? normalizeKycStatus(latestExisting.status) : 'NOT_STARTED',
-          newStatus: shouldSimulateTimeout ? 'ERROR' : 'PENDING',
-          rawPartnerStatus: shouldSimulateTimeout ? 'PARTNER_TIMEOUT' : 'PENDING',
+          newStatus: shouldSimulateTimeout
+            ? 'ERROR'
+            : autoVerifyPrototype
+              ? 'APPROVED'
+              : 'PENDING',
+          rawPartnerStatus: shouldSimulateTimeout
+            ? 'PARTNER_TIMEOUT'
+            : autoVerifyPrototype
+              ? 'VERIFIED'
+              : 'PENDING',
           ingestionStatus: 'APPLIED',
           safeMessage: shouldSimulateTimeout
             ? 'Pengajuan tercatat, namun layanan mitra mengalami gangguan/timeout. Status tetap Menunggu.'
-            : isResubmission
-              ? 'Pengajuan ulang KYC dikirim ke mitra untuk diperiksa.'
-              : 'Pengajuan KYC dikirim ke mitra untuk diperiksa.',
+            : autoVerifyPrototype
+              ? `Pengajuan KYC diverifikasi otomatis ${PROTOTYPE_AUTO_VERIFIED_NOTE}.`
+              : isResubmission
+                ? 'Pengajuan ulang KYC dikirim ke mitra untuk diperiksa.'
+                : 'Pengajuan KYC dikirim ke mitra untuk diperiksa.',
           sanitizedPayloadJson: JSON.stringify({
             submissionNumber,
             documentType: input.documentType,
             maskedIdentityNumber,
             isSimulated: true,
+            ...(autoVerifyPrototype ? { note: PROTOTYPE_AUTO_VERIFIED_NOTE } : {}),
           }),
           sourceUpdatedAt: now,
           receivedAt: now,
@@ -585,9 +617,11 @@ export async function submitKycApplicationBySession(
           actorRole: session.user.accountType,
           action: shouldSimulateTimeout
             ? KYC_AUDIT_ACTIONS.partnerUnavailable
-            : isResubmission
-              ? KYC_AUDIT_ACTIONS.resubmitted
-              : KYC_AUDIT_ACTIONS.submitted,
+            : autoVerifyPrototype
+              ? KYC_AUDIT_ACTIONS.statusUpdated
+              : isResubmission
+                ? KYC_AUDIT_ACTIONS.resubmitted
+                : KYC_AUDIT_ACTIONS.submitted,
           entityType: 'kyc_verification',
           entityId: kyc.id,
           eventCategory: shouldSimulateTimeout ? 'INTEGRATION' : 'CONSENT',
@@ -601,6 +635,14 @@ export async function submitKycApplicationBySession(
             documentType: input.documentType,
             providerCode: KYC_DEFAULT_PARTNER.code,
             isSimulated: true,
+            ...(autoVerifyPrototype
+              ? {
+                  note: PROTOTYPE_AUTO_VERIFIED_NOTE,
+                  prototypeAutoVerified: true,
+                  status: 'APPROVED',
+                  rawPartnerStatus: 'VERIFIED',
+                }
+              : {}),
           },
           ipAddress: meta.ipAddress ?? null,
           userAgent: meta.userAgent ?? null,
@@ -617,7 +659,11 @@ export async function submitKycApplicationBySession(
       recipientRole: session.user.accountType,
       kycVerificationId: created.id,
       referenceCode: created.referenceCode,
-      outcome: shouldSimulateTimeout ? 'pending' : 'submitted',
+      outcome: shouldSimulateTimeout
+        ? 'pending'
+        : autoVerifyPrototype
+          ? 'approved'
+          : 'submitted',
       partnerName: KYC_DEFAULT_PARTNER.shortName,
       idempotencyKey: `kyc:submit:${created.id}:${session.user.id}`,
     }).catch(() => {});
@@ -631,7 +677,9 @@ export async function submitKycApplicationBySession(
       hadTechnicalError: shouldSimulateTimeout,
       message: shouldSimulateTimeout
         ? M.timeoutBanner
-        : 'Pengajuan verifikasi identitas Anda telah dikirim dan sedang menunggu pemeriksaan mitra.',
+        : autoVerifyPrototype
+          ? 'Verifikasi identitas Anda telah disetujui dan berstatus Terverifikasi.'
+          : 'Pengajuan verifikasi identitas Anda telah dikirim dan sedang menunggu pemeriksaan mitra.',
     };
   } catch (error) {
     console.error(

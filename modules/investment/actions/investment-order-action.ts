@@ -10,16 +10,19 @@ import {
 } from '../constants/investment-order';
 import {
   createInvestmentOrderSchema,
+  simulateOrderSettlementSchema,
   toInvestmentOrderFieldErrors,
 } from '../schemas/investment-order-schema';
 import {
   createInvestmentOrderBySession,
   reloadInvestmentOrderWorkspaceBySession,
+  simulateOrderSettlementBySession,
   type InvestmentOrderRequestMeta,
 } from '../server/investment-order-service';
 import type {
   CreateInvestmentOrderActionResult,
   ReloadInvestmentOrderActionResult,
+  SimulateOrderSettlementActionResult,
 } from '../types/investment-order';
 
 function readRequestMeta(): InvestmentOrderRequestMeta {
@@ -95,4 +98,47 @@ export async function reloadInvestmentOrderWorkspaceAction(
   }
 
   return reloadInvestmentOrderWorkspaceBySession(session, preselectedProductSlug);
+}
+
+/**
+ * Server Action simulasi konfirmasi pembayaran & settlement order (PB-31 — Mode Prototipe).
+ * Menyelesaikan pembayaran, mengalokasikan unit RDPU, dan menyinkronkan portofolio (PB-20).
+ */
+export async function simulateOrderSettlementAction(
+  payload: unknown
+): Promise<SimulateOrderSettlementActionResult> {
+  const session = await getCurrentSession();
+  if (!session) {
+    return {
+      ok: false,
+      code: 'UNAUTHENTICATED',
+      message: SECURITY_COPY.sessionExpiredMessage,
+    };
+  }
+
+  const parsed = simulateOrderSettlementSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: parsed.error.issues[0]?.message ?? 'ID pesanan tidak valid.',
+    };
+  }
+
+  const result = await simulateOrderSettlementBySession(
+    session,
+    parsed.data,
+    readRequestMeta()
+  );
+
+  if (result.ok) {
+    revalidatePath(INVESTMENT_ORDER_PATH);
+    revalidatePath(`${INVESTMENT_ORDER_PATH}/${result.order.id}`);
+    revalidatePath('/orca-stream/portofolio');
+    revalidatePath('/orca-stream/riwayat');
+    revalidatePath('/notifikasi');
+    revalidatePath(ACTIVITY_PATH);
+  }
+
+  return result;
 }

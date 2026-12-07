@@ -12,6 +12,7 @@ import {
   User,
   type LucideIcon,
 } from 'lucide-react';
+import { DummyDataDisclaimer } from '@/shared/components/ui/dummy-data-disclaimer';
 import { cn } from '@/shared/lib/utils';
 import { PERUSAHAAN_MESSAGES as M } from '../constants/perusahaan';
 import type {
@@ -178,6 +179,8 @@ export function PerusahaanRegistrationForm({
 
   return (
     <form onSubmit={onSubmit} noValidate>
+      <DummyDataDisclaimer context="general" className="mt-5" />
+
       {/* Seksi 1: Data Badan Usaha */}
       <div className="mt-6">
         <h3 className="flex items-center gap-2 font-heading text-[18px] font-semibold leading-6 text-[#0F172A]">

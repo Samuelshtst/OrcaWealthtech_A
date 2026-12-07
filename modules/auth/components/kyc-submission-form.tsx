@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { Card } from '@/shared/components/ui/card';
+import { DummyDataDisclaimer } from '@/shared/components/ui/dummy-data-disclaimer';
 import { Input } from '@/shared/components/ui/input';
 import {
   KYC_ALLOWED_MIME_TYPES,
@@ -196,6 +197,8 @@ export function KycSubmissionForm({
       <h2 className="font-heading text-xl font-bold text-orca-ink-heading">
         {M.formTitle}
       </h2>
+
+      <DummyDataDisclaimer context="kyc" className="mt-4" />
 
       {duplicateWarning && (
         <div

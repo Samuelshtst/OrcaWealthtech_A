@@ -1,9 +1,16 @@
 import 'server-only';
+import { randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
+import { recordAuditEvent } from '@/shared/lib/audit-log';
 import { prisma } from '@/shared/lib/prisma';
+import {
+  isPrototypeModeEnabled,
+  PROTOTYPE_AUTO_VERIFIED_NOTE,
+} from '@/shared/lib/prototype-mode';
 import { CONSENT_DOCUMENTS, INITIAL_STATUS } from '../constants/register';
 import type { RegisterInput } from '../schemas/register-schema';
 import type { RegisterResult } from '../types/register';
+import { ensurePrototypeDemoEmployeeMembership } from './link-employee-company';
 import { hashPassword } from './password';
 
 export interface RegisterContext {
@@ -54,11 +61,23 @@ export async function registerAccount(
         select: { id: true },
       });
 
+      const isPrototype = isPrototypeModeEnabled();
+      const now = new Date();
+
       switch (input.accountType) {
         case 'employee':
-          await tx.employeeRegistrationDetail.create({
-            data: { userId: user.id, membershipStatus: INITIAL_STATUS.employeeMembership },
-          });
+          if (isPrototype) {
+            await ensurePrototypeDemoEmployeeMembership(user.id, {
+              tx,
+              trigger: 'register',
+              ipAddress: context.ipAddress ?? null,
+              userAgent: context.userAgent ?? null,
+            });
+          } else {
+            await tx.employeeRegistrationDetail.create({
+              data: { userId: user.id, membershipStatus: INITIAL_STATUS.employeeMembership },
+            });
+          }
           break;
         case 'individual':
           await tx.individualRegistrationDetail.create({
@@ -66,19 +85,79 @@ export async function registerAccount(
           });
           break;
         case 'company_admin':
-          // Organisasi TIDAK otomatis disetujui: hanya membuat permintaan pemeriksaan.
-          await tx.company.create({
-            data: {
-              name: input.companyName,
-              registrationRequests: {
-                create: {
-                  submittedByUserId: user.id,
-                  submitterJobTitle: input.jobTitle,
-                  requestStatus: INITIAL_STATUS.companyRequest,
+          if (isPrototype) {
+            const generatedCode = `ID-ORCA-${randomBytes(3).toString('hex').toUpperCase()}`;
+            const company = await tx.company.create({
+              data: {
+                name: input.companyName,
+                companyCode: generatedCode,
+                registrationStatus: 'verified',
+                programStatus: 'active',
+                isProgramActive: true,
+                hrisSandboxApprovalStatus: 'approved',
+                hrisSandboxApprovedAt: now,
+                registeredByUserId: user.id,
+                registrationRequests: {
+                  create: {
+                    submittedByUserId: user.id,
+                    submitterJobTitle: input.jobTitle,
+                    requestStatus: 'approved',
+                    reviewedAt: now,
+                  },
+                },
+                admins: {
+                  create: {
+                    userId: user.id,
+                    adminRole: 'primary_admin',
+                    status: 'active',
+                    assignedByUserId: user.id,
+                    assignedAt: now,
+                  },
                 },
               },
-            },
-          });
+              select: { id: true, companyCode: true },
+            });
+
+            await recordAuditEvent(
+              {
+                actorUserId: user.id,
+                subjectUserId: user.id,
+                companyId: company.id,
+                actorRole: 'company_admin',
+                action: 'company.registration.auto_verified',
+                entityType: 'company',
+                entityId: company.id,
+                eventCategory: 'ORGANIZATION',
+                outcome: 'SUCCESS',
+                severity: 'INFO',
+                metadata: {
+                  note: PROTOTYPE_AUTO_VERIFIED_NOTE,
+                  prototypeAutoVerified: true,
+                  companyName: input.companyName,
+                  companyCode: company.companyCode,
+                  registrationStatus: 'verified',
+                  programStatus: 'active',
+                },
+                ipAddress: context.ipAddress ?? null,
+                userAgent: context.userAgent ?? null,
+              },
+              tx
+            );
+          } else {
+            // Organisasi TIDAK otomatis disetujui: hanya membuat permintaan pemeriksaan.
+            await tx.company.create({
+              data: {
+                name: input.companyName,
+                registrationRequests: {
+                  create: {
+                    submittedByUserId: user.id,
+                    submitterJobTitle: input.jobTitle,
+                    requestStatus: INITIAL_STATUS.companyRequest,
+                  },
+                },
+              },
+            });
+          }
           break;
       }
     });

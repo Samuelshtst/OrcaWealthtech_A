@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { PrototypeBanner } from '@/shared/components/brand/prototype-banner';
+import { isPrototypeModeEnabled } from '@/shared/lib/prototype-mode';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -12,9 +14,15 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const isPrototype = isPrototypeModeEnabled();
+
   return (
     <html lang="id">
-      <body className="min-h-screen bg-orca-surface-canvas text-orca-ink-body antialiased">
+      <body
+        data-prototype-mode={isPrototype ? 'true' : undefined}
+        className="min-h-screen bg-orca-surface-canvas text-orca-ink-body antialiased"
+      >
+        <PrototypeBanner />
         {children}
       </body>
     </html>

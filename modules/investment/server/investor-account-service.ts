@@ -8,6 +8,10 @@ import { notifyInvestorAccountEvent } from '@/modules/notifications/server';
 import { recordAuditEvent } from '@/shared/lib/audit-log';
 import { prisma } from '@/shared/lib/prisma';
 import {
+  isPrototypeModeEnabled,
+  PROTOTYPE_AUTO_VERIFIED_NOTE,
+} from '@/shared/lib/prototype-mode';
+import {
   INVESTOR_ACCOUNT_AUDIT_ACTIONS,
   INVESTOR_ACCOUNT_CONSENT_VERSION,
   INVESTOR_ACCOUNT_COPY as C,
@@ -748,9 +752,135 @@ export async function submitInvestorAccountRequestBySession(
   const externalRequestRef = generateExternalRequestRef();
   const shouldSimulateTimeout =
     Boolean(input.simulateTimeout) && isInvestorAccountSandboxSimulatorEnabled();
+  const autoActivatePrototype = isPrototypeModeEnabled() && !shouldSimulateTimeout;
 
   try {
+    let activatedMaskedLabel: string | null = null;
+
     const created = await prisma.$transaction(async (tx) => {
+      if (autoActivatePrototype) {
+        const decodedSid = decodePendingSidToken(pendingSidToken);
+        const externalInvestorIdRef = decodedSid
+          ? `SIM-LINK-${decodedSid.sidHash.slice(0, 8).toUpperCase()}-${decodedSid.tail}`
+          : generateSimulatedInvestorIdRef();
+        const sidHash = decodedSid
+          ? decodedSid.sidHash
+          : hashInvestorSidNumber(externalInvestorIdRef);
+        const maskedLabel = decodedSid
+          ? `SID ••••${decodedSid.tail}`
+          : maskInvestorAccountRef(externalInvestorIdRef, 'INV');
+        const ifuaRef = generateSimulatedIfuaRef();
+        activatedMaskedLabel = maskedLabel;
+
+        const link = await tx.partnerAccountLink.upsert({
+          where: {
+            userId_partnerId: {
+              userId: session.user.id,
+              partnerId: partner.id,
+            },
+          },
+          update: {
+            kycVerificationId: kyc.kycVerificationId!,
+            externalInvestorIdRef,
+            maskedAccountLabel: maskedLabel,
+            linkMode: input.requestType,
+            sidNumberHash: sidHash,
+            ifuaRef,
+            linkStatus: 'ACTIVE',
+            rawPartnerStatus: 'ACTIVE_VERIFIED',
+            statusReasonSafe: null,
+            isSimulated: true,
+            consentVersion: INVESTOR_ACCOUNT_CONSENT_VERSION,
+            consentedAt: now,
+            accessScopeGranted: true,
+            verifiedAt: now,
+            revokedAt: null,
+          },
+          create: {
+            userId: session.user.id,
+            partnerId: partner.id,
+            kycVerificationId: kyc.kycVerificationId!,
+            externalInvestorIdRef,
+            maskedAccountLabel: maskedLabel,
+            linkMode: input.requestType,
+            sidNumberHash: sidHash,
+            ifuaRef,
+            linkStatus: 'ACTIVE',
+            rawPartnerStatus: 'ACTIVE_VERIFIED',
+            statusReasonSafe: null,
+            isSimulated: true,
+            consentVersion: INVESTOR_ACCOUNT_CONSENT_VERSION,
+            consentedAt: now,
+            accessScopeGranted: true,
+            verifiedAt: now,
+          },
+          select: { id: true },
+        });
+
+        const req = await tx.investorAccountRequest.create({
+          data: {
+            referenceCode,
+            userId: session.user.id,
+            partnerId: partner.id,
+            kycVerificationId: kyc.kycVerificationId!,
+            partnerAccountLinkId: link.id,
+            requestType: input.requestType,
+            idempotencyKey,
+            consentAccepted: true,
+            consentVersion: INVESTOR_ACCOUNT_CONSENT_VERSION,
+            consentedAt: now,
+            status: 'ACTIVE',
+            rawPartnerStatus: 'ACTIVE_VERIFIED',
+            externalRequestRef,
+            returnedExternalInvestorRef: externalInvestorIdRef,
+            ownershipValidationStatus: 'MATCHED',
+            isSimulated: true,
+            safeErrorCode: null,
+            statusReasonSafe: null,
+            submittedAt: now,
+            completedAt: now,
+            sourceUpdatedAt: now,
+            lastReceivedAt: now,
+          },
+          select: {
+            id: true,
+            referenceCode: true,
+          },
+        });
+
+        await recordAuditEvent(
+          {
+            actorUserId: session.user.id,
+            subjectUserId: session.user.id,
+            actorRole: session.user.accountType,
+            action: INVESTOR_ACCOUNT_AUDIT_ACTIONS.activated,
+            entityType: 'partner_account_link',
+            entityId: link.id,
+            eventCategory: 'INTEGRATION',
+            outcome: 'SUCCESS',
+            severity: 'INFO',
+            metadata: {
+              note: PROTOTYPE_AUTO_VERIFIED_NOTE,
+              prototypeAutoVerified: true,
+              requestId: req.id,
+              referenceCode: req.referenceCode,
+              partnerCode: partner.code,
+              requestType: input.requestType,
+              consentVersion: INVESTOR_ACCOUNT_CONSENT_VERSION,
+              maskedAccountLabel: maskedLabel,
+              maskedSid: maskedSidForAudit,
+              status: 'ACTIVE',
+              isSimulated: true,
+            },
+            ipAddress: meta.ipAddress ?? null,
+            userAgent: meta.userAgent ?? null,
+          },
+          tx
+        );
+
+        return req;
+      }
+
       const req = await tx.investorAccountRequest.create({
         data: {
           referenceCode,
@@ -815,9 +945,10 @@ export async function submitInvestorAccountRequestBySession(
       recipientRole: session.user.accountType,
       requestId: created.id,
       referenceCode: created.referenceCode,
-      outcome: 'requested',
+      outcome: autoActivatePrototype ? 'active' : 'requested',
       partnerName: partner.name,
-      idempotencyKey: `investor-account:req:${created.id}:${session.user.id}`,
+      maskedAccountLabel: activatedMaskedLabel,
+      idempotencyKey: `investor-account:${autoActivatePrototype ? 'active' : 'req'}:${created.id}:${session.user.id}`,
     }).catch(() => {});
 
     const workspace = await buildInvestorAccountWorkspaceData(session, partner.id);
@@ -831,7 +962,9 @@ export async function submitInvestorAccountRequestBySession(
       hadTechnicalError: shouldSimulateTimeout,
       message: shouldSimulateTimeout
         ? C.timeoutBanner
-        : `Pengajuan akun investor (${created.referenceCode}) telah dikirim ke ${partner.name} dengan status Menunggu.`,
+        : autoActivatePrototype && activatedMaskedLabel
+          ? C.activeSummary(partner.name, activatedMaskedLabel)
+          : `Pengajuan akun investor (${created.referenceCode}) telah dikirim ke ${partner.name} dengan status Menunggu.`,
     };
   } catch (error) {
     if (isUniqueConstraintError(error) && idempotencyKey) {

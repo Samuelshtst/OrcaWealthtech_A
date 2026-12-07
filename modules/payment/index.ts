@@ -1,5 +1,7 @@
 export { ReconciliationView } from './views/reconciliation-view';
 export { ReconciliationLoading } from './views/reconciliation-loading';
+export { BankAccountView } from './views/bank-account-view';
+export { BankAccountForm } from './components/bank-account-form';
 
 export {
   loadReconciliationWorkspaceAction,
@@ -9,6 +11,21 @@ export {
   submitUserRefundRequestAction,
   refreshRefundRequestStatusAction,
 } from './actions/reconciliation-action';
+
+export {
+  loadPrimaryBankAccountAction,
+  registerPrimaryBankAccountAction,
+} from './actions/bank-account-action';
+
+export type {
+  BankAccountStatus,
+  BankAccountVerificationStatus,
+  BankAccountNameMatchStatus,
+  UserBankAccountSummary,
+  BankAccountFieldErrors,
+  RegisterBankAccountActionResult,
+  LoadPrimaryBankAccountActionResult,
+} from './types/bank-account';
 
 export {
   RECONCILIATION_PATH,

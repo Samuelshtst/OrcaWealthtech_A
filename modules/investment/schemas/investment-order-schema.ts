@@ -121,6 +121,12 @@ export function createProductOrderSchema(rules: ProductNominalRules) {
 
 export type CreateInvestmentOrderInput = z.infer<typeof createInvestmentOrderSchema>;
 
+export const simulateOrderSettlementSchema = z.object({
+  orderId: z.string().trim().min(1, 'ID pesanan investasi tidak valid.'),
+});
+
+export type SimulateOrderSettlementInput = z.infer<typeof simulateOrderSettlementSchema>;
+
 export function toInvestmentOrderFieldErrors(
   error: z.ZodError
 ): InvestmentOrderFieldErrors {

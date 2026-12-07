@@ -62,3 +62,13 @@
     min-height: 48px;
   }
 }
+
+@media (min-width: 1024px) {
+  body[data-prototype-mode='true'] aside.fixed.inset-y-0 {
+    top: 44px;
+  }
+
+  body[data-prototype-mode='true'] header.sticky.top-0 {
+    top: 44px;
+  }
+}

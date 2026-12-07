@@ -96,6 +96,12 @@ export interface InvestmentOrderSummary {
   orderAmountIdr: number;
   orderStatus: InvestmentOrderStatus;
   fundingStatus: InvestmentOrderFundingStatus;
+  partnerProcessingStatus: string;
+  allocationStatus: string;
+  allocatedUnits: number | null;
+  navPerUnit: number | null;
+  allocatedAmountIdr: number | null;
+  allocatedAtLabel: string | null;
   preferredPaymentChannelCode: string | null;
   preferredPaymentChannelName: string | null;
   paymentHandoffUrl: string;
@@ -198,5 +204,29 @@ export type ReloadInvestmentOrderActionResult =
   | {
       ok: false;
       code: 'UNAUTHENTICATED' | 'ROLE_NOT_ALLOWED' | 'LOAD_FAILED';
+      message: string;
+    };
+
+export type SimulateOrderSettlementActionResult =
+  | {
+      ok: true;
+      order: InvestmentOrderSummary;
+      workspace: InvestmentOrderWorkspaceData;
+      idempotentHit: boolean;
+      allocatedUnits: number;
+      navPerUnit: number;
+      message: string;
+    }
+  | {
+      ok: false;
+      code:
+        | 'UNAUTHENTICATED'
+        | 'ROLE_NOT_ALLOWED'
+        | 'PROTOTYPE_DISABLED'
+        | 'VALIDATION_ERROR'
+        | 'NOT_FOUND'
+        | 'FORBIDDEN'
+        | 'INVALID_ORDER_STATE'
+        | 'SAVE_FAILED';
       message: string;
     };

@@ -33,7 +33,10 @@ export const INVESTMENT_ORDER_AUDIT_ACTIONS = {
   created: 'investment.order.created',
   rejectedPrerequisite: 'investment.order.prerequisite_denied',
   accessDenied: 'investment.order.access_denied',
+  settledSimulated: 'investment.order.settlement_simulated',
 } as const;
+
+export const DEFAULT_ORDER_SETTLEMENT_NAV_IDR = 1500;
 
 export const INVESTMENT_ORDER_STATUS_META: Record<
   InvestmentOrderStatus,

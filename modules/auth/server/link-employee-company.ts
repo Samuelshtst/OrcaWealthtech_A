@@ -1,11 +1,20 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
+import { recordAuditEvent } from '@/shared/lib/audit-log';
 import { prisma } from '@/shared/lib/prisma';
+import {
+  isPrototypeModeEnabled,
+  PROTOTYPE_AUTO_VERIFIED_NOTE,
+} from '@/shared/lib/prototype-mode';
 import { KARYAWAN_MESSAGES } from '../constants/karyawan';
 import type { KaryawanVerificationInput } from '../schemas/karyawan-schema';
 import type { KaryawanVerificationResult } from '../types/karyawan';
 import { getCurrentSession } from './session';
+
+export const PROTOTYPE_DEMO_COMPANY_CODE = 'ID-CONTOH-001';
+export const PROTOTYPE_DEMO_COMPANY_NAME = 'PT Contoh Sejahtera';
+const PROTOTYPE_DEMO_BASE_SALARY_IDR = 10_000_000;
 
 export function hashInviteCode(code: string): string {
   return createHash('sha256').update(code.trim().toUpperCase()).digest('hex');
@@ -18,11 +27,16 @@ async function ensureSeedData() {
   const count = await prisma.company.count();
   if (count > 0) return;
 
+  const now = new Date();
   const co1 = await prisma.company.create({
     data: {
-      name: 'PT Contoh Sejahtera',
-      companyCode: 'ID-CONTOH-001',
+      name: PROTOTYPE_DEMO_COMPANY_NAME,
+      companyCode: PROTOTYPE_DEMO_COMPANY_CODE,
+      registrationStatus: 'verified',
+      programStatus: 'active',
       isProgramActive: true,
+      hrisSandboxApprovalStatus: 'approved',
+      hrisSandboxApprovedAt: now,
     },
   });
 
@@ -65,6 +79,173 @@ async function ensureSeedData() {
       status: 'expired',
     },
   });
+}
+
+/**
+ * Mode Bypass Prototipe (PB-06 / PB-13):
+ * Memastikan karyawan yang mendaftar atau masuk tanpa undangan admin sebelumnya
+ * otomatis tertaut ke organisasi demo/sandbox default berstatus ACTIVE
+ * agar alur persetujuan & investasi berkala (PB-16/PB-17) dapat langsung diuji.
+ */
+export async function ensurePrototypeDemoEmployeeMembership(
+  userId: string,
+  options: {
+    tx?: Prisma.TransactionClient;
+    trigger?: 'register' | 'login' | 'verify';
+    ipAddress?: string | null;
+    userAgent?: string | null;
+  } = {}
+): Promise<{ linked: boolean; companyId: string | null; companyName: string | null }> {
+  if (!isPrototypeModeEnabled()) {
+    return { linked: false, companyId: null, companyName: null };
+  }
+
+  const db = options.tx ?? prisma;
+  const now = new Date();
+
+  const existingProfile = await db.employeeProfile.findUnique({
+    where: { userId },
+    select: {
+      id: true,
+      companyId: true,
+      membershipStatus: true,
+      company: { select: { name: true } },
+    },
+  });
+
+  if (existingProfile && existingProfile.membershipStatus === 'active') {
+    return {
+      linked: false,
+      companyId: existingProfile.companyId,
+      companyName: existingProfile.company.name,
+    };
+  }
+
+  // Pastikan organisasi demo default tersedia dalam status verified & active
+  let demoCompany = await db.company.findUnique({
+    where: { companyCode: PROTOTYPE_DEMO_COMPANY_CODE },
+    select: {
+      id: true,
+      name: true,
+      companyCode: true,
+      registrationStatus: true,
+      programStatus: true,
+      isProgramActive: true,
+    },
+  });
+
+  if (!demoCompany) {
+    demoCompany = await db.company.create({
+      data: {
+        name: PROTOTYPE_DEMO_COMPANY_NAME,
+        companyCode: PROTOTYPE_DEMO_COMPANY_CODE,
+        registrationStatus: 'verified',
+        programStatus: 'active',
+        isProgramActive: true,
+        hrisSandboxApprovalStatus: 'approved',
+        hrisSandboxApprovedAt: now,
+      },
+      select: {
+        id: true,
+        name: true,
+        companyCode: true,
+        registrationStatus: true,
+        programStatus: true,
+        isProgramActive: true,
+      },
+    });
+  } else if (
+    demoCompany.registrationStatus !== 'verified' ||
+    demoCompany.programStatus !== 'active' ||
+    !demoCompany.isProgramActive
+  ) {
+    demoCompany = await db.company.update({
+      where: { id: demoCompany.id },
+      data: {
+        registrationStatus: 'verified',
+        programStatus: 'active',
+        isProgramActive: true,
+        hrisSandboxApprovalStatus: 'approved',
+        hrisSandboxApprovedAt: now,
+      },
+      select: {
+        id: true,
+        name: true,
+        companyCode: true,
+        registrationStatus: true,
+        programStatus: true,
+        isProgramActive: true,
+      },
+    });
+  }
+
+  await db.employeeProfile.upsert({
+    where: { userId },
+    create: {
+      userId,
+      companyId: demoCompany.id,
+      verificationMethod: 'company_identifier',
+      membershipStatus: 'active',
+      verifiedAt: now,
+      department: 'Operasional Sandbox',
+      jobPosition: 'Karyawan Demo',
+      baseSalaryIdr: PROTOTYPE_DEMO_BASE_SALARY_IDR,
+      salarySyncedAt: now,
+    },
+    update: {
+      companyId: demoCompany.id,
+      verificationMethod: 'company_identifier',
+      membershipStatus: 'active',
+      verifiedAt: now,
+      baseSalaryIdr: PROTOTYPE_DEMO_BASE_SALARY_IDR,
+      salarySyncedAt: now,
+    },
+  });
+
+  await db.employeeRegistrationDetail.upsert({
+    where: { userId },
+    create: {
+      userId,
+      companyId: demoCompany.id,
+      membershipStatus: 'active',
+    },
+    update: {
+      companyId: demoCompany.id,
+      membershipStatus: 'active',
+    },
+  });
+
+  await recordAuditEvent(
+    {
+      actorUserId: userId,
+      subjectUserId: userId,
+      companyId: demoCompany.id,
+      actorRole: 'employee',
+      action: 'employee.membership.auto_linked',
+      entityType: 'employee_profile',
+      entityId: userId,
+      eventCategory: 'ORGANIZATION',
+      outcome: 'SUCCESS',
+      severity: 'INFO',
+      metadata: {
+        note: PROTOTYPE_AUTO_VERIFIED_NOTE,
+        prototypeAutoLinked: true,
+        trigger: options.trigger ?? 'login',
+        companyCode: demoCompany.companyCode,
+        companyName: demoCompany.name,
+        membershipStatus: 'active',
+      },
+      ipAddress: options.ipAddress ?? null,
+      userAgent: options.userAgent ?? null,
+    },
+    db
+  );
+
+  return {
+    linked: true,
+    companyId: demoCompany.id,
+    companyName: demoCompany.name,
+  };
 }
 
 export async function linkEmployeeToCompany(

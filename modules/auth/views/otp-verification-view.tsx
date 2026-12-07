@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { OrcaLogo } from '@/shared/components/brand/orca-logo';
 import { Button } from '@/shared/components/ui/button';
+import { isPrototypeModeEnabled } from '@/shared/lib/prototype-mode';
 import {
   generateRegistrationOtpAction,
   resendRegistrationOtpAction,
@@ -470,8 +471,23 @@ export function OtpVerificationView({ initialState }: OtpVerificationViewProps) 
                   .
                 </p>
 
-                {/* Banner Mode Simulasi Development/Sandbox (HANYA bila server mengembalikan kode simulasi) */}
-                {readyData?.config.isSandboxSimulationAllowed && (
+                {/* Petunjuk Mode Prototipe Sandbox (TANPA pernah menampilkan angka OTP statis di UI) */}
+                {isPrototypeModeEnabled() && (
+                  <div
+                    role="note"
+                    className="mt-4 flex items-start gap-3 rounded-orca-btn border border-orca-status-info bg-orca-status-info-bg p-4 text-xs leading-5 text-orca-ink-heading"
+                  >
+                    <Info
+                      className="mt-0.5 h-5 w-5 shrink-0 text-orca-status-info"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    <p>{M.prototypeOtpInstruction}</p>
+                  </div>
+                )}
+
+                {/* Banner Mode Simulasi Development/Sandbox (HANYA bila server mengembalikan kode simulasi dan BUKAN mode prototipe) */}
+                {!isPrototypeModeEnabled() && readyData?.config.isSandboxSimulationAllowed && (
                   <div
                     role="status"
                     className="mt-4 rounded-orca-btn border border-orca-status-info bg-orca-status-info-bg p-4 text-sm text-orca-ink-heading"

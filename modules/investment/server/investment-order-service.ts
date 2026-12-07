@@ -4,12 +4,17 @@ import { Prisma } from '@prisma/client';
 import { formatKycWibDateTime, KYC_VERIFY_PATH } from '@/modules/auth/constants/kyc';
 import { PROFILE_PATH } from '@/modules/auth/constants/profile';
 import type { AuthenticatedSession } from '@/modules/auth/types/login';
-import { notifyInvestmentOrderEvent } from '@/modules/notifications/server';
+import { createNotification, notifyInvestmentOrderEvent } from '@/modules/notifications/server';
 import { recordAuditEvent } from '@/shared/lib/audit-log';
 import { formatRupiah } from '@/shared/lib/format';
 import { prisma } from '@/shared/lib/prisma';
 import {
+  isPrototypeModeEnabled,
+  PROTOTYPE_AUTO_VERIFIED_NOTE,
+} from '@/shared/lib/prototype-mode';
+import {
   buildPaymentHandoffUrl,
+  DEFAULT_ORDER_SETTLEMENT_NAV_IDR,
   INVESTMENT_ORDER_AUDIT_ACTIONS,
   INVESTMENT_ORDER_COPY as C,
   INVESTMENT_ORDER_LIMITS,
@@ -25,6 +30,7 @@ import {
   createProductOrderSchema,
   toInvestmentOrderFieldErrors,
   type CreateInvestmentOrderInput,
+  type SimulateOrderSettlementInput,
 } from '../schemas/investment-order-schema';
 import type {
   CreateInvestmentOrderActionResult,
@@ -38,9 +44,11 @@ import type {
   PaymentChannelCategory,
   PaymentChannelOption,
   ReloadInvestmentOrderActionResult,
+  SimulateOrderSettlementActionResult,
 } from '../types/investment-order';
 import type { RdpuRiskLevel, RdpuSourceSyncStatus } from '../types/rdpu-catalog';
 import { ensurePaymentChannelsSeeded } from './payment-channel-seed';
+import { computeNormalizedAllocationBps } from './portfolio-calculator';
 import { ensureRdpuCatalogSeeded } from './rdpu-seed';
 
 export interface InvestmentOrderRequestMeta {
@@ -62,6 +70,17 @@ function decimalToNumber(value: Prisma.Decimal | null | undefined): number | nul
   if (value == null) return null;
   const parsed = Number(value.toString());
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function roundTo(value: number, decimals: number): number {
+  const factor = 10 ** decimals;
+  return Math.round((value + Number.EPSILON) * factor) / factor;
+}
+
+function generateSettlementRef(prefix: 'PAY' | 'ORT' | 'EXT'): string {
+  const year = new Date().getUTCFullYear();
+  const suffix = randomBytes(3).toString('hex').toUpperCase();
+  return `${prefix}-${year}-${suffix}`;
 }
 
 function normalizeRiskLevel(value: string | null | undefined): RdpuRiskLevel | null {
@@ -296,6 +315,12 @@ function mapOrderRecordToSummary(record: {
   orderAmount: Prisma.Decimal;
   orderStatus: string;
   fundingStatus: string;
+  partnerProcessingStatus: string;
+  allocationStatus: string;
+  allocatedUnits: Prisma.Decimal | null;
+  navPerUnit: Prisma.Decimal | null;
+  allocatedAmount: Prisma.Decimal | null;
+  allocatedAt: Date | null;
   productRulesSnapshotJson: string | null;
   isSimulated: boolean;
   createdAt: Date;
@@ -320,6 +345,12 @@ function mapOrderRecordToSummary(record: {
     orderAmountIdr: amountNum,
     orderStatus: normalizeOrderStatus(record.orderStatus),
     fundingStatus: normalizeFundingStatus(record.fundingStatus),
+    partnerProcessingStatus: record.partnerProcessingStatus,
+    allocationStatus: record.allocationStatus,
+    allocatedUnits: decimalToNumber(record.allocatedUnits),
+    navPerUnit: decimalToNumber(record.navPerUnit),
+    allocatedAmountIdr: decimalToNumber(record.allocatedAmount),
+    allocatedAtLabel: record.allocatedAt ? formatKycWibDateTime(record.allocatedAt) : null,
     preferredPaymentChannelCode: rulesMeta.preferredPaymentChannelCode ?? null,
     preferredPaymentChannelName: rulesMeta.preferredPaymentChannelName ?? null,
     paymentHandoffUrl: buildPaymentHandoffUrl({
@@ -1020,6 +1051,525 @@ export async function reloadInvestmentOrderWorkspaceBySession(
       ok: false,
       code: 'LOAD_FAILED',
       message: C.productLoadFailedBanner,
+    };
+  }
+}
+
+/**
+ * Mode Bypass Prototipe (PB-31):
+ * Mensimulasikan konfirmasi pembayaran + pemrosesan mitra + alokasi unit + sinkronisasi portofolio (PB-20)
+ * secara atomik sehingga penguji dapat menyelesaikan pesanan pembelian langsung secara mandiri.
+ */
+export async function simulateOrderSettlementBySession(
+  session: AuthenticatedSession,
+  input: SimulateOrderSettlementInput,
+  meta: InvestmentOrderRequestMeta = {}
+): Promise<SimulateOrderSettlementActionResult> {
+  if (!isPrototypeModeEnabled()) {
+    return {
+      ok: false,
+      code: 'PROTOTYPE_DISABLED',
+      message: 'Simulasi konfirmasi pembayaran & settlement hanya tersedia saat Mode Prototipe aktif.',
+    };
+  }
+
+  if (!isOrderEligibleRole(session.user.accountType)) {
+    return {
+      ok: false,
+      code: 'ROLE_NOT_ALLOWED',
+      message: C.roleNotAllowedMessage,
+    };
+  }
+
+  await ensurePaymentChannelsSeeded(prisma);
+
+  const existingOrder = await prisma.investmentOrder.findUnique({
+    where: { id: input.orderId },
+    include: {
+      partner: { select: { id: true, code: true, name: true } },
+      product: { select: { id: true, productCode: true, name: true, category: true } },
+      partnerAccountLink: {
+        select: { id: true, maskedAccountLabel: true, externalInvestorIdRef: true },
+      },
+      sonarReflection: {
+        select: { hasNoAnswer: true, reminderAcknowledged: true },
+      },
+    },
+  });
+
+  if (!existingOrder) {
+    return {
+      ok: false,
+      code: 'NOT_FOUND',
+      message: 'Pesanan investasi tidak ditemukan.',
+    };
+  }
+
+  if (existingOrder.userId !== session.user.id) {
+    await recordAuditEvent({
+      actorUserId: session.user.id,
+      subjectUserId: existingOrder.userId,
+      actorRole: session.user.accountType,
+      action: INVESTMENT_ORDER_AUDIT_ACTIONS.accessDenied,
+      entityType: 'investment_order',
+      entityId: existingOrder.id,
+      eventCategory: 'SECURITY',
+      outcome: 'DENIED',
+      severity: 'WARNING',
+      denialReason: 'NOT_RESOURCE_OWNER',
+      ipAddress: meta.ipAddress ?? null,
+      userAgent: meta.userAgent ?? null,
+    }).catch(() => {});
+
+    return {
+      ok: false,
+      code: 'FORBIDDEN',
+      message: C.forbiddenMessage,
+    };
+  }
+
+  // Idempotensi: pesanan yang sudah selesai & teralokasi tidak boleh menggandakan unit
+  if (
+    existingOrder.orderStatus === 'COMPLETED' &&
+    existingOrder.allocationStatus === 'ALLOCATED'
+  ) {
+    const orderSummary = mapOrderRecordToSummary(existingOrder);
+    const workspace = await buildInvestmentOrderWorkspaceData(session, {
+      focusedOrderId: existingOrder.id,
+    });
+    return {
+      ok: true,
+      order: orderSummary,
+      workspace,
+      idempotentHit: true,
+      allocatedUnits: orderSummary.allocatedUnits ?? 0,
+      navPerUnit: orderSummary.navPerUnit ?? DEFAULT_ORDER_SETTLEMENT_NAV_IDR,
+      message: `Pesanan ${existingOrder.referenceCode} sudah selesai diselesaikan dan unit telah masuk ke portofolio Anda.`,
+    };
+  }
+
+  if (
+    existingOrder.orderStatus === 'CANCELED' ||
+    existingOrder.orderStatus === 'EXPIRED' ||
+    existingOrder.orderStatus === 'REJECTED'
+  ) {
+    return {
+      ok: false,
+      code: 'INVALID_ORDER_STATE',
+      message: 'Pesanan dengan status dibatalkan, kedaluwarsa, atau ditolak tidak dapat disimulasikan settlement.',
+    };
+  }
+
+  const now = new Date();
+  const orderAmountIdr = Math.round(decimalToNumber(existingOrder.orderAmount) ?? 0);
+  const rulesMeta = parseOrderRulesSnapshot(existingOrder.productRulesSnapshotJson);
+
+  try {
+    const settled = await prisma.$transaction(async (tx) => {
+      // 1. Pastikan kanal pembayaran untuk mencatat PaymentTransaction CONFIRMED
+      const paymentChannel =
+        (rulesMeta.preferredPaymentChannelCode
+          ? await tx.paymentChannel.findFirst({
+              where: { code: rulesMeta.preferredPaymentChannelCode, isActive: true },
+            })
+          : null) ??
+        (await tx.paymentChannel.findFirst({
+          where: { isActive: true },
+          orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }],
+        }));
+
+      if (paymentChannel) {
+        const payIdemKey = `proto-pay:${existingOrder.id}`;
+        await tx.paymentTransaction.upsert({
+          where: { idempotencyKey: payIdemKey },
+          update: {
+            status: 'CONFIRMED',
+            rawProviderStatus: 'PAID_CONFIRMED',
+            paidAt: now,
+            confirmedAt: now,
+            sourceUpdatedAt: now,
+            lastReceivedAt: now,
+          },
+          create: {
+            referenceCode: generateSettlementRef('PAY'),
+            orderId: existingOrder.id,
+            userId: session.user.id,
+            paymentChannelId: paymentChannel.id,
+            channelCodeSnapshot: paymentChannel.code,
+            channelNameSnapshot: paymentChannel.name,
+            channelCategorySnapshot: paymentChannel.channelCategory,
+            providerName: paymentChannel.providerName,
+            externalPaymentRef: `SIM-PAY-${existingOrder.id.slice(0, 8).toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`,
+            idempotencyKey: payIdemKey,
+            currency: existingOrder.currency || 'IDR',
+            amount: new Prisma.Decimal(orderAmountIdr),
+            adminFee: new Prisma.Decimal(0),
+            totalPayableAmount: new Prisma.Decimal(orderAmountIdr),
+            paymentDestinationMasked: 'VA ••••8899 (Simulasi)',
+            instructionSummaryJson: JSON.stringify({
+              note: PROTOTYPE_AUTO_VERIFIED_NOTE,
+              channelCode: paymentChannel.code,
+              isSimulated: true,
+            }),
+            status: 'CONFIRMED',
+            rawProviderStatus: 'PAID_CONFIRMED',
+            isSimulated: true,
+            paidAt: now,
+            confirmedAt: now,
+            sourceUpdatedAt: now,
+            lastReceivedAt: now,
+          },
+        });
+      }
+
+      // 2. Tentukan NAB/unit referensi produk dan hitung unit teralokasi
+      const latestProductTx = await tx.investmentTransaction.findFirst({
+        where: {
+          productId: existingOrder.productId,
+          navPerUnit: { not: null },
+          partnerTransactionStatus: 'CONFIRMED',
+          isPartnerConfirmed: true,
+        },
+        orderBy: [{ settledAt: 'desc' }, { createdAt: 'desc' }],
+        select: { navPerUnit: true },
+      });
+
+      const navPerUnit = roundTo(
+        decimalToNumber(latestProductTx?.navPerUnit) ?? DEFAULT_ORDER_SETTLEMENT_NAV_IDR,
+        2
+      );
+      const allocatedUnits = roundTo(orderAmountIdr / navPerUnit, 4);
+      const externalAllocationRef = generateSettlementRef('EXT');
+
+      // 3. Buat / perbarui InvestmentTransaction (PB-19 & sumber PB-20) menjadi CONFIRMED + SETTLED
+      const txIdemKey = `proto-ord-tx:${existingOrder.id}`;
+      const statusSummary = `Pembayaran pesanan ${existingOrder.referenceCode} telah terkonfirmasi dan diselesaikan oleh ${existingOrder.partner.name} (Mode Prototipe). ${allocatedUnits.toLocaleString('id-ID', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} unit masuk ke portofolio Anda.`;
+
+      const investmentTx = await tx.investmentTransaction.upsert({
+        where: { idempotencyKey: txIdemKey },
+        update: {
+          partnerTransactionStatus: 'CONFIRMED',
+          isPartnerConfirmed: true,
+          confirmedAmount: new Prisma.Decimal(orderAmountIdr),
+          unitCount: new Prisma.Decimal(allocatedUnits.toFixed(4)),
+          navPerUnit: new Prisma.Decimal(navPerUnit.toFixed(2)),
+          transactionDate: now,
+          settledAt: now,
+          externalTransactionRef: externalAllocationRef,
+          rawPartnerStatus: 'SETTLED',
+          rawResponseCode: 'PROTO-SETTLED-200',
+          statusSource: 'PARTNER_WEBHOOK',
+          sourceUpdatedAt: now,
+          lastReceivedAt: now,
+          statusSummary,
+          followUpGuidance: null,
+        },
+        create: {
+          referenceCode: generateSettlementRef('ORT'),
+          userId: session.user.id,
+          partnerId: existingOrder.partnerId,
+          productId: existingOrder.productId,
+          productNameSnapshot: existingOrder.productNameSnapshot,
+          transactionSource: 'PARTNER_DIRECT',
+          payrollStatus: 'NOT_APPLICABLE',
+          partnerTransactionStatus: 'CONFIRMED',
+          isPartnerConfirmed: true,
+          currency: existingOrder.currency || 'IDR',
+          requestedAmount: new Prisma.Decimal(orderAmountIdr),
+          confirmedAmount: new Prisma.Decimal(orderAmountIdr),
+          unitCount: new Prisma.Decimal(allocatedUnits.toFixed(4)),
+          navPerUnit: new Prisma.Decimal(navPerUnit.toFixed(2)),
+          transactionDate: now,
+          settledAt: now,
+          externalTransactionRef: externalAllocationRef,
+          rawPartnerStatus: 'SETTLED',
+          rawResponseCode: 'PROTO-SETTLED-200',
+          statusSource: 'PARTNER_WEBHOOK',
+          sourceUpdatedAt: now,
+          lastReceivedAt: now,
+          statusSummary,
+          followUpGuidance: null,
+          idempotencyKey: txIdemKey,
+        },
+        select: { id: true, referenceCode: true },
+      });
+
+      await tx.investmentTransactionEvent.upsert({
+        where: {
+          eventSource_externalEventId: {
+            eventSource: 'PARTNER_WEBHOOK',
+            externalEventId: `proto-ord-ev:${existingOrder.id}`,
+          },
+        },
+        update: {},
+        create: {
+          transactionId: investmentTx.id,
+          partnerId: existingOrder.partnerId,
+          eventSource: 'PARTNER_WEBHOOK',
+          stageType: 'PARTNER_TRANSACTION',
+          externalEventId: `proto-ord-ev:${existingOrder.id}`,
+          externalReference: externalAllocationRef,
+          rawStatus: 'SETTLED',
+          normalizedStatus: 'CONFIRMED',
+          responseCode: 'PROTO-SETTLED-200',
+          safeMessage: `Pembayaran dan alokasi unit pesanan ${existingOrder.referenceCode} diselesaikan ${PROTOTYPE_AUTO_VERIFIED_NOTE}.`,
+          ingestionStatus: 'APPLIED',
+          sourceUpdatedAt: now,
+          receivedAt: now,
+        },
+      });
+
+      // 4. Perbarui InvestmentOrder menjadi COMPLETED + FUNDED + ALLOCATED
+      const updatedOrder = await tx.investmentOrder.update({
+        where: { id: existingOrder.id },
+        data: {
+          investmentTransactionId: investmentTx.id,
+          orderStatus: 'COMPLETED',
+          fundingStatus: 'FUNDED',
+          partnerProcessingStatus: 'ALLOCATED',
+          allocationStatus: 'ALLOCATED',
+          externalOrderRef:
+            existingOrder.externalOrderRef ??
+            `SIM-ORD-${existingOrder.id.slice(0, 8).toUpperCase()}`,
+          rawPartnerStatus: 'SETTLED',
+          allocatedUnits: new Prisma.Decimal(allocatedUnits.toFixed(4)),
+          navPerUnit: new Prisma.Decimal(navPerUnit.toFixed(2)),
+          navDate: now,
+          allocatedAmount: new Prisma.Decimal(orderAmountIdr),
+          feeAmount: new Prisma.Decimal(0),
+          partnerTransactionDate: now,
+          partnerAllocationRef: externalAllocationRef,
+          portfolioSyncedAt: now,
+          submittedToPartnerAt: existingOrder.submittedToPartnerAt ?? now,
+          allocatedAt: now,
+          sourceUpdatedAt: now,
+          lastReceivedAt: now,
+          safeErrorCode: null,
+          statusReasonSafe: null,
+        },
+        include: {
+          partner: { select: { name: true } },
+          partnerAccountLink: {
+            select: { maskedAccountLabel: true, externalInvestorIdRef: true },
+          },
+          sonarReflection: {
+            select: { hasNoAnswer: true, reminderAcknowledged: true },
+          },
+        },
+      });
+
+      // 5. Sinkronisasi Portofolio (PB-20): agregasi seluruh transaksi CONFIRMED menjadi snapshot terbaru
+      const allConfirmedUserTxs = await tx.investmentTransaction.findMany({
+        where: {
+          userId: session.user.id,
+          partnerTransactionStatus: 'CONFIRMED',
+          isPartnerConfirmed: true,
+        },
+        include: {
+          product: {
+            select: {
+              id: true,
+              productCode: true,
+              name: true,
+              category: true,
+            },
+          },
+        },
+        orderBy: [{ settledAt: 'asc' }, { createdAt: 'asc' }],
+      });
+
+      type HoldingAgg = {
+        productId: string | null;
+        productCode: string | null;
+        productName: string;
+        category: string;
+        units: number;
+        investedCost: number;
+        latestNav: number;
+        latestNavDate: Date;
+      };
+
+      const holdingMap = new Map<string, HoldingAgg>();
+      for (const row of allConfirmedUserTxs) {
+        const key = row.productId ?? row.productNameSnapshot ?? row.id;
+        const rowUnits = decimalToNumber(row.unitCount) ?? 0;
+        const rowCost = decimalToNumber(row.confirmedAmount) ?? 0;
+        const rowNav = decimalToNumber(row.navPerUnit) ?? navPerUnit;
+        const rowDate = row.settledAt ?? row.transactionDate ?? now;
+
+        const existingAgg = holdingMap.get(key);
+        if (!existingAgg) {
+          holdingMap.set(key, {
+            productId: row.productId,
+            productCode: row.product?.productCode ?? null,
+            productName: row.product?.name ?? row.productNameSnapshot ?? 'Produk RDPU',
+            category:
+              row.product?.category === 'rdpu'
+                ? 'Reksa Dana Pasar Uang (RDPU)'
+                : row.product?.category ?? 'Reksa Dana Pasar Uang (RDPU)',
+            units: rowUnits,
+            investedCost: rowCost,
+            latestNav: rowNav,
+            latestNavDate: rowDate,
+          });
+        } else {
+          existingAgg.units = roundTo(existingAgg.units + rowUnits, 4);
+          existingAgg.investedCost = Math.round(existingAgg.investedCost + rowCost);
+          if (rowDate.getTime() >= existingAgg.latestNavDate.getTime()) {
+            existingAgg.latestNav = rowNav;
+            existingAgg.latestNavDate = rowDate;
+          }
+        }
+      }
+
+      const holdingList = Array.from(holdingMap.values()).map((h) => ({
+        ...h,
+        marketValue: Math.round(h.units * h.latestNav),
+      }));
+
+      const allocationBpsList = computeNormalizedAllocationBps(
+        holdingList.map((h) => h.marketValue)
+      );
+      const totalMarketValue = holdingList.reduce((acc, h) => acc + h.marketValue, 0);
+      const totalInvestedCost = holdingList.reduce((acc, h) => acc + h.investedCost, 0);
+      const totalUnits = roundTo(
+        holdingList.reduce((acc, h) => acc + h.units, 0),
+        4
+      );
+      const unrealizedGainLoss = totalMarketValue - totalInvestedCost;
+      const unrealizedGainLossBps =
+        totalInvestedCost > 0
+          ? Math.round((unrealizedGainLoss / totalInvestedCost) * 10_000)
+          : 0;
+
+      await tx.portfolioSummarySnapshot.updateMany({
+        where: {
+          userId: session.user.id,
+          isLatest: true,
+        },
+        data: { isLatest: false },
+      });
+
+      const snapshot = await tx.portfolioSummarySnapshot.create({
+        data: {
+          userId: session.user.id,
+          partnerId: existingOrder.partnerId,
+          partnerAccountLinkId: existingOrder.partnerAccountLinkId,
+          externalSnapshotRef: `SNAP-PB31-${existingOrder.referenceCode}`,
+          currency: existingOrder.currency || 'IDR',
+          totalMarketValue: new Prisma.Decimal(totalMarketValue),
+          totalInvestedCost: new Prisma.Decimal(totalInvestedCost),
+          unrealizedGainLoss: new Prisma.Decimal(unrealizedGainLoss),
+          unrealizedGainLossBps,
+          totalUnits: new Prisma.Decimal(totalUnits.toFixed(4)),
+          compositionJson: JSON.stringify(
+            holdingList.map((h, idx) => ({
+              productCode: h.productCode,
+              productName: h.productName,
+              allocationBps: allocationBpsList[idx] ?? 0,
+            }))
+          ),
+          availabilityStatus: 'AVAILABLE',
+          sourceAsOf: now,
+          receivedAt: now,
+          freshUntil: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+          isLatest: true,
+        },
+        select: { id: true },
+      });
+
+      for (let i = 0; i < holdingList.length; i += 1) {
+        const h = holdingList[i];
+        await tx.portfolioHoldingItem.create({
+          data: {
+            snapshotId: snapshot.id,
+            userId: session.user.id,
+            productId: h.productId,
+            externalProductCode: h.productCode,
+            productNameFromSource: h.productName,
+            assetCategoryFromSource: h.category,
+            currency: existingOrder.currency || 'IDR',
+            units: new Prisma.Decimal(h.units.toFixed(4)),
+            navPerUnit: new Prisma.Decimal(h.latestNav.toFixed(2)),
+            navDate: h.latestNavDate,
+            marketValue: new Prisma.Decimal(h.marketValue),
+            investedCost: new Prisma.Decimal(h.investedCost),
+            allocationBps: allocationBpsList[i] ?? 0,
+          },
+        });
+      }
+
+      // 6. Catat AuditLog PB-25
+      await recordAuditEvent(
+        {
+          actorUserId: session.user.id,
+          subjectUserId: session.user.id,
+          actorRole: session.user.accountType,
+          action: INVESTMENT_ORDER_AUDIT_ACTIONS.settledSimulated,
+          entityType: 'investment_order',
+          entityId: existingOrder.id,
+          eventCategory: 'INSTRUCTION',
+          outcome: 'SUCCESS',
+          severity: 'INFO',
+          metadata: {
+            note: PROTOTYPE_AUTO_VERIFIED_NOTE,
+            prototypeAutoVerified: true,
+            referenceCode: existingOrder.referenceCode,
+            productCode: existingOrder.productCodeSnapshot,
+            partnerCode: existingOrder.partner.code,
+            orderAmountIdr,
+            allocatedUnits,
+            navPerUnit,
+            investmentTransactionRef: investmentTx.referenceCode,
+            isSimulated: true,
+          },
+          ipAddress: meta.ipAddress ?? null,
+          userAgent: meta.userAgent ?? null,
+        },
+        tx
+      );
+
+      return { updatedOrder, allocatedUnits, navPerUnit };
+    });
+
+    // Kirim notifikasi PB-24 (non-blocking)
+    await createNotification({
+      userId: session.user.id,
+      targetRole: session.user.accountType,
+      sourceFeature: 'TRANSACTION_STATUS',
+      eventType: 'investment.order.settled',
+      sourceEntityType: 'investment_order',
+      sourceEntityId: existingOrder.id,
+      classification: 'ESSENTIAL',
+      title: `Pembelian ${existingOrder.productNameSnapshot} selesai`,
+      body: `Pesanan ${existingOrder.referenceCode} telah diselesaikan dan ${settled.allocatedUnits.toLocaleString('id-ID', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} unit telah ditambahkan ke portofolio Anda.`,
+      externalSafeBody: 'Pesanan pembelian investasi Anda telah selesai diproses.',
+      actionPath: '/orca-stream/portofolio',
+      idempotencyKey: `investment-order:settled:${existingOrder.id}:${session.user.id}`,
+    }).catch(() => {});
+
+    const orderSummary = mapOrderRecordToSummary(settled.updatedOrder);
+    const workspace = await buildInvestmentOrderWorkspaceData(session, {
+      focusedOrderId: existingOrder.id,
+    });
+
+    return {
+      ok: true,
+      order: orderSummary,
+      workspace,
+      idempotentHit: false,
+      allocatedUnits: settled.allocatedUnits,
+      navPerUnit: settled.navPerUnit,
+      message: `Simulasi settlement berhasil! ${settled.allocatedUnits.toLocaleString('id-ID', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} unit ${existingOrder.productNameSnapshot} telah masuk ke portofolio Anda.`,
+    };
+  } catch (error) {
+    console.error(
+      `[investment/order] simulate_settlement_failed (${error instanceof Error ? error.name : 'unknown'})`
+    );
+    return {
+      ok: false,
+      code: 'SAVE_FAILED',
+      message: 'Simulasi settlement pesanan belum dapat diproses saat ini. Silakan coba lagi.',
     };
   }
 }

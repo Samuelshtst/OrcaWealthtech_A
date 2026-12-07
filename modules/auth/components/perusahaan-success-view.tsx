@@ -9,6 +9,9 @@ interface PerusahaanSuccessViewProps {
 }
 
 export function PerusahaanSuccessView({ data }: PerusahaanSuccessViewProps) {
+  const isVerified = data.registrationStatus === 'verified';
+  const isActive = data.programStatus === 'active';
+
   return (
     <div>
       <div className="text-center">
@@ -21,16 +24,30 @@ export function PerusahaanSuccessView({ data }: PerusahaanSuccessViewProps) {
         </span>
 
         <h2 className="mt-4 font-heading text-[20px] font-bold leading-7 tracking-[-0.01em] text-[#0F172A] sm:text-[24px] sm:leading-8">
-          {M.successHeading}
+          {isVerified ? 'Perusahaan Terverifikasi' : M.successHeading}
         </h2>
 
-        <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#FFFBEB] px-3 py-1 text-xs font-semibold text-[#334155]">
-          <Clock
-            className="h-4 w-4 text-[#F59E0B]"
-            strokeWidth={2}
-            aria-hidden="true"
-          />
-          <span>{M.successBadge}</span>
+        <span
+          className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+            isVerified
+              ? 'bg-[#ECFDF5] text-[#047857]'
+              : 'bg-[#FFFBEB] text-[#334155]'
+          }`}
+        >
+          {isVerified ? (
+            <CheckCircle2
+              className="h-4 w-4 text-[#10B981]"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+          ) : (
+            <Clock
+              className="h-4 w-4 text-[#F59E0B]"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+          )}
+          <span>{isVerified ? 'Terverifikasi' : M.successBadge}</span>
         </span>
 
         <p className="mt-4 text-sm leading-5 text-[#334155]">{data.message}</p>
@@ -62,7 +79,9 @@ export function PerusahaanSuccessView({ data }: PerusahaanSuccessViewProps) {
           </div>
           <div className="flex flex-wrap justify-between gap-2">
             <dt className="text-[#64748B]">Status Program</dt>
-            <dd className="font-medium text-[#334155]">Menunggu Aktivasi</dd>
+            <dd className="font-medium text-[#334155]">
+              {isActive ? 'Aktif' : 'Menunggu Aktivasi'}
+            </dd>
           </div>
         </dl>
       </div>
@@ -70,7 +89,11 @@ export function PerusahaanSuccessView({ data }: PerusahaanSuccessViewProps) {
       {/* Info Langkah Selanjutnya */}
       <div className="mt-4 flex items-start gap-2.5 rounded-lg bg-[#F0F9FF] p-3 text-xs leading-4 text-[#0284C7]">
         <Info className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-        <span>{M.infoProgramActiveNotice}</span>
+        <span>
+          {isActive
+            ? 'Program investasi perusahaan Anda sudah aktif dan siap digunakan setelah masuk ke akun admin.'
+            : M.infoProgramActiveNotice}
+        </span>
       </div>
 
       {/* Navigasi Lanjutan */}

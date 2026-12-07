@@ -14,6 +14,7 @@ import {
   Ticket,
   User,
 } from 'lucide-react';
+import { DummyDataDisclaimer } from '@/shared/components/ui/dummy-data-disclaimer';
 import { cn } from '@/shared/lib/utils';
 import { INDIVIDU_MESSAGES as M } from '../constants/individu';
 import type {
@@ -158,6 +159,8 @@ export function IndividuRegistrationForm({
 
   return (
     <form onSubmit={onSubmit} noValidate>
+      <DummyDataDisclaimer context="auth" className="mt-4" />
+
       {renderStandardField({
         name: 'fullName',
         label: 'Nama Lengkap',

@@ -17,7 +17,10 @@ import { Button } from '@/shared/components/ui/button';
 import { Card } from '@/shared/components/ui/card';
 import { Modal } from '@/shared/components/ui/modal';
 import { formatRupiah } from '@/shared/lib/format';
-import { createInvestmentOrderAction } from '../actions/investment-order-action';
+import {
+  createInvestmentOrderAction,
+  simulateOrderSettlementAction,
+} from '../actions/investment-order-action';
 import { InvestmentOrderConfirmStep } from '../components/investment-order-confirm-step';
 import { InvestmentOrderPrerequisites } from '../components/investment-order-prerequisites';
 import { InvestmentOrderProductStep } from '../components/investment-order-product-step';
@@ -84,6 +87,8 @@ export function InvestmentOrderView({ initialState }: InvestmentOrderViewProps) 
   );
   const [isCancelModalOpen, setIsCancelModalOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isSimulatingSettlement, setIsSimulatingSettlement] = React.useState(false);
+  const [settlementError, setSettlementError] = React.useState<string | null>(null);
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [termsError, setTermsError] = React.useState<string | null>(null);
   const [toast, setToast] = React.useState<{
@@ -207,7 +212,31 @@ export function InvestmentOrderView({ initialState }: InvestmentOrderViewProps) 
     setActiveOrder(null);
     setServerError(null);
     setTermsError(null);
+    setSettlementError(null);
     idempotencyKeyRef.current = createOrderIdempotencyKey();
+  };
+
+  const handleSimulateSettlement = async (orderId: string) => {
+    setSettlementError(null);
+    setIsSimulatingSettlement(true);
+    try {
+      const res = await simulateOrderSettlementAction({ orderId });
+      if (!res.ok) {
+        setSettlementError(res.message);
+        return;
+      }
+      setWorkspace(res.workspace);
+      setActiveOrder(res.order);
+      setToast({
+        tone: res.idempotentHit ? 'info' : 'success',
+        message: res.message,
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      setSettlementError('Simulasi settlement belum dapat diproses saat ini. Silakan coba lagi.');
+    } finally {
+      setIsSimulatingSettlement(false);
+    }
   };
 
   const handleConfirmOrder = async () => {
@@ -403,7 +432,13 @@ export function InvestmentOrderView({ initialState }: InvestmentOrderViewProps) 
               onOpenCancelModal={() => setIsCancelModalOpen(true)}
             />
           ) : activeOrder ? (
-            <InvestmentOrderReceiptStep order={activeOrder} onCreateAnother={resetDraft} />
+            <InvestmentOrderReceiptStep
+              order={activeOrder}
+              onCreateAnother={resetDraft}
+              onSimulateSettlement={handleSimulateSettlement}
+              isSimulatingSettlement={isSimulatingSettlement}
+              settlementError={settlementError}
+            />
           ) : null}
         </div>
 

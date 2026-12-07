@@ -78,6 +78,8 @@ export const OTP_COPY = {
   a9UnverifiedWarning: 'Kontak Anda belum terverifikasi. Masukkan kode OTP untuk melanjutkan.',
 
   simulationBanner: 'Mode simulasi: kode uji hanya tampil di lingkungan pengembangan.',
+  prototypeOtpInstruction:
+    'Petunjuk Sandbox: Masukkan 6 digit kode verifikasi sandbox untuk mengaktifkan kontak akun Anda.',
   verificationScopeNote: 'Langkah ini hanya memverifikasi kepemilikan kontak Anda.',
   codeDeactivated: 'Kode dinonaktifkan.',
   codeExpiredShort: 'Kode sudah tidak berlaku.',

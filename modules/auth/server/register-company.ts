@@ -1,6 +1,12 @@
 import 'server-only';
+import { randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
+import { recordAuditEvent } from '@/shared/lib/audit-log';
 import { prisma } from '@/shared/lib/prisma';
+import {
+  isPrototypeModeEnabled,
+  PROTOTYPE_AUTO_VERIFIED_NOTE,
+} from '@/shared/lib/prototype-mode';
 import {
   PERUSAHAAN_INITIAL_STATUS,
   PERUSAHAAN_MESSAGES as M,
@@ -55,16 +61,34 @@ export async function registerCompanyProfile(
     // Kaitkan dengan akun perwakilan jika pengguna sudah memiliki sesi aktif
     const session = context.userId ? null : await getCurrentSession();
     const effectiveUserId = context.userId ?? session?.user.id ?? null;
+    const isPrototype = isPrototypeModeEnabled();
+    const now = new Date();
+    const registrationStatus = isPrototype
+      ? ('verified' as const)
+      : PERUSAHAAN_INITIAL_STATUS.registration;
+    const programStatus = isPrototype
+      ? ('active' as const)
+      : PERUSAHAAN_INITIAL_STATUS.program;
+    const generatedCompanyCode = isPrototype
+      ? `ID-ORCA-${randomBytes(3).toString('hex').toUpperCase()}`
+      : undefined;
 
     const created = await prisma.$transaction(async (tx) => {
       const company = await tx.company.create({
         data: {
           name: input.legalName,
           companyEmail: normalizedEmail,
-          registrationStatus: PERUSAHAAN_INITIAL_STATUS.registration,
-          programStatus: PERUSAHAAN_INITIAL_STATUS.program,
-          // Pendaftaran baru TIDAK boleh langsung dianggap aktif (US-07)
-          isProgramActive: false,
+          ...(generatedCompanyCode ? { companyCode: generatedCompanyCode } : {}),
+          registrationStatus,
+          programStatus,
+          // Pendaftaran baru TIDAK boleh langsung dianggap aktif kecuali Mode Prototipe aktif
+          isProgramActive: isPrototype,
+          ...(isPrototype
+            ? {
+                hrisSandboxApprovalStatus: 'approved',
+                hrisSandboxApprovedAt: now,
+              }
+            : {}),
           registeredByUserId: effectiveUserId,
           profile: {
             create: {
@@ -81,6 +105,7 @@ export async function registerCompanyProfile(
         },
         select: {
           id: true,
+          companyCode: true,
           registrationStatus: true,
           programStatus: true,
         },
@@ -92,9 +117,36 @@ export async function registerCompanyProfile(
             companyId: company.id,
             submittedByUserId: effectiveUserId,
             submitterJobTitle: 'Perwakilan Perusahaan',
-            requestStatus: 'pending_verification',
+            requestStatus: isPrototype ? 'approved' : 'pending_verification',
+            reviewedAt: isPrototype ? now : null,
           },
         });
+
+        if (isPrototype) {
+          await tx.companyAdmin.upsert({
+            where: {
+              companyId_userId: {
+                companyId: company.id,
+                userId: effectiveUserId,
+              },
+            },
+            create: {
+              companyId: company.id,
+              userId: effectiveUserId,
+              adminRole: 'primary_admin',
+              status: 'active',
+              assignedByUserId: effectiveUserId,
+              assignedAt: now,
+            },
+            update: {
+              adminRole: 'primary_admin',
+              status: 'active',
+              revokedAt: null,
+              revokedByUserId: null,
+              revokeReason: null,
+            },
+          });
+        }
 
         for (const doc of CONSENT_DOCUMENTS) {
           await tx.registrationConsent.upsert({
@@ -120,6 +172,34 @@ export async function registerCompanyProfile(
         }
       }
 
+      if (isPrototype) {
+        await recordAuditEvent(
+          {
+            actorUserId: effectiveUserId,
+            subjectUserId: effectiveUserId,
+            companyId: company.id,
+            actorRole: session?.user.accountType ?? (effectiveUserId ? 'company_admin' : 'anonymous'),
+            action: 'company.registration.auto_verified',
+            entityType: 'company',
+            entityId: company.id,
+            eventCategory: 'ORGANIZATION',
+            outcome: 'SUCCESS',
+            severity: 'INFO',
+            metadata: {
+              note: PROTOTYPE_AUTO_VERIFIED_NOTE,
+              prototypeAutoVerified: true,
+              legalName: input.legalName,
+              companyCode: company.companyCode,
+              registrationStatus,
+              programStatus,
+            },
+            ipAddress: context.ipAddress ?? null,
+            userAgent: context.userAgent ?? null,
+          },
+          tx
+        );
+      }
+
       return company;
     });
 
@@ -130,9 +210,11 @@ export async function registerCompanyProfile(
       registrationNumber: input.registrationNumber,
       companyEmail: normalizedEmail,
       contactName: input.contactName,
-      registrationStatus: PERUSAHAAN_INITIAL_STATUS.registration,
-      programStatus: PERUSAHAAN_INITIAL_STATUS.program,
-      message: M.successMessage,
+      registrationStatus,
+      programStatus,
+      message: isPrototype
+        ? 'Pengajuan perusahaan Anda telah terverifikasi dan program investasi perusahaan langsung aktif.'
+        : M.successMessage,
     };
   } catch (error) {
     return mapCompanyRegistrationError(error);

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Bell, CalendarClock, FileCheck, IdCard, Landmark, LayoutDashboard, LogOut, PieChart, Radar, Receipt, Scale, ShoppingBag, Target, TrendingUp, User } from 'lucide-react';
+import { Bell, CalendarClock, CreditCard, FileCheck, IdCard, Landmark, LayoutDashboard, LogOut, PieChart, Radar, Receipt, Scale, ShoppingBag, Target, TrendingUp, User } from 'lucide-react';
 import { LogoutConfirmModal } from '@/modules/auth/components/logout-button';
 import { UserProfileMenu } from '@/modules/auth/components/user-profile-menu';
 import { DASHBOARD_ROUTES, LOGOUT_COPY } from '@/modules/auth/constants/login';
@@ -10,7 +10,7 @@ import { ACCOUNT_TYPE_DISPLAY_LABELS, PROFILE_PATH } from '@/modules/auth/consta
 import type { AuthSessionUser } from '@/modules/auth/types/login';
 import { OrcaLogo } from '@/shared/components/brand/orca-logo';
 import { HeaderNotificationBell } from '@/shared/components/notifications/header-notification-bell';
-import { INVESTMENT_ORDER_PATH } from '../constants/investment-order';
+import { INVESTMENT_ORDER_PATH, PAYMENT_HANDOFF_PATH } from '../constants/investment-order';
 import { INVESTOR_ACCOUNT_PATH } from '../constants/investor-account';
 import { ORCA_GOALS_PATH } from '../constants/orca-goals';
 import { ORCA_STREAM_PATH } from '../constants/orca-stream';
@@ -30,6 +30,7 @@ interface InvestmentShellProps {
     | 'riwayat'
     | 'akun-investor'
     | 'pesan-investasi'
+    | 'pembayaran-rekening'
     | 'penanganan-transaksi';
   children: React.ReactNode;
 }
@@ -65,6 +66,7 @@ export function InvestmentShell({
   const isRiwayatActive = activeNav === 'riwayat';
   const isAkunInvestorActive = activeNav === 'akun-investor';
   const isPesanInvestasiActive = activeNav === 'pesan-investasi';
+  const isPembayaranRekeningActive = activeNav === 'pembayaran-rekening';
   const isPenangananTransaksiActive = activeNav === 'penanganan-transaksi';
   const canViewHistory = user.accountType === 'employee' || user.accountType === 'individual';
 
@@ -240,6 +242,22 @@ export function InvestmentShell({
                     aria-hidden="true"
                   />
                   <span>Beli Reksa Dana</span>
+                </Link>
+                <Link
+                  href={PAYMENT_HANDOFF_PATH}
+                  aria-current={isPembayaranRekeningActive ? 'page' : undefined}
+                  className={`flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
+                    isPembayaranRekeningActive
+                      ? 'border-orca-accent bg-white/10 text-white'
+                      : 'border-transparent text-orca-border hover:bg-white/10 hover:text-white focus-visible:border-orca-accent'
+                  }`}
+                >
+                  <CreditCard
+                    className={`h-5 w-5 shrink-0 ${isPembayaranRekeningActive ? 'text-orca-accent' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span>Rekening Bank</span>
                 </Link>
                 <Link
                   href="/penanganan-transaksi"

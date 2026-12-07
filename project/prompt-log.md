@@ -4,6 +4,90 @@ Format pencatatan sesi untuk menjamin transparansi perubahan arsitektur, basis k
 
 ---
 
+## Sesi 21: 2026-12-07 — Penambahan Peringatan Prototipe, Disclaimer Data Pribadi, & Dokumentasi Sandbox
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md dan struktur komponen layout di @shared/ serta @app/layout.tsx.
+>
+> Tugas — Penambahan Peringatan Prototipe & Disclaimer Data Pribadi:
+> - Buat komponen PrototypeBanner di shared/ yang tampil di bagian paling atas seluruh halaman (app/layout.tsx) ketika NEXT_PUBLIC_PROTOTYPE_MODE === "true", berisi peringatan jelas bahwa aplikasi ini adalah produk prototipe/simulasi untuk kegiatan pendidikan dan tidak memproses transaksi keuangan nyata.
+> - Tambahkan komponen DummyDataDisclaimer di shared/ dan pasang pada formulir yang meminta data sensitif: halaman Register (modules/auth/), form Verifikasi KYC (PB27), dan form Rekening Bank (PB30), yang mengingatkan pengguna agar tidak menggunakan NIK, KTP, rekening bank, maupun password asli.
+> - Pada halaman verifikasi OTP (PB26), pastikan teks petunjuk hanya meminta 6 digit kode verifikasi sandbox tanpa membocorkan angka 123456 di tampilan UI.
+> - Perbarui README.md di root proyek dengan menambahkan bagian "Panduan Pengujian Prototipe (Sandbox)" yang mencantumkan informasi OTP statis (123456), alur auto-verification, serta disclaimer akademik.
+> - Jalankan npm run build untuk memastikan tidak ada error TypeScript atau ESLint, lalu catat kedua sesi ini ke project/prompt-log.md
+
+### 2. Perubahan yang Dilakukan
+
+**1. Banner Peringatan Global Mode Prototipe (`shared/` & `app/layout.tsx`)**
+- `shared/components/brand/prototype-banner.tsx`: Komponen `PrototypeBanner` yang otomatis tampil ketika `NEXT_PUBLIC_PROTOTYPE_MODE === "true"` (`isPrototypeModeEnabled()`), berisi peringatan akademik bahwa aplikasi merupakan produk prototipe/simulasi pendidikan dan tidak memproses transaksi keuangan atau dana investasi nyata.
+- `app/layout.tsx` & `app/globals.css`: Memasang `<PrototypeBanner />` di bagian paling atas `<body>` seluruh halaman beserta penyesuaian offset CSS responsif (`top: 44px` pada layar desktop `>=1024px`) agar tidak menutupi logo pada sidebar `fixed` maupun header `sticky`.
+
+**2. Komponen `DummyDataDisclaimer` pada Formulir Data Sensitif**
+- `shared/components/ui/dummy-data-disclaimer.tsx` (diekspor melalui `shared/components/ui/index.ts`): Komponen peringatan perlindungan data pribadi yang mengingatkan pengguna agar tidak menggunakan NIK, foto KTP, nomor rekening bank, maupun kata sandi (password) asli selama pengujian.
+- Dipasang pada:
+  - **Formulir Register (`modules/auth/`)**: `modules/auth/components/register-form.tsx`, `modules/auth/components/individu-registration-form.tsx`, dan `modules/auth/components/perusahaan-registration-form.tsx`.
+  - **Formulir Verifikasi KYC PB-27**: `modules/auth/components/kyc-submission-form.tsx`.
+  - **Formulir Rekening Bank Utama PB-30**: Membuat `modules/payment/components/bank-account-form.tsx`, `modules/payment/views/bank-account-view.tsx`, perluasan `getBankAccountWorkspaceBySession` di `modules/payment/server/bank-account-service.ts`, rute tipis `app/pembayaran-rekening/page.tsx`, serta tautan menu **Rekening Bank** di `modules/investment/components/investment-shell.tsx`.
+
+**3. Petunjuk Verifikasi OTP Sandbox Tanpa Kebocoran Kode di UI (PB-26)**
+- `modules/auth/constants/otp.ts` & `modules/auth/views/otp-verification-view.tsx`: Menambahkan kotak petunjuk sandbox yang hanya meminta penguji memasukkan 6 digit kode verifikasi sandbox tanpa membocorkan atau merender angka `123456` di antarmuka web.
+
+**4. Dokumentasi `README.md` Root Proyek**
+- Membuat `README.md` di root proyek lengkap dengan **Disclaimer Akademik & Perlindungan Data Pribadi** serta bagian **"Panduan Pengujian Prototipe (Sandbox)"** yang mendokumentasikan konfigurasi `.env`, kode OTP statis (`123456`), tabel alur *auto-verification* (`[PROTOTYPE AUTO-VERIFIED]`), dan langkah simulasi konfirmasi pembayaran/settlement order (PB-31).
+
+### 3. Status Verifikasi
+- Audit kebocoran angka OTP statis pada UI `modules/auth/`: ✅ Lolos (tidak ada angka `123456` pada komponen/view/konstanta OTP frontend).
+- `npx tsc --noEmit`: ✅ Lolos (exit code 0, tanpa error TypeScript).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0; seluruh 52 rute termasuk `ƒ /pembayaran-rekening` lolos kompilasi produksi Next.js, pemeriksaan ESLint, dan tipe TypeScript tanpa error).
+
+---
+
+## Sesi 20: 2026-12-07 — Implementasi Mode Bypass Prototipe (PB-06/PB-07/PB-13/PB-26/PB-27/PB-28/PB-30/PB-31)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, serta file konfigurasi .env.example.
+> Kemudian periksa logika server action verifikasi di @modules/auth/, @modules/program/, @modules/investment/, dan @modules/payment/.
+>
+> Tugas — Implementasi Mode Bypass Prototipe (tanpa mengubah skema database):
+> - Tambahkan variabel NEXT_PUBLIC_PROTOTYPE_MODE="true" dan SANDBOX_STATIC_OTP="123456" pada .env.example (dan pastikan .env lokal memilikinya).
+> - Ketika mode prototipe aktif (true), terapkan aturan bypass berikut di layer server action:
+>   - OTP Registrasi (PB26): Terima kode OTP statis dari SANDBOX_STATIC_OTP (123456) sebagai kode valid. Pastikan angka OTP tersebut TIDAK dikirim atau ditampilkan di frontend UI.
+>   - Verifikasi Perusahaan (PB07), KYC Mitra (PB27), Akun Investor (PB28), dan Rekening Bank (PB30): Ubah alur agar saat pengajuan disubmit dengan format input valid, status di database langsung ditetapkan menjadi VERIFIED / ACTIVE secara otomatis (tanpa tertahan di PENDING) dan catat di AuditLog dengan catatan [PROTOTYPE AUTO-VERIFIED].
+>   - Kepesertaan Karyawan (PB06/PB13): Jika karyawan mendaftar/masuk tanpa undangan admin sebelumnya, otomatis tautkan ke organisasi demo/sandbox default berstatus ACTIVE agar alur investasi berkala dapat langsung diuji.
+>   - Simulasi Settlement Order (PB31): Sediakan server action & tombol simulasi konfirmasi pembayaran/settlement pada halaman detail order agar penguji dapat menyelesaikan pesanan secara mandiri hingga unit masuk ke portofolio.
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel maupun skema Prisma (mematuhi batasan tanpa mengubah skema database).
+
+**2. Konfigurasi Environment & Utilitas Mode Prototipe**
+- `.env.example` & `.env`: Menambahkan `NEXT_PUBLIC_PROTOTYPE_MODE="true"` dan `SANDBOX_STATIC_OTP="123456"`.
+- `shared/lib/prototype-mode.ts`: Helper lintas server/client (`isPrototypeModeEnabled()` dan konstanta `PROTOTYPE_AUTO_VERIFIED_NOTE = '[PROTOTYPE AUTO-VERIFIED]'`).
+- `shared/lib/prototype-mode-server.ts`: Helper `server-only` (`getSandboxStaticOtp()` dan `isMatchingSandboxStaticOtp()` dengan `crypto.timingSafeEqual`) agar `SANDBOX_STATIC_OTP` tidak pernah terbawa ke client bundle.
+
+**3. Bypass Modul Auth (`modules/auth/`)**
+- **OTP Registrasi (PB-26)** (`modules/auth/server/otp-service.ts`, `modules/auth/views/otp-verification-view.tsx`): Menerima `SANDBOX_STATIC_OTP` secara constant-time saat mode prototipe aktif dan mencatat `[PROTOTYPE AUTO-VERIFIED]` di `AuditLog` (tanpa menyimpan nilai OTP). Menonaktifkan pengiriman `simulatedOtpCode` serta menyembunyikan banner kode uji simulasi di frontend saat mode prototipe aktif.
+- **Verifikasi Perusahaan (PB-07 & PB-04)** (`modules/auth/server/register-company.ts`, `modules/auth/server/register-account.ts`, `modules/auth/components/perusahaan-success-view.tsx`): Saat input valid dan mode prototipe aktif, langsung menetapkan `Company` menjadi `registrationStatus: 'verified'`, `programStatus: 'active'`, `isProgramActive: true`, `hrisSandboxApprovalStatus: 'approved'`, menyetujui `CompanyRegistrationRequest`, menetapkan relasi `CompanyAdmin` (`primary_admin`, `active`), dan mencatat `AuditLog` dengan catatan `[PROTOTYPE AUTO-VERIFIED]`.
+- **KYC Mitra (PB-27)** (`modules/auth/server/kyc-service.ts`): Saat input valid dan mode prototipe aktif, langsung menetapkan `KycVerification` menjadi `status: 'APPROVED'` (`rawPartnerStatus: 'VERIFIED'`), `KycDocument` menjadi `VERIFIED`, `KycVerificationEvent`, notifikasi `approved`, dan `AuditLog` dengan catatan `[PROTOTYPE AUTO-VERIFIED]`.
+- **Kepesertaan Karyawan (PB-06 / PB-13)** (`modules/auth/server/link-employee-company.ts`, `modules/auth/server/register-account.ts`, `modules/auth/server/authenticate-user.ts`): Menambahkan `ensurePrototypeDemoEmployeeMembership()` yang otomatis menautkan karyawan tanpa undangan admin sebelumnya ke organisasi demo default (`PT Contoh Sejahtera` / `ID-CONTOH-001`) berstatus `active` beserta data gaji demo agar alur PB-16/PB-17 dapat langsung diuji, dengan catatan `AuditLog` `[PROTOTYPE AUTO-VERIFIED]`.
+- **Label Audit PB-25** (`modules/auth/constants/security.ts`): Menambahkan label ramah pengguna untuk aksi audit baru.
+
+**4. Bypass Akun Investor & Simulasi Settlement Order (`modules/investment/`)**
+- **Akun Investor / SID (PB-28)** (`modules/investment/server/investor-account-service.ts`): Saat input valid dan mode prototipe aktif, langsung membuat/mengaktifkan `PartnerAccountLink` (`linkStatus: 'ACTIVE'`) serta `InvestorAccountRequest` (`status: 'ACTIVE'`, `ownershipValidationStatus: 'MATCHED'`), dan mencatat `AuditLog` `[PROTOTYPE AUTO-VERIFIED]`.
+- **Simulasi Settlement Order (PB-31)** (`modules/investment/actions/investment-order-action.ts`, `modules/investment/server/investment-order-service.ts`, `modules/investment/schemas/investment-order-schema.ts`, `modules/investment/types/investment-order.ts`, `modules/investment/constants/investment-order.ts`, `modules/investment/components/investment-order-receipt-step.tsx`, `modules/investment/views/investment-order-view.tsx`): Menambahkan Server Action `simulateOrderSettlementAction` & tombol **Simulasi Konfirmasi Pembayaran & Settlement** pada halaman detail order (`/pesan-investasi/[orderId]` dan langkah 4). Secara atomik dan idempoten mengonfirmasi `PaymentTransaction`, membuat `InvestmentTransaction` (`CONFIRMED`), memperbarui `InvestmentOrder` (`COMPLETED` / `FUNDED` / `ALLOCATED`), menyinkronkan `PortfolioSummarySnapshot` + `PortfolioHoldingItem` (PB-20) sehingga unit masuk ke portofolio, serta mencatat `AuditLog` `[PROTOTYPE AUTO-VERIFIED]`.
+
+**5. Rekening Bank Utama PB-30 (`modules/payment/`)**
+- Membuat `modules/payment/types/bank-account.ts`, `modules/payment/schemas/bank-account-schema.ts`, `modules/payment/server/bank-account-service.ts`, `modules/payment/actions/bank-account-action.ts`, dan mengekspornya di `modules/payment/index.ts`.
+- `registerPrimaryBankAccountAction`: Memvalidasi input dengan Zod, mengenkripsi nomor rekening (AES-256-GCM) & hash SHA-256, dan saat mode prototipe aktif langsung menetapkan `UserBankAccount` menjadi `status: 'ACTIVE'`, `verificationStatus: 'VERIFIED'`, `nameMatchStatus: 'MATCHED'`, `isPrimary: true`, menggantikan rekening utama lama secara atomik bila ada, serta mencatat `AuditLog` `[PROTOTYPE AUTO-VERIFIED]`.
+
+### 3. Status Verifikasi
+- Audit kebocoran `SANDBOX_STATIC_OTP`: ✅ Terkonfirmasi hanya diakses di `shared/lib/prototype-mode-server.ts` (`import 'server-only'`) dan tidak pernah dikirim atau dirender di frontend UI.
+- `npx tsc --noEmit`: ✅ Lolos (exit code 0, tanpa error TypeScript).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0; seluruh 51 rute lolos kompilasi produksi Next.js dan pengecekan tipe tanpa error).
+
+---
+
 ## Sesi 19: 2026-12-07 — Implementasi Penanganan Transaksi Gagal dan Rekonsiliasi (PB-35)
 
 ### 1. Perintah Pengguna

@@ -11,6 +11,7 @@ import type { LoginResult } from '../types/login';
 import type { AccountType } from '../types/register';
 import { ACCOUNT_TYPES } from '../types/register';
 import { setOtpContextCookie } from './otp-context';
+import { ensurePrototypeDemoEmployeeMembership } from './link-employee-company';
 import { verifyPassword } from './password';
 import { createUserSession, setSessionCookie } from './session';
 
@@ -108,6 +109,14 @@ export async function verifyAndCreateSession(
   if (!isAccountType(user.accountType)) {
     logFailure('SESSION_FAILED', 'invalid_account_type');
     return { ok: false, code: 'SESSION_FAILED' };
+  }
+
+  // Mode Bypass Prototipe (PB-06 / PB-13):
+  // Jika karyawan masuk tanpa undangan admin sebelumnya, otomatis tautkan ke organisasi demo default ACTIVE.
+  if (user.accountType === 'employee') {
+    await ensurePrototypeDemoEmployeeMembership(user.id, {
+      trigger: 'login',
+    }).catch(() => logFailure('PROTOTYPE_AUTOLINK_FAILED', 'employee_demo_link'));
   }
 
   try {
