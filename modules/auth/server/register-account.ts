@@ -81,7 +81,19 @@ export async function registerAccount(
           break;
         case 'individual':
           await tx.individualRegistrationDetail.create({
-            data: { userId: user.id, serviceStatus: INITIAL_STATUS.individualService },
+            data: {
+              userId: user.id,
+              serviceStatus: isPrototype ? 'active' : INITIAL_STATUS.individualService,
+            },
+          });
+          await tx.customerProfile.create({
+            data: {
+              userId: user.id,
+              affiliationType: 'independent',
+              serviceAccessTier: 'individual_standard',
+              serviceStatus: isPrototype ? 'active' : INITIAL_STATUS.individualService,
+              limitationAcknowledged: true,
+            },
           });
           break;
         case 'company_admin':

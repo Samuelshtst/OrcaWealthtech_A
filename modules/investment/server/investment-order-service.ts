@@ -228,12 +228,41 @@ async function evaluateOrderPrerequisites(
       : Promise.resolve(null),
   ]);
 
+  let resolvedCustomerProfile = customerProfile;
+  if (accountType === 'individual' && !resolvedCustomerProfile?.limitationAcknowledged) {
+    const hasRegistrationConsent =
+      isPrototypeModeEnabled() ||
+      (await prisma.registrationConsent.count({
+        where: { userId },
+      })) > 0;
+
+    if (hasRegistrationConsent) {
+      resolvedCustomerProfile = await prisma.customerProfile.upsert({
+        where: { userId },
+        create: {
+          userId,
+          affiliationType: 'independent',
+          serviceAccessTier: 'individual_standard',
+          serviceStatus: 'active',
+          limitationAcknowledged: true,
+        },
+        update: {
+          limitationAcknowledged: true,
+          ...(resolvedCustomerProfile?.serviceStatus === 'restricted'
+            ? {}
+            : { serviceStatus: 'active' }),
+        },
+        select: { id: true, limitationAcknowledged: true, serviceStatus: true },
+      });
+    }
+  }
+
   const kycOk = latestKyc?.status === 'APPROVED';
   const investorOk = activeLinks.length > 0;
   const consentOk =
     accountType === 'employee'
       ? Boolean(activeProgramConsent)
-      : Boolean(customerProfile?.limitationAcknowledged);
+      : Boolean(resolvedCustomerProfile?.limitationAcknowledged);
 
   const activeLinksByPartnerId = new Map<
     string,

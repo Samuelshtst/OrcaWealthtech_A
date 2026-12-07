@@ -4,6 +4,22 @@ Format pencatatan sesi untuk menjamin transparansi perubahan arsitektur, basis k
 
 ---
 
+## Sesi 22: 2026-12-08 — Perbaikan Sinkronisasi Persetujuan Layanan (`CustomerProfile`) untuk Akun Individu dari `/register`
+
+### 1. Perintah Pengguna
+> @[Quote: Berikan Persetujuan Program] Saat ini saya pakai akun individu, perlu perbarui persetujuan
+> *(disertai tangkapan layar banner `/pesan-investasi`: "Persetujuan investasi belum diberikan atau sudah kedaluwarsa. Perbarui persetujuan Anda.")*
+
+### 2. Penyebab & Perubahan yang Dilakukan
+- **Akar Masalah**: Untuk peran `individual`, prasyarat **Persetujuan Investasi** di `/pesan-investasi` memeriksa `CustomerProfile.limitationAcknowledged` (karena halaman `/program/persetujuan` PB-16 khusus untuk potongan payroll karyawan). Sebelumnya, pendaftaran individu melalui `/daftar/individu` (`register-customer.ts`) membuat `CustomerProfile`, namun pendaftaran individu melalui `/register` (`register-account.ts`) hanya membuat `IndividualRegistrationDetail` tanpa `CustomerProfile`, sedangkan di `/profil` tidak tersedia tombol pembuatannya.
+- **`modules/auth/server/register-account.ts`**: Menambahkan pembuatan `CustomerProfile` (`affiliationType: 'independent'`, `serviceAccessTier: 'individual_standard'`, `limitationAcknowledged: true`) saat pendaftaran `accountType === 'individual'` agar konsisten dengan `/daftar/individu`.
+- **`modules/investment/server/investment-order-service.ts`**: Pada `evaluateOrderPrerequisites()`, menambahkan *auto-backfill* `CustomerProfile` (`upsert` dengan `limitationAcknowledged: true`) bagi akun `individual` eksisting yang sudah memiliki `RegistrationConsent` atau saat Mode Prototipe aktif, sehingga akun individu yang sudah terdaftar langsung memenuhi prasyarat tanpa perlu mendaftar ulang.
+
+### 3. Status Verifikasi
+- `npx tsc --noEmit`: ✅ Lolos (exit code 0, tanpa error TypeScript).
+
+---
+
 ## Sesi 21: 2026-12-07 — Penambahan Peringatan Prototipe, Disclaimer Data Pribadi, & Dokumentasi Sandbox
 
 ### 1. Perintah Pengguna
