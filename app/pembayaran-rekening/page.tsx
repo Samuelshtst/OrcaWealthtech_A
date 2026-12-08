@@ -9,12 +9,15 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Pembayaran & Rekening Bank Utama | Orca Wealthtech',
-  description: 'Pengelolaan metode pembayaran pesanan investasi dan rekening bank utama pencairan (PB-30).',
+  description:
+    'Pengelolaan metode pembayaran pesanan investasi dan rekening bank utama pencairan (PB-30).',
 };
 
 interface PembayaranRekeningPageProps {
   searchParams?: {
     orderId?: string;
+    orderRef?: string;
+    tab?: string;
   };
 }
 
@@ -27,10 +30,11 @@ export default async function PembayaranRekeningPage({
     redirect(`${LOGIN_PATH}?reason=auth_required`);
   }
 
-  const initialState = await getBankAccountWorkspaceBySession(
-    session,
-    searchParams?.orderId ?? null
-  );
+  const initialState = await getBankAccountWorkspaceBySession(session, {
+    orderId: searchParams?.orderId ?? null,
+    orderRef: searchParams?.orderRef ?? null,
+    tab: searchParams?.tab ?? null,
+  });
 
   return <BankAccountView initialState={initialState} />;
 }

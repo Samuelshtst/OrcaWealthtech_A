@@ -43,6 +43,8 @@ const ALLOWED_ACTION_PATH_PREFIXES: ReadonlyArray<{
   { prefix: '/akun-investor', allowedRoles: ['employee', 'individual'] },
   { prefix: '/pesan-investasi', allowedRoles: ['employee', 'individual'] },
   { prefix: '/pembayaran-rekening', allowedRoles: ['employee', 'individual'] },
+  { prefix: '/pesanan/status', allowedRoles: ['employee', 'individual'] },
+  { prefix: '/portofolio/penjualan-kembali', allowedRoles: ['employee', 'individual'] },
   {
     prefix: '/penanganan-transaksi',
     allowedRoles: ['employee', 'company_admin', 'individual'],

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
+  Banknote,
   CheckCircle2,
   Info,
   Receipt,
@@ -285,8 +286,15 @@ export function PortfolioView({ initialState }: PortfolioViewProps) {
 
             <PortfolioHoldingsCard holdings={workspace.holdings} />
 
-            {/* CTA Menuju Riwayat Transaksi PB-19 */}
-            <div>
+            {/* CTA Menuju Penjualan Kembali PB-34 & Riwayat Transaksi PB-19 */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Link
+                href="/portofolio/penjualan-kembali"
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-orca-btn bg-orca-primary px-5 py-3 text-base font-semibold text-white transition-colors hover:bg-orca-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 lg:w-auto"
+              >
+                <Banknote className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                <span>Jual Kembali (Redemption)</span>
+              </Link>
               <Link
                 href={TRANSACTION_HISTORY_PATH}
                 className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-orca-btn border-[1.5px] border-orca-border bg-white px-5 py-3 text-base font-semibold text-orca-primary transition-colors hover:border-orca-secondary hover:bg-orca-surface-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 lg:w-auto"

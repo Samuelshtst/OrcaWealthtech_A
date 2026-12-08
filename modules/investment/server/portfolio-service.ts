@@ -466,6 +466,11 @@ export async function getPortfolioSummaryBySession(
               historicalReturnAsOf: true,
             },
           },
+          redemptionOrder: {
+            select: {
+              id: true,
+            },
+          },
         },
         orderBy: [{ settledAt: 'desc' }, { transactionDate: 'desc' }, { createdAt: 'desc' }],
       }),
@@ -540,7 +545,14 @@ export async function getPortfolioSummaryBySession(
         createdAt: tx.createdAt,
         isSandboxSimulated: Boolean(
           tx.idempotencyKey?.startsWith('pb19-sandbox:') ||
-            tx.idempotencyKey?.startsWith('pb33-payroll:')
+            tx.idempotencyKey?.startsWith('pb33-payroll:') ||
+            tx.idempotencyKey?.startsWith('pb31-ord-tx:') ||
+            tx.idempotencyKey?.startsWith('pb34-rdm-tx:') ||
+            tx.idempotencyKey?.startsWith('proto-ord-tx:')
+        ),
+        isRedemption: Boolean(
+          tx.redemptionOrder ||
+            (tx.rawPartnerStatus && tx.rawPartnerStatus.startsWith('REDEMPTION'))
         ),
       }));
 

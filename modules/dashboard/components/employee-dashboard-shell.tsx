@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Bell, CalendarClock, FileCheck, IdCard, Landmark, LayoutDashboard, LogOut, PieChart, Radar, Scale, ShoppingBag, Target, TrendingUp, User } from 'lucide-react';
+import { Banknote, Bell, CalendarClock, ClipboardCheck, CreditCard, FileCheck, IdCard, Landmark, LayoutDashboard, LogOut, PieChart, Radar, Scale, ShoppingBag, Target, TrendingUp, User } from 'lucide-react';
 import { LogoutConfirmModal } from '@/modules/auth/components/logout-button';
 import { UserProfileMenu } from '@/modules/auth/components/user-profile-menu';
 import { LOGOUT_COPY } from '@/modules/auth/constants/login';
@@ -120,6 +120,27 @@ export function EmployeeDashboardShell({ user, children }: EmployeeDashboardShel
             >
               <ShoppingBag className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
               <span>Beli Reksa Dana</span>
+            </Link>
+            <Link
+              href="/pembayaran-rekening"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <CreditCard className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Pembayaran & Rekening</span>
+            </Link>
+            <Link
+              href="/pesanan/status"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <ClipboardCheck className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Status Pesanan</span>
+            </Link>
+            <Link
+              href="/portofolio/penjualan-kembali"
+              className="flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 border-transparent px-4 text-sm font-semibold text-orca-border transition-colors hover:bg-white/10 hover:text-white focus-visible:border-orca-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25"
+            >
+              <Banknote className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Penjualan Kembali</span>
             </Link>
             <Link
               href="/penanganan-transaksi"

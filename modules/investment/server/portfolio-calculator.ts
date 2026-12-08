@@ -30,6 +30,8 @@ export interface ConfirmedTransactionForPortfolio {
   lastReceivedAt: Date | null;
   createdAt: Date;
   isSandboxSimulated: boolean;
+  /** True untuk transaksi penjualan kembali / redemption (PB-34) yang mengurangi unit & modal secara proporsional. */
+  isRedemption?: boolean;
 }
 
 export interface SnapshotHoldingValuationOverride {
@@ -215,7 +217,15 @@ export function aggregatePortfolioFromTransactions(params: {
   let globalLatestSourceMs = 0;
   let globalLatestReceivedMs = 0;
 
-  for (const tx of confirmed) {
+  // Proses kronologis (lama -> baru) agar pengurangan modal proporsional pada redemption (PB-34) akurat
+  const chronological = [...confirmed].sort((a, b) => {
+    const tA = (getTxValuationTime(a) ?? a.createdAt).getTime();
+    const tB = (getTxValuationTime(b) ?? b.createdAt).getTime();
+    if (tA !== tB) return tA - tB;
+    return a.createdAt.getTime() - b.createdAt.getTime();
+  });
+
+  for (const tx of chronological) {
     const key = tx.productId ?? (tx.productName ? `name:${tx.productName.toLowerCase()}` : `tx:${tx.id}`);
     const txTime = getTxValuationTime(tx);
     const txSourceTime = tx.sourceUpdatedAt ?? txTime;
@@ -233,6 +243,9 @@ export function aggregatePortfolioFromTransactions(params: {
 
     let bucket = buckets.get(key);
     if (!bucket) {
+      if (tx.isRedemption) {
+        continue;
+      }
       bucket = {
         key,
         productId: tx.productId,
@@ -266,25 +279,40 @@ export function aggregatePortfolioFromTransactions(params: {
       bucket.historicalReturn1YrBps = tx.historicalReturn1YrBps;
     }
 
-    // Modal disetor transaksi: confirmedAmount (atau fallback unitCount * navPerUnit jika keduanya tersedia)
-    const txCost =
-      tx.confirmedAmountIdr != null && Number.isFinite(tx.confirmedAmountIdr)
-        ? tx.confirmedAmountIdr
-        : tx.unitCount != null &&
-            tx.navPerUnit != null &&
-            Number.isFinite(tx.unitCount) &&
-            Number.isFinite(tx.navPerUnit)
-          ? tx.unitCount * tx.navPerUnit
-          : null;
+    if (tx.isRedemption) {
+      const unitsToDeduct =
+        tx.unitCount != null && Number.isFinite(tx.unitCount) ? Math.abs(tx.unitCount) : 0;
+      if (unitsToDeduct > 0 && bucket.unitSum > 0) {
+        const unitsBefore = bucket.unitSum;
+        const remainingUnits = roundTo(Math.max(0, unitsBefore - unitsToDeduct), 4);
+        const remainingRatio = unitsBefore > 0 ? remainingUnits / unitsBefore : 0;
+        bucket.unitSum = remainingUnits;
+        if (bucket.hasAnyCost) {
+          bucket.investedCostSum =
+            remainingUnits <= 0.00005 ? 0 : Math.max(0, bucket.investedCostSum * remainingRatio);
+        }
+      }
+    } else {
+      // Modal disetor transaksi: confirmedAmount (atau fallback unitCount * navPerUnit jika keduanya tersedia)
+      const txCost =
+        tx.confirmedAmountIdr != null && Number.isFinite(tx.confirmedAmountIdr)
+          ? tx.confirmedAmountIdr
+          : tx.unitCount != null &&
+              tx.navPerUnit != null &&
+              Number.isFinite(tx.unitCount) &&
+              Number.isFinite(tx.navPerUnit)
+            ? tx.unitCount * tx.navPerUnit
+            : null;
 
-    if (txCost != null && txCost > 0) {
-      bucket.hasAnyCost = true;
-      bucket.investedCostSum += txCost;
-    }
+      if (txCost != null && txCost > 0) {
+        bucket.hasAnyCost = true;
+        bucket.investedCostSum += txCost;
+      }
 
-    if (tx.unitCount != null && Number.isFinite(tx.unitCount) && tx.unitCount > 0) {
-      bucket.hasAnyUnit = true;
-      bucket.unitSum += tx.unitCount;
+      if (tx.unitCount != null && Number.isFinite(tx.unitCount) && tx.unitCount > 0) {
+        bucket.hasAnyUnit = true;
+        bucket.unitSum += tx.unitCount;
+      }
     }
 
     if (tx.navPerUnit != null && Number.isFinite(tx.navPerUnit) && tx.navPerUnit > 0) {
@@ -316,6 +344,10 @@ export function aggregatePortfolioFromTransactions(params: {
   for (const bucket of Array.from(buckets.values())) {
     const investedCostIdr = bucket.hasAnyCost ? Math.round(bucket.investedCostSum) : null;
     const units = bucket.hasAnyUnit ? roundTo(bucket.unitSum, 4) : null;
+    // Lewati produk yang seluruh unitnya sudah dicairkan melalui redemption (PB-34)
+    if (bucket.hasAnyUnit && (units == null || units <= 0.00005)) {
+      continue;
+    }
     const averagePurchaseNav =
       investedCostIdr != null && units != null && units > 0
         ? roundTo(investedCostIdr / units, 2)

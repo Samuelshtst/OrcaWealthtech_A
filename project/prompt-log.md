@@ -4,6 +4,72 @@ Format pencatatan sesi untuk menjamin transparansi perubahan arsitektur, basis k
 
 ---
 
+## Sesi 23: 2026-12-08 — Implementasi Lengkap Modul Payment PB-30, PB-31, dan PB-34 (Alur Pembayaran, Settlement, hingga Penjualan Kembali)
+
+### 1. Perintah Pengguna
+> Baca @AGENTS.md, @db/schema.prisma, dan kode order di @modules/investment/.
+> Kemudian baca seluruh dokumen PB30, PB31, dan PB34 di @product/payment/:
+> us30-...md, uf30-...md, wf30-...md, mo30-...html
+> us31-...md, uf31-...md, wf31-...md, mo31-...html
+> us34-...md, uf34-...md, wf34-...md, mo34-...html.
+>
+> Tugas:
+> Buat modul modules/payment/ yang mencakup:
+> - PB30 (Metode Pembayaran & Rekening Bank Utama): CRUD rekening bank milik user (validasi nama pemilik rekening harus sesuai nama terverifikasi KYC), penetapan rekening utama untuk pencairan dana, serta pilihan metode pembayaran.
+> - PB31 (Pemrosesan Pesanan & Konfirmasi Investasi): Server Action pemrosesan pembayaran & simulasi konfirmasi settlement dari mitra (mengubah status order dari PENDING_PAYMENT / PROCESSING menjadi SETTLED, menghitung unit penyertaan berdasarkan NAB, dan memperbarui portofolio PB20).
+> - PB34 (Penjualan Kembali & Pencairan Investasi): Validasi kepemilikan unit/saldo portofolio aktif, pembuatan instruksi redemption (sebagian atau seluruhnya) menuju rekening bank utama user, serta simulasi penyelesaian pencairan dana.
+> Bangun antarmuka ketiganya sesuai wf30/mo30, wf31/mo31, dan wf34/mo34 menggunakan komponen shared/.
+> Hubungkan ke rute tipis di app/ dengan proteksi sesi JWT, uji alur beli hingga jual kembali di lokal, lalu catat ke project/prompt-log.md
+
+### 2. Perubahan yang Dilakukan
+
+**1. Skema Database (`db/schema.prisma`)**
+- Tidak ada perubahan tabel atau migrasi Prisma baru karena seluruh tabel (`UserBankAccount`, `PaymentChannel`, `PaymentTransaction`, `SonarTransactionReflection`, `InvestmentOrder`, `RedemptionOrder`, `InvestmentTransaction`, `InvestmentTransactionEvent`, `PortfolioSummarySnapshot`, `PortfolioHoldingItem`, `AuditLog`, `UserNotification`) telah tersedia di `db/schema.prisma`.
+- Tetap memastikan `datasource db.provider = "postgresql"` untuk kompatibilitas deployment produksi Vercel/Supabase.
+
+**2. Helper Sinkronisasi Portofolio Bersama (`modules/payment/server/portfolio-sync.ts`)**
+- Membangun `syncUserPortfolioSnapshotTx()` untuk menyinkronkan ulang `PortfolioSummarySnapshot` dan `PortfolioHoldingItem` (PB-20) secara atomik dalam transaksi Prisma, mencakup transaksi pembelian (`+`) maupun transaksi penjualan kembali / redemption (`-`) dengan pengurangan modal proporsional (average cost basis) dan penyaringan posisi bersisa 0 unit (`availabilityStatus = 'EMPTY'`).
+
+**3. PB-30 — Metode Pembayaran & Rekening Bank Utama (`modules/payment/`)**
+- `constants/bank-account.ts`, `types/bank-account.ts`, `schemas/bank-account-schema.ts`: Kontrak domain lengkap untuk rekening bank, kanal pembayaran aktif (`VIRTUAL_ACCOUNT`, `BANK_TRANSFER`, `QRIS`, `EWALLET`), instruksi & transaksi pembayaran, serta skema validasi Zod.
+- `server/bank-account-service.ts` & `actions/bank-account-action.ts`:
+  - **Validasi Nama Pemilik Rekening vs KYC**: Wajib memiliki KYC `APPROVED` (PB-27) dan mencocokkan nama pemilik rekening dengan `KycVerification.verifiedLegalName` (normalisasi lintas kapitalisasi/spasi); ketidakcocokan ditolak (`NAME_MISMATCH`) dan dicatat pada `AuditLog` PB-25.
+  - **CRUD Rekening Bank & Penetapan Rekening Utama Atomik**: `registerPrimaryBankAccountAction` (Create), `loadPrimaryBankAccountAction` (Read), `updateBankAccountAction` (Update), `setPrimaryBankAccountAction` (Set Primary atomik via `activePrimaryUserId` agar tidak pernah ada dua rekening utama aktif bersamaan), `deleteBankAccountAction` (Delete/soft-deactivate dengan perlindungan rekening terikat redemption aktif), dan `simulateBankAccountVerificationAction`.
+  - **Metode Pembayaran Pembelian**: `createPaymentInstructionAction` (validasi status order `PENDING_PAYMENT`, batas nominal kanal, idempotensi, pembuatan nomor VA/QRIS/E-Wallet simulasi dan batas waktu) serta `checkPaymentStatusAction` (`CONFIRMED` → `FUNDING_CONFIRMED`/`FUNDED` terpisah dari status investasi PB-31, `EXPIRED`, `FAILED`, `UNCONFIRMED_TIMEOUT`, `DUPLICATE_CALLBACK`).
+- **Antarmuka UI PB-30 (`wf30`)**: `components/payment-method-panel.tsx`, `components/bank-account-form.tsx` (dengan `DummyDataDisclaimer` & acuan nama terverifikasi KYC), `views/bank-account-view.tsx` (2 tab **Pembayaran** & **Rekening Utama**, modal konfirmasi Ganti Rekening Utama, daftar rekening tersimpan CRUD, info snapshot redemption berjalan), dan `views/bank-account-loading.tsx`.
+
+**4. PB-31 — Pemrosesan Pesanan & Konfirmasi Investasi (`modules/payment/`)**
+- `constants/order-processing.ts`, `types/order-processing.ts`, `schemas/order-processing-schema.ts`, `server/order-processing-service.ts`, `actions/order-processing-action.ts`:
+  - `loadOrderProcessingWorkspaceAction` & `processOrderPaymentAndSettlementAction`: Validasi kepemilikan lintas pengguna (`A15` + `AuditLog DENIED`), pembatasan `company_admin` (hanya metrik agregat), validasi prasyarat dana, akun investor `ACTIVE` (PB-28), ketersediaan produk (PB-15), idempotensi (`A6`/`A12`), dan perlindungan urutan status mundur (`A13`).
+  - Mendukung simulasi transisi `SUBMIT_ACCEPTED`, `MARK_PROCESSING`, `SETTLE_ALLOCATE`, `REJECT_BY_PARTNER`, `PARTNER_TIMEOUT`, `INVALID_ALLOCATION`, dan `CHECK_STATUS`.
+  - Pada `SETTLE_ALLOCATE`: mengubah order dari `PENDING_PAYMENT` / `FUNDING_CONFIRMED` / `PROCESSING` menjadi `COMPLETED` (`SETTLED` / `ALLOCATED`), menghitung unit penyertaan berdasarkan NAB, memperbarui `InvestmentTransaction` + `InvestmentTransactionEvent` (PB-19), menyinkronkan portofolio PB-20 secara atomik, mencatat `AuditLog` PB-25, dan mengirim notifikasi PB-24.
+- **Antarmuka UI PB-31 (`wf31` & `mo31`)**: `views/order-processing-view.tsx` & `views/order-processing-loading.tsx` (kartu order & status badge terstandar, tahapan pemrosesan 4 langkah, kartu alokasi unit dari mitra dengan aksi Periksa Status & Simulasi Settlement, serta kartu Ringkasan Dashboard).
+
+**5. PB-34 — Penjualan Kembali & Pencairan Investasi (`modules/payment/`)**
+- `constants/redemption.ts`, `types/redemption.ts`, `schemas/redemption-schema.ts`, `server/redemption-service.ts`, `actions/redemption-action.ts`:
+  - `loadRedemptionWorkspaceAction`: Menghitung unit tersedia per produk RDPU (unit dimiliki dikurangi unit yang sudah `SETTLED` dan unit yang sedang di-lock pada redemption aktif), memvalidasi rekening bank utama terverifikasi PB-30, dan mendeteksi perubahan rekening utama setelah pengajuan (`primaryBankChangedSinceSubmission`).
+  - `createRedemptionOrderAction`: Mendukung penjualan sebagian (`BY_UNITS` / `BY_AMOUNT`) atau seluruhnya (`ALL_UNITS`), validasi kepemilikan & batas minimum/tersedia, 3 pertanyaan refleksi Orca Sonar wajib non-blocking (`SonarTransactionReflection`), serta pengikatan snapshot immutabel rekening tujuan pencairan (`destinationBank*Snapshot`).
+  - `processRedemptionStatusAction`: Simulasi pemrosesan & penyelesaian pencairan dana (`MARK_PROCESSING`, `SETTLE_AND_DISBURSE`, `REJECT_BY_PARTNER`, `MISMATCH_REVIEW`, `PARTNER_TIMEOUT`, `CHECK_STATUS`). Pada `SETTLE_AND_DISBURSE`, secara atomik menandai `SETTLED` / `DISBURSED`, menghitung `netPayoutAmount`, mencatat `InvestmentTransaction` PB-19, mengurangi unit pada portofolio PB-20, mencatat `AuditLog` PB-25, dan mengirim notifikasi PB-24.
+- **Antarmuka UI PB-34 (`wf34` & `mo34`)**: `components/redemption-sonar-step.tsx`, `components/redemption-status-panel.tsx`, `views/redemption-view.tsx` (alur 3 langkah Ajukan → Refleksi → Konfirmasi + layar status pencairan & riwayat redemption), dan `views/redemption-loading.tsx`.
+
+**6. Integrasi Lintas Modul & Rute Tipis (`app/`)**
+- **Portofolio PB-20 (`modules/investment/server/portfolio-calculator.ts`, `portfolio-service.ts`, `views/portfolio-view.tsx`)**: Mendukung pengurangan unit & modal secara proporsional dari transaksi `RedemptionOrder` berstatus `CONFIRMED`/`SETTLED`, menyaring holding bersisa 0 unit, serta menambahkan tombol CTA **Jual Kembali (Redemption)** pada halaman portofolio.
+- **Notifikasi PB-24 & Audit PB-25 (`modules/notifications/`, `modules/auth/constants/security.ts`)**: Menambahkan allowlist rute `/pesanan/status` & `/portofolio/penjualan-kembali`, verifikasi entitas `user_bank_account`, `payment_transaction`, `redemption_order`, serta label aksi audit PB-30, PB-31, PB-34.
+- **Navigasi (`investment-shell.tsx`, `employee-dashboard-shell.tsx`, `investment-order-receipt-step.tsx`, `modules/payment/index.ts`)**: Menambahkan tautan ke **Pembayaran & Rekening**, **Status Pesanan**, dan **Penjualan Kembali**.
+- **Rute Tipis Terproteksi JWT (`app/`)**:
+  - `app/pembayaran-rekening/page.tsx` & `app/pembayaran-rekening/loading.tsx`
+  - `app/pesanan/status/page.tsx`, `app/pesanan/status/loading.tsx`, & `app/pesanan/status/[orderId]/page.tsx`
+  - `app/portofolio/penjualan-kembali/page.tsx`, `app/portofolio/penjualan-kembali/loading.tsx`, & `app/portofolio/penjualan-kembali/[redemptionId]/page.tsx`
+
+### 3. Status Verifikasi
+- `npx tsc --noEmit`: ✅ Lolos (exit code 0, tanpa error TypeScript).
+- Uji end-to-end lokal alur beli hingga jual kembali (`verify-pb30-pb31-pb34.ts` pada SQLite lokal): ✅ Lolos (`ALL_PB30_PB31_PB34_BUY_TO_REDEEM_FLOW_PASSED` — memverifikasi penolakan nama tak cocok KYC `NAME_MISMATCH`, CRUD & penetapan rekening utama atomik PB-30, pembuatan order PB-29 + instruksi & konfirmasi pembayaran PB-30, pemrosesan & settlement PB-31 + idempotensi + out-of-order guard + masuknya 1.500 unit ke portofolio PB-20, penjualan kembali sebagian 500 unit + Sonar non-blocking + penggantian rekening utama tanpa mengubah snapshot redemption berjalan + pencairan mengurangi portofolio menjadi 1.000 unit, penjualan kembali seluruhnya `ALL_UNITS` hingga portofolio kembali `EMPTY`, 17 `AuditLog` PB-25, 10 `UserNotification` PB-24, serta pembersihan data uji otomatis).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0; seluruh 56 rute termasuk `/pembayaran-rekening`, `/pesanan/status`, `/pesanan/status/[orderId]`, `/portofolio/penjualan-kembali`, dan `/portofolio/penjualan-kembali/[redemptionId]` lolos kompilasi produksi Next.js, ESLint, dan pengecekan tipe).
+- Uji HTTP rute tipis terproteksi JWT pada `next start` lokal (`verify-http-routes.mjs`): ✅ Lolos (`ALL_HTTP_JWT_ROUTE_CHECKS_PASSED` — memverifikasi redirect unauthenticated ke `/login?reason=auth_required` dan respons HTTP 200 dengan konten antarmuka lengkap untuk sesi JWT valid pada seluruh rute PB-30, PB-31, dan PB-34).
+- `npx prisma validate` & `npx prisma generate` (dengan `provider = "postgresql"`): ✅ Lolos.
+
+---
+
 ## Sesi 22: 2026-12-08 — Perbaikan Sinkronisasi Persetujuan Layanan (`CustomerProfile`) untuk Akun Individu dari `/register`
 
 ### 1. Perintah Pengguna

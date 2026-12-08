@@ -270,6 +270,27 @@ async function verifySourceEntityAvailability(record: {
       });
       return Boolean(order);
     }
+    case 'user_bank_account': {
+      const bank = await prisma.userBankAccount.findFirst({
+        where: { id: record.sourceEntityId, userId: record.userId },
+        select: { id: true },
+      });
+      return Boolean(bank);
+    }
+    case 'payment_transaction': {
+      const pay = await prisma.paymentTransaction.findFirst({
+        where: { id: record.sourceEntityId, userId: record.userId },
+        select: { id: true },
+      });
+      return Boolean(pay);
+    }
+    case 'redemption_order': {
+      const rdm = await prisma.redemptionOrder.findFirst({
+        where: { id: record.sourceEntityId, userId: record.userId },
+        select: { id: true },
+      });
+      return Boolean(rdm);
+    }
     case 'payroll_cycle_contribution': {
       const contrib = await prisma.payrollCycleContribution.findFirst({
         where: {

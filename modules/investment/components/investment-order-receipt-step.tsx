@@ -222,13 +222,21 @@ export function InvestmentOrderReceiptStep({
             </Link>
           </>
         ) : (
-          <Link
-            href={order.paymentHandoffUrl}
-            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-orca-btn bg-orca-primary px-6 text-sm font-semibold text-white transition-colors hover:bg-orca-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 sm:w-auto sm:min-w-[230px]"
-          >
-            <span>{C.proceedToPaymentButton}</span>
-            <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-          </Link>
+          <>
+            <Link
+              href={order.paymentHandoffUrl}
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-orca-btn bg-orca-primary px-6 text-sm font-semibold text-white transition-colors hover:bg-orca-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 sm:w-auto sm:min-w-[230px]"
+            >
+              <span>{C.proceedToPaymentButton}</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            </Link>
+            <Link
+              href={`/pesanan/status/${encodeURIComponent(order.id)}`}
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-orca-btn border-[1.5px] border-orca-border bg-white px-5 text-sm font-semibold text-orca-primary transition-colors hover:bg-orca-surface-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 sm:w-auto"
+            >
+              <span>Status Pemrosesan (PB-31)</span>
+            </Link>
+          </>
         )}
         <Button
           type="button"

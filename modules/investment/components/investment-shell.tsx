@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Bell, CalendarClock, CreditCard, FileCheck, IdCard, Landmark, LayoutDashboard, LogOut, PieChart, Radar, Receipt, Scale, ShoppingBag, Target, TrendingUp, User } from 'lucide-react';
+import { Banknote, Bell, CalendarClock, ClipboardCheck, CreditCard, FileCheck, IdCard, Landmark, LayoutDashboard, LogOut, PieChart, Radar, Receipt, Scale, ShoppingBag, Target, TrendingUp, User } from 'lucide-react';
 import { LogoutConfirmModal } from '@/modules/auth/components/logout-button';
 import { UserProfileMenu } from '@/modules/auth/components/user-profile-menu';
 import { DASHBOARD_ROUTES, LOGOUT_COPY } from '@/modules/auth/constants/login';
@@ -31,6 +31,8 @@ interface InvestmentShellProps {
     | 'akun-investor'
     | 'pesan-investasi'
     | 'pembayaran-rekening'
+    | 'pesanan-status'
+    | 'penjualan-kembali'
     | 'penanganan-transaksi';
   children: React.ReactNode;
 }
@@ -67,6 +69,8 @@ export function InvestmentShell({
   const isAkunInvestorActive = activeNav === 'akun-investor';
   const isPesanInvestasiActive = activeNav === 'pesan-investasi';
   const isPembayaranRekeningActive = activeNav === 'pembayaran-rekening';
+  const isPesananStatusActive = activeNav === 'pesanan-status';
+  const isPenjualanKembaliActive = activeNav === 'penjualan-kembali';
   const isPenangananTransaksiActive = activeNav === 'penanganan-transaksi';
   const canViewHistory = user.accountType === 'employee' || user.accountType === 'individual';
 
@@ -257,7 +261,39 @@ export function InvestmentShell({
                     strokeWidth={2}
                     aria-hidden="true"
                   />
-                  <span>Rekening Bank</span>
+                  <span>Pembayaran & Rekening</span>
+                </Link>
+                <Link
+                  href="/pesanan/status"
+                  aria-current={isPesananStatusActive ? 'page' : undefined}
+                  className={`flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
+                    isPesananStatusActive
+                      ? 'border-orca-accent bg-white/10 text-white'
+                      : 'border-transparent text-orca-border hover:bg-white/10 hover:text-white focus-visible:border-orca-accent'
+                  }`}
+                >
+                  <ClipboardCheck
+                    className={`h-5 w-5 shrink-0 ${isPesananStatusActive ? 'text-orca-accent' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span>Status Pesanan</span>
+                </Link>
+                <Link
+                  href="/portofolio/penjualan-kembali"
+                  aria-current={isPenjualanKembaliActive ? 'page' : undefined}
+                  className={`flex min-h-[48px] items-center gap-3 rounded-orca-btn border-2 px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orca-accent/25 ${
+                    isPenjualanKembaliActive
+                      ? 'border-orca-accent bg-white/10 text-white'
+                      : 'border-transparent text-orca-border hover:bg-white/10 hover:text-white focus-visible:border-orca-accent'
+                  }`}
+                >
+                  <Banknote
+                    className={`h-5 w-5 shrink-0 ${isPenjualanKembaliActive ? 'text-orca-accent' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span>Penjualan Kembali</span>
                 </Link>
                 <Link
                   href="/penanganan-transaksi"
