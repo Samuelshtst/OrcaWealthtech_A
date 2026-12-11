@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Plus, Minus } from 'lucide-react';
+import Link from 'next/link';
+import { Plus, Minus, ArrowRight } from 'lucide-react';
 import { FAQ_ITEMS } from '../constants/landing-data';
 import { Heading2, BodyDefault } from '@/shared/components/ui/typography';
 import { cn } from '@/shared/lib/utils';
@@ -67,6 +68,17 @@ export function FAQSection() {
             </div>
           );
         })}
+      </div>
+
+      {/* Tautan ke halaman FAQ Brand Guidelines */}
+      <div className="mt-6 text-center">
+        <Link
+          href="/faq"
+          className="inline-flex min-h-[48px] items-center gap-1.5 rounded-lg px-4 text-sm font-semibold text-orca-secondary transition-colors hover:text-orca-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent"
+        >
+          <span>Lihat FAQ Brand Guidelines Orca Wealthtech</span>
+          <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+        </Link>
       </div>
     </section>
   );

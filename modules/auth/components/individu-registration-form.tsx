@@ -314,7 +314,27 @@ export function IndividuRegistrationForm({
             className="mt-0.5 h-5 w-5 shrink-0 accent-orca-primary"
           />
           <span className="text-sm leading-5 text-orca-ink-body">
-            {M.agreementLabel}
+            Saya menyetujui{' '}
+            <a
+              href="/syarat-ketentuan"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="font-semibold text-orca-secondary underline underline-offset-2 hover:text-orca-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent rounded-sm"
+            >
+              Syarat &amp; Ketentuan
+            </a>{' '}
+            dan{' '}
+            <a
+              href="/kebijakan-privasi"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="font-semibold text-orca-secondary underline underline-offset-2 hover:text-orca-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orca-accent rounded-sm"
+            >
+              Kebijakan Privasi
+            </a>
+            , serta memahami batasan layanan Customer Individu.
           </span>
         </label>
 

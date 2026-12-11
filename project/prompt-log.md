@@ -4,6 +4,150 @@ Format pencatatan sesi untuk menjamin transparansi perubahan arsitektur, basis k
 
 ---
 
+## Sesi 29: 2026-12-11 — Implementasi Kebijakan Privasi, Syarat & Ketentuan, dan FAQ Brand Guidelines ke Pendaftaran, Footer, dan Keamanan & Privasi
+
+### 1. Perintah Pengguna
+> Terdapat file baru:
+> - `product/general/Kebijakan-Privasi-Orca-Wealthtech.md`
+> - `product/general/Syarat-dan-Ketentuan-Orca-Wealthtech.md`
+> - `product/general/FAQ-Orca-Wealthtech-Brand-Guidelines.md`
+>
+> Implementasikan ke halaman pendaftaran, footer, dan halaman Keamanan & Privasi.
+
+### 2. Perubahan yang Dilakukan
+- **Loader & Renderer Dokumen Publik (`modules/landing_page/`)**:
+  - `modules/landing_page/lib/markdown-loader.ts`: Membaca langsung berkas Markdown di `product/general/` saat *build* statis Next.js, mengekstrak judul, tanggal pembaruan terakhir, serta daftar isi (*Table of Contents*) dari heading `##`.
+  - `modules/landing_page/components/markdown-document.tsx`: Renderer Markdown *server-side* tanpa dependensi eksternal sesuai sistem desain Orca (`Plus Jakarta Sans` + `Inter`, tabel, *blockquote*, daftar bernomor/sub-bullet, *swatch* kode HEX, dan pemetaan tautan internal antar-dokumen).
+  - `modules/landing_page/views/public-document-view.tsx` & `modules/landing_page/views/legal-pages.tsx`: Tampilan halaman dokumen publik dengan *sticky header*, *hero banner* Deep Navy, tab switcher antar-dokumen (`min-h-[48px]`), sidebar Daftar Isi *sticky*, dan `LandingFooter`.
+- **Rute Tipis Publik (`app/`)**:
+  - `app/kebijakan-privasi/page.tsx` (`/kebijakan-privasi`), `app/syarat-ketentuan/page.tsx` (`/syarat-ketentuan`), `app/faq/page.tsx` (`/faq`).
+  - Rute pengalihan kompatibilitas: `app/pemberitahuan-privasi/page.tsx` → `/kebijakan-privasi` dan `app/syarat-penggunaan/page.tsx` → `/syarat-ketentuan`.
+- **Halaman Pendaftaran (`modules/auth/`)**:
+  - `modules/auth/constants/register.ts`: Memperbarui `CONSENT_DOCUMENTS` (`/register`) ke `/syarat-ketentuan` dan `/kebijakan-privasi` (versi `2026-12-v1`).
+  - `modules/auth/components/individu-registration-form.tsx` (`/daftar/individu`) & `modules/auth/components/perusahaan-registration-form.tsx` (`/daftar/perusahaan`): Mengubah teks Syarat & Ketentuan serta Kebijakan Privasi pada checkbox persetujuan menjadi tautan klikabel (`target="_blank" rel="noopener noreferrer"` dengan `stopPropagation`).
+- **Footer & Seksi FAQ Landing Page (`modules/landing_page/`)**:
+  - `modules/landing_page/components/landing-footer.tsx`: Mengarahkan tautan `FAQ` ke `/faq`, memperbarui anchor `#tentang`/`#layanan` menjadi `/#tentang` dan `/#layanan`, serta menambahkan tautan **Kebijakan Privasi**, **Syarat & Ketentuan**, dan **FAQ Brand** di baris bawah hak cipta (`min-h-[48px]`).
+  - `modules/landing_page/components/faq-section.tsx`: Menambahkan tautan ke halaman `/faq` (**FAQ Brand Guidelines Orca Wealthtech**).
+- **Halaman Keamanan & Privasi (`modules/auth/`)**:
+  - `modules/auth/components/legal-documents-card.tsx`: Kartu **Dokumen Legal & Hak Data Pribadi** berisi tautan cepat ke Kebijakan Privasi, Syarat & Ketentuan, dan FAQ Brand Guidelines beserta kontak resmi hak subjek data (`info@orcawealthtech.id`).
+  - `modules/auth/views/security-settings-view.tsx` & `modules/auth/components/privacy-settings-card.tsx`: Memasang `LegalDocumentsCard` pada `/keamanan` dan menambahkan tautan **Baca Kebijakan Privasi** pada kartu pengaturan privasi.
+- **Skema Database**: Tidak ada perubahan pada `db/schema.prisma`.
+
+### 3. Status Verifikasi
+- `npm run type-check` (`tsc --noEmit`): ✅ Lolos (exit code 0, tanpa error TypeScript).
+- `npm run build` (`next build`): ✅ Sukses (exit code 0; seluruh rute termasuk rute statis baru `○ /kebijakan-privasi`, `○ /syarat-ketentuan`, `○ /faq`, `○ /pemberitahuan-privasi`, dan `○ /syarat-penggunaan` lolos kompilasi produksi Next.js, ESLint, dan pengecekan tipe).
+
+---
+
+## Sesi 28: 2026-12-11 — Pengambilan 35 Tangkapan Layar Desktop Aplikasi Live & Penyisipan ke `Laporan-Final-Vibe-Coder.docx`
+
+### 1. Perintah Pengguna
+> Mengambil tangkapan layar (*screenshot*) desktop (`1280×800`) seluruh 35 fitur (`US1` s.d. `US35`) secara langsung dari aplikasi *live* `https://orca-wealthtecha.vercel.app/` menggunakan tiga akun uji *dummy* (`employee`, `company_admin`, dan `individual`) serta menyisipkannya ke dalam `laporan/Laporan-Final-Vibe-Coder.docx`. *(Kredensial uji tidak dicatat pada log demi keamanan).*
+
+### 2. Perubahan yang Dilakukan
+- **Pengambilan 35 Tangkapan Layar Desktop Asli (`laporan/screenshots/us01.png` s.d. `us35.png`)**:
+  - Menginstal `playwright` (`1.65.3`) dan menjalankan otomatisasi peramban Chrome *headless* (`1280×800`, `device_scale_factor = 1.5`) langsung terhadap aplikasi *live* `https://orca-wealthtecha.vercel.app/`.
+  - Memotret seluruh **35 fitur (`US1` s.d. `US35`)** lintas kondisi publik (`/` s.d. `/daftar/individu`, serta alur registrasi *dummy* untuk memotret layar aktif 6-digit OTP `/verifikasi-otp` `US26`), peran `employee` (`/dashboard/karyawan`, modal konfirmasi **"Keluar dari akun? / Ya, Keluar"** `US3`, `/profil`, `/produk`, `/program/persetujuan`, `/orca-stream`, halaman kelola instruksi `/orca-stream/instruksi/[id]` `US18`, `/orca-stream/riwayat`, `/orca-stream/portofolio`, `/orca-goals`, `/orca-sonar`, `/notifikasi`, `/keamanan`, `/verifikasi-kyc`, `/akun-investor`, `/pesan-investasi`, `/pembayaran-rekening`, `/pesanan/status`, `/portofolio/penjualan-kembali`), serta peran `company_admin` (`/dashboard/perusahaan`, `/organisasi`, `/peserta`, `/integrasi`, `/orca-pod`, `/payroll/siklus`, `/payroll/penyelesaian-dana`, `/penanganan-transaksi`).
+- **Penyisipan Otomatis ke `laporan/Laporan-Final-Vibe-Coder.docx`**:
+  - Menggantikan seluruh **35 placeholder** `[Sisipkan gambar: tangkapan layar fitur US1]` hingga `[Sisipkan gambar: tangkapan layar fitur US35]` dengan gambar PNG asli berukuran proporsional (`5,4 inci` / ~`13,7 cm`, sejajar lebar konten & tabel), berbingkai tipis `#CBD5E1`, rata tengah, dan `keep_with_next = True` tepat di atas caption `Gambar 7.` hingga `Gambar 41.`.
+- **Sterilitas Workspace & Skema**: Seluruh skrip bantu dijalankan dari direktori *scratch* di luar repositori (tidak ada skrip sementara tertinggal di `laporan/`), dan tidak ada perubahan pada `db/schema.prisma` maupun kode aplikasi.
+
+### 3. Status Verifikasi
+- Validitas ZIP/XML `laporan/Laporan-Final-Vibe-Coder.docx` (`7.075.634 bytes`): ✅ Lolos (seluruh bagian XML/`.rels` valid).
+- Audit penyisipan gambar (`verify_embedded.py`): ✅ `ALL_35_SCREENSHOT_EMBED_CHECKS_PASSED` — tepat **37 media tertanam** (`2` bawaan template + `35` screenshot `US1`–`US35`), **0** placeholder tersisa, **35/35** caption `Gambar 7.`–`Gambar 41.` terpasang langsung di bawah gambar terkait, serta `Heading 1` (`10/10`) & `Heading 2` (`52/52`) tetap cocok persis.
+
+---
+
+## Sesi 27: 2026-12-11 — Perakitan Dokumen Word `laporan/Laporan-Final-Vibe-Coder.docx` dari Template `UAS KIKD 2026.docx`
+
+### 1. Perintah Pengguna
+> Baca `@laporan/bab-2-4-dan-lampiran-5.md`, `@laporan/bab-5-bagian-1.md`, dan `@laporan/bab-5-bagian-2.md`, serta periksa file template Word `@laporan/UAS KIKD 2026.docx`.
+> Tugas: Buat skrip Python (`python-docx`) untuk menyalin `@laporan/UAS KIKD 2026.docx` menjadi `@laporan/Laporan-Final-Vibe-Coder.docx`, lalu sisipkan isi draf Bab 2.4, Bab 5 (5.1 sampai 5.6), dan Lampiran 5 tepat pada bagian yang sesuai tanpa merusak margin, header/footer, maupun penomoran halaman bawaan template. Konversi seluruh tabel Markdown menjadi tabel Word asli, jalankan skripnya, dan hapus skrip sementara setelah file `.docx` selesai dibuat.
+
+### 2. Perubahan yang Dilakukan
+- **Instalasi Dependensi & Inspeksi XML Template**: Menginstal `python-docx` (`1.2.0`) dan membedah struktur XML `laporan/UAS KIKD 2026.docx` (31 *section*, 19 berkas *footer*, gaya `Normal`, `Heading 1`–`Heading 6`, penomoran otomatis `numId=9` untuk Bab 2 dan `numId=5` untuk Bab 5, serta posisi kotak panduan kuning `<mc:AlternateContent>`).
+- **Perakitan `laporan/Laporan-Final-Vibe-Coder.docx` via Skrip Sementara `python-docx`**:
+  - Menyalin verbatim `laporan/UAS KIKD 2026.docx` menjadi `laporan/Laporan-Final-Vibe-Coder.docx` sehingga seluruh 19 bagian *footer*, *header*, *style*, penomoran otomatis, dan 10 judul `Heading 1` serta 52 `Heading 2` tetap utuh.
+  - **Bab 2.4 (`Teknologi Pengembangan`)**: Mengganti kotak panduan kuning dengan konten lengkap dari `laporan/bab-2-4-dan-lampiran-5.md` (`2.4.1`, `2.4.2`, `2.4.3` menggunakan `Heading 3` bernomor otomatis `numId=9`, daftar bernomor & sub-bullet berindentasi rapi, dan format *bold*/*italic*/*inline code*).
+  - **Bab 5 (`5.1` s.d. `5.6`)**: Menyisipkan pengantar Bab 5, Sub-bab `5.1` (+ **Tabel 6. Tech stack** 7×3 asli Word), `5.2` (`5.2.1` pohon direktori monospace berbingkai + `5.2.2`), `5.3` (diagram alur panah Unicode + **Tabel 7. Contoh prompt-log** 6×4 asli Word, tanpa catatan penyusunan sementara), `5.4` (seluruh **35 sub-bab** `5.4.1 US1` s.d. `5.4.35 US35` dari `laporan/bab-5-bagian-2.md` dengan 35 kotak placeholder gambar & caption `Gambar 7.` s.d. `Gambar 41.`), `5.5` (`5.5.1` ERD tekstual 9 domain, `5.5.2`, `5.5.3` + blok perintah build), dan `5.6` (+ **Tabel 8. Tantangan implementasi** 6×3 asli Word). Merapikan artefak *section break* + angka statis `'11'` di tengah placeholder `US1` dengan tetap mewariskan margin standar Bab 5 (`top=3,39 cm`, `bottom=1,69 cm`, `left/right=2,75 cm`) ke penutup Bab 5.
+  - **Lampiran 5**: Menghapus hanya kotak panduan kuning yang menempel pada paragraf judul `Lampiran 5`, mempertahankan judul aslinya, lalu menyisipkan pengantar, subjudul, dan **Tabel Rekam Jejak Lengkap Prompt-Log** asli Word (**42×5**, terdiri dari 1 baris *header* berulang `tblHeader` + 41 baris sesi kronologis dengan konversi `<br>` menjadi *line break*).
+- **Pembersihan Skrip Sementara**: Menghapus skrip sementara `laporan/_build_laporan_final.py` setelah dokumen selesai dibuat dan diverifikasi.
+- **Skema Database & Kode Aplikasi**: Tidak ada perubahan pada `db/schema.prisma` maupun kode sumber aplikasi.
+
+### 3. Status Verifikasi
+- Validitas ZIP/XML `laporan/Laporan-Final-Vibe-Coder.docx` (`1.025.259 bytes`): ✅ Lolos (46/46 berkas XML & `.rels` terurai bersih tanpa galat).
+- Integritas struktur template: ✅ `Heading 1` (10/10) dan `Heading 2` (52/52) cocok persis; 19/19 berkas *footer* identik secara semantik (0 selisih).
+- Kelengkapan isi & tabel Word asli: ✅ Bab 2.4 (`3` `Heading 3`), Bab 5 (`2` `Heading 3` di 5.2, `35` `Heading 3` `US1`–`US35` + `35` placeholder/caption `Gambar 7`–`Gambar 41` di 5.4, `3` `Heading 3` di 5.5), 4 tabel Word asli (`Tabel 6` 7×3, `Tabel 7` 6×4, `Tabel 8` 6×3, `Lampiran 5` 42×5 semuanya ber-`tblHeader` dan `cantSplit`).
+- Audit kebersihan sintaks Markdown & sisa panduan kuning pada ketiga area sisipan (472 elemen): ✅ 0 temuan (`0` markdown mentah `**`/`*`/`` ` ``/`<br>`/`$$`, `0` kotak panduan kuning tersisa).
+- Verifikasi penghapusan skrip sementara: ✅ `laporan/_build_laporan_final.py` sudah terhapus dari direktori `laporan/`.
+
+---
+
+## Sesi 26: 2026-12-11 — Penyusunan Draf Bab 2.4 Teknologi Pengembangan & Lampiran 5 Prompt-Log Lengkap
+
+### 1. Perintah Pengguna
+> Baca `@AGENTS.md`, `@GEMINI.md`, `@project/prompt-log.md`, dan baca bagian Bab 2.4 serta Lampiran 5 pada file outline laporan `@laporan/Master Outline Laporan Akhir Orca Wealthtech.md`.
+> Tugas: Buatkan draf dokumentasi untuk Bab 2.4 dan Lampiran 5 ke dalam file baru `laporan/bab-2-4-dan-lampiran-5.md` menggunakan bahasa Indonesia formal standar laporan akademik (Bab 2.4 konseptual-metodologis mencakup metodologi *vibe coding* *Specification-First*, *human-in-the-loop*, strategi konteks & efisiensi kuota Antigravity dengan pembagian peran Gemini Pro/Flash; serta Lampiran 5 menyalin dan merapikan seluruh entri `project/prompt-log.md` secara kronologis ke dalam tabel Markdown terstruktur bebas rahasia `.env`).
+
+### 2. Perubahan yang Dilakukan
+- **Penyelarasan Outline & Ekstraksi Kronologis `prompt-log.md`**: Memverifikasi penomoran dan judul resmi pada `laporan/Master Outline Laporan Akhir Orca Wealthtech.md` (**2.4 Teknologi Pengembangan** dan **Lampiran 5. Dokumentasi Tech Stack, Struktur Proyek, Isi Lengkap AGENTS.md, dan Prompt-Log Lengkap**) serta mengekstrak seluruh **41 sesi** terdokumentasi (Sesi 1 s.d. Sesi 25 beserta sub-sesinya) dalam urutan kronologis menaik.
+- **Penyusunan Draf (`laporan/bab-2-4-dan-lampiran-5.md`)**:
+  - **Bab 2.4 Teknologi Pengembangan** (konseptual-metodologis, tidak mengulang detail kode Bab 5):
+    - `2.4.1 Landasan Arsitektur Aplikasi Web Modern dan Infrastruktur Pengembangan` (*frontend* responsif, validasi *server-side*, basis data relasional & ORM *schema-first*, *version control* Git, *cloud deployment* & *environment variables*).
+    - `2.4.2 Konsep dan Metodologi Vibe Coding Berbasis Specification-First` (paket dokumen atomik `us`/`uf`/`wf`/`mo`/`dt`, pemisahan struktural `product/` dan `modules/`, serta gerbang kendali *human-in-the-loop* untuk perencanaan, skema basis data, dan audit keamanan).
+    - `2.4.3 Strategi Pengelolaan Konteks dan Efisiensi Kuota Agen AI di Antigravity` (aturan pagar deklaratif `AGENTS.md`/`GEMINI.md`, isolasi sesi per fitur/fase & ekstraksi desain awal, serta pembagian peran model **Gemini Pro** dan **Gemini Flash**).
+  - **Lampiran 5 (Rekam Jejak Lengkap Prompt-Log)**: Merapikan seluruh **41 sesi** secara kronologis dari Sesi 1 (2026-11-23) hingga Sesi 25 (2026-12-11) ke dalam tabel Markdown 5 kolom (`No / Tanggal | Fitur / PB | Prompt Utama | Hasil AI | Tindak Lanjut / Perbaikan`) yang steril dari rahasia `.env`, token sesi, URL database asli, ID deployment mentah, dan angka OTP statis.
+- **Skema Database & Kode Aplikasi**: Tidak ada perubahan pada `db/schema.prisma` maupun kode sumber aplikasi.
+
+### 3. Status Verifikasi
+- Audit struktur heading & kelengkapan baris Lampiran 5 via PowerShell: ✅ Lengkap (94 baris, ~5.044 kata; tepat **41/41 entri kronologis** dari Sesi 1 hingga Sesi 25).
+- Audit sterilitas rahasia (`postgresql://`, `postgres://`, `supabase.co`, JWT/API key, nilai OTP statis mentah, ID deployment): ✅ Bersih (0 temuan kebocoran).
+
+---
+
+## Sesi 25: 2026-12-11 — Penyusunan Draf BAB 5 Sub-bab 5.4 Implementasi Fitur (`US1` s.d. `US35`)
+
+### 1. Perintah Pengguna
+> Baca `@AGENTS.md`, `@laporan/Master Outline Laporan Akhir Orca Wealthtech.md`, serta telusuri seluruh file spesifikasi `us*.md` dan `uf*.md` di `@product/` (`landing_page`, `auth`, `dashboard`, `program`, `investment`, `notifications`, `payment`) beserta implementasi kode aktualnya di `@modules/`, `@shared/`, dan `@app/`.
+> Tugas: Susun draf lengkap khusus sub-bab 5.4 Implementasi Fitur ke dalam file baru `laporan/bab-5-bagian-2.md` berurutan dari `5.4.1 US1` hingga `5.4.35 US35` sesuai nomor dan judul pada `us*.md` (memuat Konteks & Prompt Kunci, Struktur Kode & Arsitektur nyata di `modules/`/`shared/`/`app/`, Ketertelusuran Acceptance Criteria & Keamanan, serta placeholder gambar berurutan `Gambar 7` hingga `Gambar 41`), lalu verifikasi bahwa seluruh path file yang disebut benar-benar ada di repositori.
+
+### 2. Perubahan yang Dilakukan
+- **Inventarisasi Menyeluruh Spesifikasi & Basis Kode**: Mengekstrak seluruh 35 berkas `product/*/us*.md`, 34 berkas `product/*/uf*.md`, serta 500 baris inventaris berkas dan simbol ekspor nyata dari `app/`, `modules/`, dan `shared/`.
+- **Penyusunan Draf Sub-bab 5.4 (`laporan/bab-5-bagian-2.md`)**:
+  - Menyusun secara berurutan **35 sub-bab** (`5.4.1 US1: Landing Page` hingga `5.4.35 US35: Penanganan Transaksi Gagal dan Rekonsiliasi`) dalam bahasa Indonesia formal standar laporan akademik.
+  - Setiap sub-bab memuat struktur konsisten: **Konteks & Prompt Kunci**, **Struktur Kode & Arsitektur** (menyebutkan nama berkas, *Server Actions*, skema Zod, layanan server, komponen UI/view nyata di `modules/`, `shared/`, dan rute tipis `app/`), **Ketertelusuran Acceptance Criteria & Keamanan** (pemetaan AC ke kode validasi, RBAC 3 peran, *k-anonymity* Orca Pod, guardrail *Mode Sandbox*, dan *prototype auto-verification*), serta placeholder tangkapan layar berurutan (`Gambar 7. Tampilan fitur US1` hingga `Gambar 41. Tampilan fitur US35`).
+- **Skema Database & Kode Aplikasi**: Tidak ada perubahan pada `db/schema.prisma` maupun kode sumber aplikasi.
+
+### 3. Status Verifikasi
+- Audit keberadaan path lengkap (`app/`, `modules/`, `shared/`, `db/`) via PowerShell: ✅ **356/356 path unik terverifikasi ada** (0 *missing*).
+- Audit keberadaan nama berkas pendek (`*.ts`/`*.tsx`) via PowerShell: ✅ **99/99 nama berkas unik terverifikasi ada** (0 *missing*).
+- Audit kelengkapan sub-bab (`5.4.1 US1`–`5.4.35 US35`) dan placeholder gambar (`Gambar 7`–`Gambar 41`): ✅ **35/35 sub-bab & 35/35 placeholder lengkap** (580 baris, ~9.270 kata).
+- Audit sterilitas rahasia (`.env`, URL PostgreSQL/Supabase, token/API key, angka OTP statis): ✅ Bersih (0 temuan).
+
+---
+
+## Sesi 24: 2026-12-11 — Penyusunan Draf BAB 5 Implementasi Vibe Coding (Bagian 1: Sub-bab 5.1, 5.2, 5.3, 5.5, dan 5.6)
+
+### 1. Perintah Pengguna
+> Bertindaklah sebagai Vibe Coder proyek Orca Wealthtech. Baca `@AGENTS.md`, `@GEMINI.md`, `@package.json`, `@db/schema.prisma`, `@project/prompt-log.md`, `@product/general/tech-stack.md`, file `.docx` di `UAS KIKD 2026`, serta file outline laporan `@laporan/Master Outline Laporan Akhir Orca Wealthtech.md`.
+> Tugas: Susun draf lengkap BAB 5 IMPLEMENTASI VIBE CODING untuk sub-bab 5.1, 5.2, 5.3, 5.5, dan 5.6 ke dalam file baru `laporan/bab-5-bagian-1.md` menggunakan bahasa Indonesia formal standar laporan akademik (meliputi Tabel 6 Tech stack, pohon direktori aktual & peran `AGENTS.md`/`GEMINI.md`, alur vibe coding & Tabel 7 Contoh prompt-log, ERD tekstual 55 model `db/schema.prisma` + Git + alur migrasi/deployment tanpa mencantumkan secret `.env`, serta Tabel 8 Tantangan implementasi).
+
+### 2. Perubahan yang Dilakukan
+- **Penelaahan Artefak Proyek & Panduan Laporan**: Membaca `AGENTS.md`, `GEMINI.md`, `package.json`, `db/schema.prisma` (55 model), `project/prompt-log.md` (39 sesi eksekusi Sesi 1–23), `product/general/tech-stack.md`, `product/general/brand-guideline-orca-wealthtech.md`, `tailwind.config.ts`, `app/globals.css`, `.env.example`, `.gitignore`, `README.md`, `laporan/Master Outline Laporan Akhir Orca Wealthtech.md`, serta mengekstrak templat resmi `laporan/UAS KIKD 2026.docx` dan memetakan pohon direktori aktual (`app/`, `modules/`, `product/`, `db/`, `shared/`, `project/`) beserta riwayat `git log`.
+- **Penyusunan Draf Laporan (`laporan/bab-5-bagian-1.md`)**:
+  - **5.1 Tech Stack**: Menguraikan rasionalisasi arsitektur *full-stack TypeScript* untuk alur *vibe coding*, ekstraksi *design system* Tailwind CSS v3 (palet warna Orca `#0B192C`, `#1A5F7A`, `#48CFCB`, font *Plus Jakarta Sans* & *Inter*, `.tabular-nums`, dan ergonomi sentuh `min-h-[48px]`), serta **Tabel 6. Tech stack** (Frontend, Backend, Database/ORM, Auth/RBAC, Version Control, Deployment).
+  - **5.2 Struktur Proyek dan Aturan Agent**: Menampilkan pohon direktori aktual proyek (`app/` 56 rute, `modules/` 7 modul / 397 berkas, `product/` 144 berkas, `db/` 55 model & 15 migrasi, `shared/` 19 berkas, `project/prompt-log.md`) serta menjabarkan peran tata kelola `AGENTS.md` dan `GEMINI.md`.
+  - **5.3 Alur Vibe Coding per Sprint**: Menjelaskan siklus 5 tahap (*Spesifikasi* → *Rekayasa Prompt* → *Review Kritis & Uji* → *Perbaikan* → *`prompt-log.md` & Git Commit*) serta **Tabel 7. Contoh prompt-log** berisi 5 contoh nyata representatif (Sesi 1, Sesi 13F, Sesi 14, Sesi 20, dan Sesi 23).
+  - **5.5 Database, Version Control, dan Deployment**: Menyajikan ERD tekstual 9 domain (55 model) pada `db/schema.prisma`, konvensi Git & `.gitignore`, alur migrasi lokal (SQLite) vs produksi (Vercel/PostgreSQL Supabase), serta manajemen *environment variables* steril tanpa secret atau URL database asli.
+  - **5.6 Tantangan dan Cara Mengatasinya**: Menyusun **Tabel 8. Tantangan implementasi** mencakup manajemen token/kuota spesifikasi besar, transisi Prisma lokal–produksi (`P1012`/`P3019`), mode bypass prototipe & isolasi OTP statis sandbox, privasi agregat *Orca Pod* (`PB-23`) + sinkronisasi `CustomerProfile` akun individu, serta validasi rekening utama KYC, *snapshot* pencairan, dan idempotensi transaksi (`PB-30`–`PB-35`).
+- **Skema Database**: Tidak ada perubahan pada `db/schema.prisma` maupun kode sumber aplikasi.
+
+### 3. Status Verifikasi
+- Audit struktur heading & penomoran tabel (`5.1`, `5.2`, `5.3`, `5.5`, `5.6`, `Tabel 6`, `Tabel 7`, `Tabel 8`) pada `laporan/bab-5-bagian-1.md`: ✅ Lengkap dan selaras dengan `laporan/UAS KIKD 2026.docx` dan `Master Outline Laporan Akhir Orca Wealthtech.md`.
+- Audit sterilitas rahasia (`.env`, URL PostgreSQL/Supabase, JWT/API key, angka OTP statis) pada `laporan/bab-5-bagian-1.md`: ✅ Bersih (0 temuan kebocoran rahasia).
+
+---
+
 ## Sesi 23: 2026-12-08 — Implementasi Lengkap Modul Payment PB-30, PB-31, dan PB-34 (Alur Pembayaran, Settlement, hingga Penjualan Kembali)
 
 ### 1. Perintah Pengguna

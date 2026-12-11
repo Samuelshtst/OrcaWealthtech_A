@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { Shield } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/components/ui/card';
@@ -96,7 +97,18 @@ export function PrivacySettingsCard({
           </span>
           <div>
             <CardTitle>{M.privacyCardTitle}</CardTitle>
-            <CardDescription className="mt-1">{M.privacyCardDescription}</CardDescription>
+            <CardDescription className="mt-1">
+              {M.privacyCardDescription}{' '}
+              <Link
+                href="/kebijakan-privasi"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-orca-secondary underline underline-offset-2 hover:text-orca-primary"
+              >
+                Baca Kebijakan Privasi
+              </Link>
+              .
+            </CardDescription>
           </div>
         </div>
       </CardHeader>

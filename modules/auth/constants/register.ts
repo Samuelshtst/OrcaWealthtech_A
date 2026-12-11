@@ -27,15 +27,15 @@ export const CONSENT_DOCUMENTS: ReadonlyArray<{
 }> = [
   {
     type: 'terms_of_use',
-    version: '2026-11-v1',
+    version: '2026-12-v1',
     label: 'Syarat Penggunaan Orca',
-    href: '/syarat-penggunaan',
+    href: '/syarat-ketentuan',
   },
   {
     type: 'privacy_notice',
-    version: '2026-11-v1',
+    version: '2026-12-v1',
     label: 'Pemberitahuan Privasi',
-    href: '/pemberitahuan-privasi',
+    href: '/kebijakan-privasi',
   },
 ];
 

@@ -238,8 +238,27 @@ export function PerusahaanRegistrationForm({
             className="mt-0.5 h-5 w-5 shrink-0 accent-[#0B192C]"
           />
           <span className="text-sm leading-5 text-[#334155]">
-            Saya berwenang mengajukan pendaftaran ini dan menyetujui Ketentuan
-            Layanan serta Kebijakan Privasi.
+            Saya berwenang mengajukan pendaftaran ini dan menyetujui{' '}
+            <a
+              href="/syarat-ketentuan"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="font-semibold text-[#1A5F7A] underline underline-offset-2 hover:text-[#0B192C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#48CFCB] rounded-sm"
+            >
+              Syarat &amp; Ketentuan
+            </a>{' '}
+            serta{' '}
+            <a
+              href="/kebijakan-privasi"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="font-semibold text-[#1A5F7A] underline underline-offset-2 hover:text-[#0B192C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#48CFCB] rounded-sm"
+            >
+              Kebijakan Privasi
+            </a>
+            .
           </span>
         </label>
 

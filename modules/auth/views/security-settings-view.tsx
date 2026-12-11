@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { BodyDefault, Heading1, Heading2 } from '@/shared/components/ui/typography';
 import { ActivityAuditPanel } from '../components/activity-audit-panel';
+import { LegalDocumentsCard } from '../components/legal-documents-card';
 import { PrivacySettingsCard } from '../components/privacy-settings-card';
 import { ProfileShell } from '../components/profile-shell';
 import { SecurityPasswordCard } from '../components/security-password-card';
@@ -73,6 +74,8 @@ export function SecuritySettingsView({
               onSessionExpired={handleSessionExpired}
               onActivityChanged={handleActivityChanged}
             />
+
+            <LegalDocumentsCard />
 
             {/* Ringkasan Riwayat Aktivitas Akun */}
             <section aria-labelledby="recent-activity-heading" className="space-y-4 pt-2">
